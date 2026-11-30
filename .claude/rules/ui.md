@@ -23,6 +23,7 @@ The layout and colour rules themselves are in `DESIGN.md`; this file is what app
 - **A `<button>` does not inherit `text-transform` or `letter-spacing`** (UA reset): `inherit` them, like `font`.
 - **Fonts are bundled from `@fontsource/*`, never linked** (the CSP is `default-src 'self'` anyway).
 - **`flex: 1; min-height: 0` is inert in a block parent — use `fill` (`Style/fill.ts`)**, which holds the three declarations that together work in any parent. The symptom of a missing one is a scroller that moved up the tree (sticky headers stop, the virtualizer renders every row): probe `scrollHeight > clientHeight` over every `overflow: auto` ancestor. A `Splitter` panel is a block box, fixed once through `ConfigProvider`'s `splitter.styles.panel`.
+- **A text drawn beside a value the user may select is generated content, `::after { content: attr(data-…) }`, never a text node**: a double-click then takes the value alone, where a sibling span joins it into one word (`4Laurent`). A story reads it through `getComputedStyle(el, '::after').content`; the label of a foreign key is one fragment, `foreignKeyLabelStyle` (`Cell.tsx`).
 - **An `<svg>` sized to fill its box needs `display: block`**, or the line box's descender space overflows it. A self-measuring component inside an `overflow: auto` ancestor is a feedback loop (scrollbars change the size it measures): find the phantom pixels by walking the subtree's `getBoundingClientRect().bottom`; `scrollbar-gutter: stable` only hides it.
 
 ## antd behaviours

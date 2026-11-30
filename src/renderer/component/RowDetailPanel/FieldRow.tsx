@@ -14,6 +14,7 @@ import {
   stringForeground,
 } from '../../theme';
 import { isNullish } from '../../utils/isNullish';
+import { foreignKeyLabelStyle } from '../Cell';
 import type { RowDetailField } from './rowDetailFields';
 
 /** past this many characters, or lines, a value opens folded */
@@ -43,9 +44,9 @@ export function FieldRow({
         <Value
           data-tone={toneOf(field.kind, value)}
           data-clamped={(isLong && !expanded) || undefined}
+          data-label={label}
         >
           {isNull ? t('cell.detail.nullPlaceholder') : text}
-          {label && <ForeignKeyLabel>{label}</ForeignKeyLabel>}
         </Value>
         {isLong && (
           <TextButton type="button" onClick={() => setExpanded(!expanded)}>
@@ -137,13 +138,8 @@ const Value = styled.span`
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-`;
 
-// as the grid draws it after a key
-const ForeignKeyLabel = styled.span`
-  margin-inline-start: ${space.sm};
-  font-size: ${fontSize.sm};
-  color: ${commentForeground};
+  ${foreignKeyLabelStyle}
 `;
 
 export const TextButton = styled.button`

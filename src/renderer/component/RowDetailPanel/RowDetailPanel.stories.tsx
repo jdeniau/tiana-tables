@@ -270,10 +270,13 @@ export const WithForeignKeyLabels: Story = {
 
     await waitFor(() => expect(panel(canvasElement)).not.toBeNull());
     const aside = within(panel(canvasElement) as HTMLElement);
-    const label = await aside.findByText('Article 12');
+    const key = aside.getByText('12');
 
-    // after the value, on its line
-    expect(label.parentElement?.textContent).toBe('12Article 12');
+    await waitFor(() =>
+      expect(getComputedStyle(key, '::after').content).toBe('"Article 12"')
+    );
+    // drawn by CSS, so that a selection of the key leaves it out
+    expect(key.textContent).toBe('12');
 
     await userEvent.type(
       aside.getByLabelText('Column or value…'),
