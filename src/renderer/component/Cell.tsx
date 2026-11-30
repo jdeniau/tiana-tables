@@ -1,5 +1,5 @@
 import { MouseEvent, ReactNode } from 'react';
-import { styled } from 'styled-components';
+import { css, styled } from 'styled-components';
 import { DateDisplay } from '../../configuration/dateDisplay';
 import { useDateDisplay } from '../../contexts/DateDisplayContext';
 import { FieldKind } from '../../sql/resultField';
@@ -92,6 +92,16 @@ function CellShell({
   );
 }
 
+/** The label of a foreign key, drawn after the value from its `data-label` attribute: a selection of the value leaves it out. */
+export const foreignKeyLabelStyle = css`
+  &[data-label]::after {
+    content: attr(data-label);
+    margin-inline-start: ${space.sm};
+    font-size: ${fontSize.sm};
+    color: ${commentForeground};
+  }
+`;
+
 const BaseCell = styled(CellShell)`
   /* clipped by the column width, which the user resizes; a foreign key link after it stays in view */
   min-width: 0;
@@ -101,12 +111,7 @@ const BaseCell = styled(CellShell)`
   word-break: keep-all;
 
   /* an attribute rather than a span: one more element per cell costs on every scroll tick */
-  &[data-label]::after {
-    content: attr(data-label);
-    margin-inline-start: ${space.sm};
-    font-size: ${fontSize.sm};
-    color: ${commentForeground};
-  }
+  ${foreignKeyLabelStyle}
 `;
 
 interface CellProps<T> {

@@ -24,6 +24,10 @@ import { createQueryClient } from '../queryClient';
 import type { ZoneShift } from '../utils/dateFormatter';
 import TableGrid from './TableGrid';
 import { mountRows } from './mountRows.testing';
+import {
+  type LabelsByColumn,
+  useForeignKeyLabels,
+} from './useForeignKeyLabels';
 
 vi.mock('../hooks/useDialect', () => ({ useDialect: () => mysqlDialect }));
 
@@ -133,6 +137,35 @@ afterEach(() => {
 
 const queryClient = createQueryClient;
 
+/** what the hook handed back, render after render */
+const handed: Array<LabelsByColumn> = [];
+
+/** the grid of `TableLayout`, handed the labels of its rows */
+function LabelledGrid({
+  result,
+  displayAfterByTable,
+}: {
+  result: Array<ResultRow>;
+  displayAfterByTable: DisplayAfterByTable | undefined;
+}) {
+  const labels = useForeignKeyLabels(
+    result,
+    FIELDS,
+    false,
+    displayAfterByTable
+  );
+  handed.push(labels);
+
+  return (
+    <TableGrid
+      fields={FIELDS}
+      result={result}
+      primaryKeys={['id']}
+      labels={labels}
+    />
+  );
+}
+
 const { DateDisplayContext } = dateDisplayTestables;
 
 async function render(
@@ -173,10 +206,8 @@ async function render(
                         setDisplay: () => {},
                       }}
                     >
-                      <TableGrid
-                        fields={FIELDS}
+                      <LabelledGrid
                         result={result}
-                        primaryKeys={['id']}
                         displayAfterByTable={displayAfterByTable ?? undefined}
                       />
                     </DateDisplayContext>
@@ -297,6 +328,20 @@ describe('the labels of the foreign keys', () => {
         labelColumn,
       ])
     ).toEqual([['article', 'slug']]);
+  });
+
+  test('hands the same labels back while nothing they are read from changes', async () => {
+    const result = rows(3);
+    const displayAfterByTable = {};
+    const client = queryClient();
+
+    await render(result, { displayAfterByTable, client });
+    const answered = handed.at(-1);
+    await render(result, { displayAfterByTable, client });
+
+    // a new map re-renders every row of the grid
+    expect(handed.at(-1)).toBe(answered);
+    expect(answered?.get('article_une_id')?.(result[1])).toBe('Article 2');
   });
 
   test('off, nothing is asked and a key stays a number', async () => {

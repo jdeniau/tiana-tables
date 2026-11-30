@@ -4,10 +4,13 @@ import type { RowSelectionState } from '@tanstack/react-table';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import connectionDecorator from '../../../../.storybook/decorators/connectionDecorator';
 import reactRouterDecorator from '../../../../.storybook/decorators/reactRouterDecorator';
+import type { DisplayAfterByTable } from '../../../configuration/columnOrder';
 import { AllColumnsContextProvider } from '../../../contexts/AllColumnsContext';
 import { DatabaseContext } from '../../../contexts/DatabaseContext';
 import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext';
+import type { ColumnDetail } from '../../../sql/dialect/metadata';
 import { FieldKind, type ResultField } from '../../../sql/resultField';
+import type { SelectLabelsRequest } from '../../../sql/selectLabels';
 import type { ResultRow } from '../../../sql/types';
 import {
   Region,
@@ -18,6 +21,7 @@ import {
 } from '../Style/Region';
 import TableGrid from '../TableGrid';
 import { NO_CURSOR, type RowCursor } from '../gridSelectionGesture';
+import { useForeignKeyLabels } from '../useForeignKeyLabels';
 import { WithRowDetailPanel } from './RowDetailPanel';
 
 const field = (name: string, kind: FieldKind): ResultField => ({
@@ -60,18 +64,42 @@ const ROWS: Array<ResultRow> = Array.from({ length: 40 }, (_, index) => ({
   meta: `{"client": "web", "index": ${index}}`,
 }));
 
+/** the table `article_id` points at: its title names its rows */
+const ARTICLE_COLUMNS: Array<ColumnDetail> = ['id', 'title'].map((name) => ({
+  table: 'article',
+  name,
+  nullable: false,
+  generated: false,
+  binary: false,
+  hasJsonType: false,
+  allowedValues: [],
+  multiValued: false,
+}));
+
+/** What `window.sql.selectLabels` answers: a title per article. */
+async function articleTitles({ keys }: SelectLabelsRequest) {
+  return {
+    kind: FieldKind.String,
+    labels: keys.map((key) => ({ key, label: `Article ${key}` })),
+  };
+}
+
 function RowDetailPanelDemo({
   rows,
   fields,
   primaryKeys,
+  displayAfterByTable,
 }: {
   rows: Array<ResultRow>;
   fields: Array<ResultField>;
   primaryKeys?: Array<string>;
+  /** given, the foreign keys show their labels, as on a table page */
+  displayAfterByTable?: DisplayAfterByTable;
 }) {
   const selectionAtom = useCreateAtom<RowSelectionState>({});
   const cursorAtom = useCreateAtom<RowCursor>(NO_CURSOR);
   const panelOpenAtom = useCreateAtom(false);
+  const labels = useForeignKeyLabels(rows, fields, false, displayAfterByTable);
 
   return (
     <WithRowDetailPanel
@@ -82,6 +110,7 @@ function RowDetailPanelDemo({
       selectionAtom={selectionAtom}
       cursorAtom={cursorAtom}
       panelOpenAtom={panelOpenAtom}
+      labels={labels}
     >
       <Region>
         <RegionHeader>
@@ -97,6 +126,7 @@ function RowDetailPanelDemo({
             selectionAtom={selectionAtom}
             cursorAtom={cursorAtom}
             panelOpenAtom={panelOpenAtom}
+            labels={labels}
           />
         </RegionBody>
       </Region>
@@ -124,7 +154,7 @@ const meta: Meta<typeof RowDetailPanelDemo> = {
           ]}
           database="shop"
         >
-          <AllColumnsContextProvider allColumns={[]}>
+          <AllColumnsContextProvider allColumns={ARTICLE_COLUMNS}>
             <div style={{ height: '90vh', display: 'flex' }}>
               <Story />
             </div>
@@ -221,5 +251,39 @@ export const WithoutPrimaryKey: Story = {
 
     await userEvent.click(eyes(canvasElement)[0]);
     await waitFor(() => expect(panel(canvasElement)).toBeNull());
+  },
+};
+
+/** A foreign key shows the label of the row it points at after its value, as in the grid, and the filter finds it by that label. */
+export const WithForeignKeyLabels: Story = {
+  args: {
+    rows: ROWS,
+    fields: FIELDS,
+    primaryKeys: ['id'],
+    displayAfterByTable: {},
+  },
+  beforeEach: () => {
+    window.sql = { ...window.sql, selectLabels: articleTitles };
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(eyes(canvasElement)[2]);
+
+    await waitFor(() => expect(panel(canvasElement)).not.toBeNull());
+    const aside = within(panel(canvasElement) as HTMLElement);
+    const key = aside.getByText('12');
+
+    await waitFor(() =>
+      expect(getComputedStyle(key, '::after').content).toBe('"Article 12"')
+    );
+    // drawn by CSS, so that a selection of the key leaves it out
+    expect(key.textContent).toBe('12');
+
+    await userEvent.type(
+      aside.getByLabelText('Column or value…'),
+      'article 12'
+    );
+    expect(aside.getByText('article_id')).toBeTruthy();
+    expect(aside.queryByText('id')).toBeNull();
+    expect(aside.queryByText('content')).toBeNull();
   },
 };

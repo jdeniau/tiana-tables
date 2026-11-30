@@ -27,6 +27,11 @@ const ROW = {
   meta: '{"a":1}',
 };
 
+/** the label the grid shows after `author_id`, by its column id */
+const AUTHOR_LABELS = new Map([
+  ['author_id', (row: ResultRow) => `Author ${String(row.author_id)}`],
+]);
+
 describe('rowDetailFields', () => {
   test('leads with the key, and keeps each field at its position in the result', () => {
     expect(
@@ -53,6 +58,42 @@ describe('rowDetailFields', () => {
     ).toEqual([1, 2]);
   });
 
+  test('gives a foreign key the label the grid shows after it', () => {
+    expect(
+      rowDetailFields(
+        { ...ROW, author_id: 4 },
+        [field('author_id', FieldKind.Number), ...FIELDS],
+        ['id'],
+        false,
+        AUTHOR_LABELS
+      ).map(({ field, label }) => [field.name, label])
+    ).toEqual([
+      ['id', undefined],
+      ['author_id', 'Author 4'],
+      ['title', undefined],
+      ['deleted_at', undefined],
+      ['meta', undefined],
+    ]);
+  });
+
+  test('finds the label of a row of an array by the position of its field', () => {
+    const fields = [
+      field('author_id', FieldKind.Number),
+      field('author_id', FieldKind.Number),
+      field('title', FieldKind.String),
+    ];
+    const row = [4, 5, 'Tramway'] as unknown as ResultRow;
+    const labels = new Map([
+      ['1:author_id', (one: ResultRow) => `Author ${String(one[1])}`],
+    ]);
+
+    expect(
+      rowDetailFields(row, fields, undefined, true, labels).map(
+        ({ label }) => label
+      )
+    ).toEqual([undefined, 'Author 5', undefined]);
+  });
+
   test('gives the text the detail modal shows', () => {
     expect(
       rowDetailFields(ROW, FIELDS, undefined, false).map(({ text }) => text)
@@ -71,6 +112,20 @@ describe('filterRowDetailFields', () => {
 
   test('keeps the fields whose value holds the query', () => {
     expect(names('tram')).toEqual(['title']);
+  });
+
+  test('keeps the fields whose label holds the query', () => {
+    const labelled = rowDetailFields(
+      { ...ROW, author_id: 4 },
+      [...FIELDS, field('author_id', FieldKind.Number)],
+      undefined,
+      false,
+      AUTHOR_LABELS
+    );
+
+    expect(
+      filterRowDetailFields(labelled, 'AUTHOR 4').map(({ field }) => field.name)
+    ).toEqual(['author_id']);
   });
 });
 

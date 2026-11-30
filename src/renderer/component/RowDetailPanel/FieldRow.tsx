@@ -14,6 +14,7 @@ import {
   stringForeground,
 } from '../../theme';
 import { isNullish } from '../../utils/isNullish';
+import { foreignKeyLabelStyle } from '../Cell';
 import type { RowDetailField } from './rowDetailFields';
 
 /** past this many characters, or lines, a value opens folded */
@@ -30,7 +31,7 @@ export function FieldRow({
 }): ReactElement {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const { field, value, text } = entry;
+  const { field, value, text, label } = entry;
   const isNull = isNullish(value);
   const isLong =
     text.length > LONG_TEXT_LENGTH || text.split('\n').length > CLAMPED_LINES;
@@ -43,6 +44,7 @@ export function FieldRow({
         <Value
           data-tone={toneOf(field.kind, value)}
           data-clamped={(isLong && !expanded) || undefined}
+          data-label={label}
         >
           {isNull ? t('cell.detail.nullPlaceholder') : text}
         </Value>
@@ -136,6 +138,8 @@ const Value = styled.span`
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+
+  ${foreignKeyLabelStyle}
 `;
 
 export const TextButton = styled.button`

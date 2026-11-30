@@ -2,6 +2,8 @@ import { keyColumnsFirst } from '../../../configuration/columnOrder';
 import type { ResultField } from '../../../sql/resultField';
 import type { ResultRow } from '../../../sql/types';
 import cellValueToText from '../cellValueToText';
+import type { LabelsByColumn } from '../useForeignKeyLabels';
+import { columnId } from '../useGridColumns';
 
 /** One field of the row the side panel shows. */
 export interface RowDetailField {
@@ -11,6 +13,8 @@ export interface RowDetailField {
   value: unknown;
   /** the whole value, as the detail modal shows it; empty for NULL */
   text: string;
+  /** what its foreign key points at, as the grid shows it after the value */
+  label: string | undefined;
 }
 
 /** The fields of a row in the order of the grid: the primary key first. */
@@ -18,7 +22,8 @@ export function rowDetailFields(
   row: ResultRow,
   fields: ReadonlyArray<ResultField>,
   primaryKeys: ReadonlyArray<string> | undefined,
-  rowsAsArray: boolean
+  rowsAsArray: boolean,
+  labels?: LabelsByColumn
 ): Array<RowDetailField> {
   const all = fields.map((field, fieldIndex): RowDetailField => {
     const value = rowsAsArray ? row[fieldIndex] : row[field.name];
@@ -28,6 +33,7 @@ export function rowDetailFields(
       fieldIndex,
       value,
       text: cellValueToText(value, field.kind),
+      label: labels?.get(columnId({ field, fieldIndex }, rowsAsArray))?.(row),
     };
   });
 
@@ -37,17 +43,17 @@ export function rowDetailFields(
   );
 }
 
-/** The fields whose name or value holds `query`, whatever the case. */
+/** The fields whose name, value or label holds `query`, whatever the case. */
 export function filterRowDetailFields(
   fields: ReadonlyArray<RowDetailField>,
   query: string
 ): Array<RowDetailField> {
   const needle = query.trim().toLowerCase();
 
-  return fields.filter(
-    ({ field, text }) =>
-      field.name.toLowerCase().includes(needle) ||
-      text.toLowerCase().includes(needle)
+  return fields.filter(({ field, text, label }) =>
+    [field.name, text, label ?? ''].some((searched) =>
+      searched.toLowerCase().includes(needle)
+    )
   );
 }
 

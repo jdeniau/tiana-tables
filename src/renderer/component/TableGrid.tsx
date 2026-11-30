@@ -33,7 +33,6 @@ import type {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Empty } from 'antd';
 import { styled } from 'styled-components';
-import type { DisplayAfterByTable } from '../../configuration/columnOrder';
 import type { ColumnWidthByColumn } from '../../configuration/type';
 import { useAllColumnsContext } from '../../contexts/AllColumnsContext';
 import { useForeignKeysContext } from '../../contexts/ForeignKeysContext';
@@ -72,7 +71,7 @@ import {
 import { buildRowKey, rowIdOf } from './rowId';
 import { OpenCellMenu, ShowCellDetail, useCellDialogs } from './useCellDialogs';
 import { leftVar, useColumnWidthVars, widthVar } from './useColumnWidthVars';
-import { type LabelOf, useForeignKeyLabels } from './useForeignKeyLabels';
+import type { LabelOf, LabelsByColumn } from './useForeignKeyLabels';
 import { columnId, useGridColumns } from './useGridColumns';
 import { type GridCopied, columnValue, useGridCopy } from './useGridCopy';
 import {
@@ -140,11 +139,8 @@ interface TableGridProps<R extends ResultRow> {
   /** columns of the caller's own, holding no value of the row */
   extraColumns?: Array<ExtraColumn<R>>;
 
-  /**
-   * Given, shows after each foreign key the label of the row it points at: the first column its table shows, keys and bytes aside.
-   * One statement per key and per page of the table: only for rows that come in pages.
-   */
-  displayAfterByTable?: DisplayAfterByTable;
+  /** the label shown after each foreign key, from `useForeignKeyLabels` on the same fields */
+  labels?: LabelsByColumn;
 
   /** the widths the columns were dragged to before, by column name */
   columnWidths?: ColumnWidthByColumn;
@@ -230,7 +226,7 @@ function TableGrid<Row extends ResultRow>({
   onFilterChange,
   onGoToId,
   extraColumns = NO_EXTRA_COLUMNS,
-  displayAfterByTable,
+  labels,
   columnWidths,
   onColumnResized,
   sortingAtom,
@@ -298,24 +294,6 @@ function TableGrid<Row extends ResultRow>({
   // TanStack's `getIsLastColumn('start')`: the last of the pinned ids the grid holds
   const lastPinned = columnPinning.start.findLast((id) => ids.includes(id));
 
-  const labels = useForeignKeyLabels(
-    result,
-    columnSources.flatMap(({ field, fieldIndex }, index) =>
-      field
-        ? [
-            {
-              id: ids[index],
-              fieldIndex,
-              name: field.name,
-              tableName: field.table,
-            },
-          ]
-        : []
-    ),
-    rowsAsArray,
-    displayAfterByTable
-  );
-
   const columnsMeta: Array<ColumnMeta> = columnSources.map(
     ({ field, fieldIndex, extra }, index) => {
       const id = ids[index];
@@ -323,7 +301,7 @@ function TableGrid<Row extends ResultRow>({
       const foreignKey = field
         ? foreignKeys.getForeignKey(field.table ?? '', field.name)
         : null;
-      const labelOf = labels.get(id);
+      const labelOf = labels?.get(id);
 
       return {
         id,
