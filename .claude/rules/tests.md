@@ -3,7 +3,7 @@ paths:
   - '**/*.test.ts'
   - '**/*.test.tsx'
   - '**/*.stories.tsx'
-  - 'vitest.config.mts'
+  - 'vitest.config.ts'
   - '.storybook/**'
 ---
 
@@ -13,7 +13,7 @@ paths:
 - **An expected value is a hand-written literal**, never rebuilt by the code under test (`expect(sql).toBe(dialect.listTables('x').sql)` asserts nothing). For a long statement, assert markers that each name a known bug (`src.ord = tgt.ord`) rather than the whole text. Invariants shared by several implementations are tested once, with a `describe.each` over them (`dialect.contract.test.ts`).
 - **Test only what is ours.** When a library replaces hand-written code, the old code's tests go with it: re-asserting a dependency's behaviour pins us to it. Keep a test for a guard or a mapping we decide.
 - **An export that exists only for a test goes behind `export const testables = { … }`** (see `configuration/encryption.ts`). A type cannot go there, so do not export one for a test: let the test declare the literal shape it passes.
-- **Every story is a test**: the `storybook` project of `vitest.config.mts` renders each one in Playwright's headless Chromium and runs its `play`, so a story that throws fails `yarn test:stories`, which CI runs and `yarn test` skips. It needs `yarn playwright install --only-shell chromium` once.
+- **Every story is a test**: the `storybook` project of `vitest.config.ts` renders each one in Playwright's headless Chromium and runs its `play`, so a story that throws fails `yarn test:stories`, which CI runs and `yarn test` skips. It needs `yarn playwright install --only-shell chromium` once.
 - **A story types into Monaco through its commands**: `editor.trigger('keyboard', 'type', { text })` on the editor of `monaco.editor.getEditors()`. Monaco reads keys through Chromium's `EditContext`, which `userEvent` never reaches: the value stays as it was, and nothing fails until an assertion. **A Monaco key binding is pressed with a native `KeyboardEvent` holding a `keyCode`** (`pressCtrlEnter`, `CellDetailModal.stories.tsx`): Monaco matches on it, userEvent never sets it, and the key then passes Monaco by unseen.
 - **A story leaves no Monaco worker request in flight when it ends**: a completion answered after the next story unmounted the editor throws `TextModelPart is disposed!`, blamed on that next story, in CI only. A space, a colon or a quote asks the JSON worker for one: `findMonacoEditor` (`CellDetailModal.stories.tsx`) turns `quickSuggestions` and `suggestOnTriggerCharacters` off.
 - **`-u` goes after the file filters**: it takes an optional value (`--update [type]`), so `vitest run -u a.test.ts` reads the path as the update mode, runs the whole suite and updates every snapshot file.

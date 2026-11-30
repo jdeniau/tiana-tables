@@ -30,6 +30,10 @@ paths:
 
 - **`tsc` is TypeScript 7 and `typescript` is the 6.0 API: two aliases, never one `yarn up typescript`.** 7.0 ships no API (`require('typescript')` holds only its version), so `typescript` is `@typescript/typescript6` for typescript-eslint and Storybook's docgen, and `@typescript/native` (`npm:typescript@^7`) provides `tsc`. With `typescript` on 7, `yarn lint:eslint` dies on "typescript-eslint does not support TS 7.0".
 
+## Module type
+
+- **The root `package.json` stays `"type": "module"`**: without it, Vite loads `vite.*.config.ts`, `vitest.config.ts` and `.storybook/vite.config.ts` as CommonJS and warns at each load that `configLoader: 'native'`, its future default, will refuse their `import`s. It reaches only what Node loads from the repo: forge writes main, preload and `askpass` as `.cjs` whatever it says (`formats: ['cjs']` in `@electron-forge/plugin-vite`), so a script that must stay CommonJS is a `.cjs`.
+
 ## React Compiler
 
 - **`@babel/core` stays on 7 while `babel-plugin-react-compiler` is 1.x**: on Babel 8 the compiler silently skips every component that destructures a prop with a default value (`ButtonLink`, `TabStrip`, `ChartPanel`…). Before a bump, count the skips with the plugin's `logger` option (`CompileError` events) on both versions.
