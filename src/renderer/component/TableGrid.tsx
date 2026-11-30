@@ -2,8 +2,10 @@ import {
   KeyboardEvent,
   ReactElement,
   ReactNode,
+  Ref,
   memo,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
 } from 'react';
@@ -54,7 +56,7 @@ import {
   space,
 } from '../theme';
 import Cell from './Cell';
-import CellContextMenu from './CellContextMenu';
+import CellContextMenu, { type CellMenuTarget } from './CellContextMenu';
 import CellDetailModal, { CellDetail } from './CellDetailModal';
 import { type CellWrite, CellWriteProvider } from './CellWrite';
 import CellsNull from './CellsNull';
@@ -186,6 +188,17 @@ interface TableGridProps<R extends ResultRow> {
    * It closes when nothing is selected; it must be the same atom for the grid's whole life.
    */
   panelOpenAtom?: Atom<boolean>;
+
+  /** what the row panel asks of the grid on one of its fields */
+  ref?: Ref<TableGridHandle>;
+}
+
+/** The grid's modal and menu, opened on a cell by the ids the grid knows it by, the selection left as it is. */
+export interface TableGridHandle {
+  /** opens the detail modal on the cell, as a double click does */
+  editCell(rowId: string, columnId: string): void;
+  /** opens the context menu at that point, acting on the cell and its row alone */
+  openCellMenu(rowId: string, columnId: string, x: number, y: number): void;
 }
 
 /**
@@ -236,6 +249,7 @@ function TableGrid<Row extends ResultRow>({
   onDeleteRows,
   cursorAtom,
   panelOpenAtom,
+  ref,
 }: TableGridProps<Row>): ReactElement {
   const { t } = useTranslation();
 
@@ -367,18 +381,56 @@ function TableGrid<Row extends ResultRow>({
     panelOpenAtom,
   });
 
+  const cellAt = (rowId: string | null, columnId: string | null) => {
+    const row =
+      rowId === null ? undefined : table.getRowModel().rowsById[rowId];
+    const column = columnsMeta.find(({ id }) => id === columnId);
+
+    return row && column ? { row, column } : null;
+  };
+
   // Enter opens the detail modal on the lead cell, as a double click does
   const openLeadCell = (event: KeyboardEvent<HTMLDivElement>): void => {
     const { leadId, leadColumnId } = (cursorAtom ?? ownCursorAtom).get();
-    const row =
-      leadId === null ? undefined : table.getRowModel().rowsById[leadId];
-    const column = columnsMeta.find(({ id }) => id === leadColumnId);
+    const cell = cellAt(leadId, leadColumnId);
 
-    if (row && column && cellsAtom.get()[row.id]?.includes(column.id)) {
+    if (cell && cellsAtom.get()[cell.row.id]?.includes(cell.column.id)) {
       event.preventDefault();
-      showCellDetail(cellDetailOf(row, column, rowsAsArray, primaryKeys));
+      showCellDetail(
+        cellDetailOf(cell.row, cell.column, rowsAsArray, primaryKeys)
+      );
     }
   };
+
+  useImperativeHandle(ref, () => ({
+    editCell: (rowId, columnId) => {
+      const cell = cellAt(rowId, columnId);
+
+      if (cell) {
+        showCellDetail(
+          cellDetailOf(cell.row, cell.column, rowsAsArray, primaryKeys)
+        );
+      }
+    },
+    openCellMenu: (rowId, columnId, x, y) => {
+      const cell = cellAt(rowId, columnId);
+
+      if (cell) {
+        openCellMenu({
+          ...menuTargetOf(
+            cell.row,
+            cell.column,
+            columnsMeta,
+            rowsAsArray,
+            primaryKeys
+          ),
+          x,
+          y,
+          alone: true,
+        });
+      }
+    },
+  }));
 
   const { selectedRows, selectedValues, copyValues, copyRows, canCopyAs } =
     useGridCopy(table, {
@@ -390,12 +442,11 @@ function TableGrid<Row extends ResultRow>({
       onCopied,
     });
 
+  const canDeleteRows =
+    onDeleteRows !== undefined && selectionAtom !== undefined && !rowsAsArray;
   const { selectedRowKeys, pendingRowKeys, askToDelete, closeConfirmation } =
     useRowsDelete(table, {
-      enabled:
-        onDeleteRows !== undefined &&
-        selectionAtom !== undefined &&
-        !rowsAsArray,
+      enabled: canDeleteRows,
       scrollElement,
       primaryKeys,
       cellsAtom,
@@ -412,16 +463,20 @@ function TableGrid<Row extends ResultRow>({
         )
     );
 
+  const menuOnSelection = menuTarget !== null && !menuTarget.alone;
   // read when the menu opens, after its secondary click selected the cell
-  const menuRowKeys = menuTarget ? selectedRowKeys() : null;
+  const menuRowKeys = menuOnSelection
+    ? selectedRowKeys()
+    : canDeleteRows && menuTarget?.rowKey
+      ? [menuTarget.rowKey]
+      : null;
   // the menu acts on the selected cells when it was opened on one of them, on its own cell otherwise
   const menuOnCells =
-    menuTarget !== null &&
+    menuOnSelection &&
     (cellsAtom.get()[menuTarget.rowId]?.includes(menuTarget.column.id) ??
       false);
   const rowsSelected =
-    menuTarget !== null &&
-    Object.keys(table.atoms.rowSelection.get()).length > 0;
+    menuOnSelection && Object.keys(table.atoms.rowSelection.get()).length > 0;
 
   return (
     <Wrapper>
@@ -565,7 +620,7 @@ function TableGrid<Row extends ResultRow>({
           }}
           rowsCopy={{
             // read when the menu opens, after its secondary click selected the cell
-            selectedRows: menuTarget ? selectedRows() : [],
+            selectedRows: menuOnSelection ? selectedRows() : [],
             shortcut: rowsSelected,
             copyRows,
             canCopyAs,
@@ -667,6 +722,26 @@ function cellDetailOf<Row extends ResultRow>(
     rowKey: rowsAsArray ? null : buildRowKey(row.original, primaryKeys),
     rowIndex: row.index,
     rowId: row.id,
+  };
+}
+
+/** What the context menu opens on, wherever it opens: the cell, and every value of its row. */
+function menuTargetOf<Row extends ResultRow>(
+  row: TanstackRow<typeof features, Row>,
+  column: ColumnMeta,
+  columnsMeta: ReadonlyArray<ColumnMeta>,
+  rowsAsArray: boolean,
+  primaryKeys: Array<string> | undefined
+): Omit<CellMenuTarget, 'x' | 'y'> {
+  return {
+    ...cellDetailOf(row, column, rowsAsArray, primaryKeys),
+    // the columns of the result, without the caller's own
+    row: columnsMeta
+      .filter((other) => !other.render)
+      .map((other) => ({
+        column: other,
+        value: columnValue(row.original, other, rowsAsArray),
+      })),
   };
 }
 
@@ -868,11 +943,13 @@ function BodyRowInner<Row extends ResultRow>({
               // as in a file manager, the menu acts on the selection, which then holds the cell
               selectAloneUnlessSelected();
               onCellContextMenu({
-                ...cellDetailOf(row, column, rowsAsArray, primaryKeys),
-                // the columns of the result, without the caller's own
-                row: columnsMeta
-                  .filter((other) => !other.render)
-                  .map((other) => ({ column: other, value: valueOf(other) })),
+                ...menuTargetOf(
+                  row,
+                  column,
+                  columnsMeta,
+                  rowsAsArray,
+                  primaryKeys
+                ),
                 x: event.clientX,
                 y: event.clientY,
               });

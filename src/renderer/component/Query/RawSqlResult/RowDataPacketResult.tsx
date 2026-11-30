@@ -1,4 +1,4 @@
-import { ReactElement, useState } from 'react';
+import { ReactElement, RefObject, createRef, useState } from 'react';
 import { type Atom, createAtom, useSelector } from '@tanstack/react-store';
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Empty } from 'antd';
@@ -26,7 +26,7 @@ import {
 import { RegionSegmented } from '../../Style/RegionSegmented';
 import { TabStrip, TabStripItem } from '../../Style/TabStrip';
 import { fill } from '../../Style/fill';
-import TableGrid from '../../TableGrid';
+import TableGrid, { type TableGridHandle } from '../../TableGrid';
 import { NO_CURSOR, type RowCursor } from '../../gridSelectionGesture';
 import { type GridCopied, copiedText } from '../../useGridCopy';
 import { useLastCopy } from '../../useLastCopy';
@@ -98,6 +98,8 @@ interface ExecutionSelections {
   cursors: Array<Atom<RowCursor>>;
   /** whether the side panel shows the lead, one per result */
   panelsOpen: Array<Atom<boolean>>;
+  /** the grid of each result, whose modal and menu the side panel opens */
+  grids: Array<RefObject<TableGridHandle | null>>;
 }
 
 /** Nothing selected yet in the results of a new execution. */
@@ -111,6 +113,7 @@ function emptySelections(
     atoms: outcomes.map(() => createAtom<RowSelectionState>({})),
     cursors: outcomes.map(() => createAtom<RowCursor>(NO_CURSOR)),
     panelsOpen: outcomes.map(() => createAtom(false)),
+    grids: outcomes.map(() => createRef<TableGridHandle>()),
   };
 }
 
@@ -161,6 +164,7 @@ function OutcomePane({
   selectionAtom,
   cursorAtom,
   panelOpenAtom,
+  gridRef,
   onCopied,
 }: {
   outcome: StatementOutcome;
@@ -170,6 +174,7 @@ function OutcomePane({
   selectionAtom: Atom<RowSelectionState>;
   cursorAtom: Atom<RowCursor>;
   panelOpenAtom: Atom<boolean>;
+  gridRef: RefObject<TableGridHandle | null>;
   onCopied: (copied: GridCopied) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -195,6 +200,7 @@ function OutcomePane({
             onCopied={onCopied}
             cursorAtom={cursorAtom}
             panelOpenAtom={panelOpenAtom}
+            ref={gridRef}
           />
         </Pane>
         <Pane $active={view === View.Chart}>
@@ -324,6 +330,7 @@ export default function RawSqlResult({
               selectionAtom={selections.atoms[index]}
               cursorAtom={selections.cursors[index]}
               panelOpenAtom={selections.panelsOpen[index]}
+              gridRef={selections.grids[index]}
               onCopied={onCopied}
             />
           </Pane>
@@ -341,6 +348,7 @@ export default function RawSqlResult({
       selectionAtom={selections.atoms[active] ?? NO_SELECTION}
       cursorAtom={selections.cursors[active] ?? NO_CURSOR_ATOM}
       panelOpenAtom={selections.panelsOpen[active] ?? PANEL_CLOSED}
+      gridRef={selections.grids[active]}
     >
       <Region>
         <RegionHeader>

@@ -1,4 +1,4 @@
-import { ReactElement, useEffect, useState } from 'react';
+import { ReactElement, useEffect, useRef, useState } from 'react';
 import { useCreateAtom, useSelector } from '@tanstack/react-store';
 import type { RowSelectionState, SortingState } from '@tanstack/react-table';
 import { Button, Splitter } from 'antd';
@@ -33,7 +33,7 @@ import {
   RegionTools,
   SelectionRegionMeta,
 } from '../Style/Region';
-import TableGrid from '../TableGrid';
+import TableGrid, { type TableGridHandle } from '../TableGrid';
 import TableViewSwitch from '../TableViewSwitch';
 import { NO_CURSOR, type RowCursor } from '../gridSelectionGesture';
 import { useForeignKeyLabels } from '../useForeignKeyLabels';
@@ -85,6 +85,7 @@ export function TableLayout({
   const selectionAtom = useCreateAtom<RowSelectionState>({});
   const cursorAtom = useCreateAtom<RowCursor>(NO_CURSOR);
   const panelOpenAtom = useCreateAtom(false);
+  const gridRef = useRef<TableGridHandle>(null);
   const [lastCopy, onCopied] = useLastCopy();
   const [goToIdOpen, setGoToIdOpen] = useState(false);
   // a row without a primary key has no id to go to
@@ -197,6 +198,7 @@ export function TableLayout({
           cursorAtom={cursorAtom}
           panelOpenAtom={panelOpenAtom}
           labels={labels}
+          gridRef={gridRef}
         >
           <Region>
             <RegionHeader>
@@ -251,6 +253,7 @@ export function TableLayout({
                 onDeleteRows={deleteRows}
                 cursorAtom={cursorAtom}
                 panelOpenAtom={panelOpenAtom}
+                ref={gridRef}
               />
             </RegionBody>
 

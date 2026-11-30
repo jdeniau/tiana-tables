@@ -1,7 +1,13 @@
 /**
  * @vitest-environment happy-dom
  */
-import { type ReactElement, act, useState } from 'react';
+import {
+  type ReactElement,
+  type RefObject,
+  act,
+  createRef,
+  useState,
+} from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { type Atom, createAtom } from '@tanstack/react-store';
 import type { RowSelectionState, SortingState } from '@tanstack/react-table';
@@ -26,7 +32,7 @@ import {
 import { createQueryClient } from '../queryClient';
 import { selectAllFromMenu } from '../selectAll';
 import { columnNamesAtom } from './CellContextMenu/rowsCopyItem';
-import TableGrid from './TableGrid';
+import TableGrid, { type TableGridHandle } from './TableGrid';
 import { NO_CURSOR, type RowCursor } from './gridSelectionGesture';
 import { mountRows } from './mountRows.testing';
 
@@ -1764,6 +1770,108 @@ describe('deleting the selected rows', () => {
 
     pressDelete();
     expect(confirmation()).toBeUndefined();
+  });
+});
+
+describe('what the row panel opens on a cell', () => {
+  mountRows();
+
+  const ROWS_ABC = [
+    { id: 1, name: 'a' },
+    { id: 2, name: 'b' },
+    { id: 3, name: 'c' },
+  ];
+
+  const onDeleteRows = vi.fn(async (): Promise<void> => {});
+
+  afterEach(() => onDeleteRows.mockClear());
+
+  function renderWithHandle(): {
+    grid: RefObject<TableGridHandle | null>;
+    selectionAtom: Atom<RowSelectionState>;
+  } {
+    window.clipboard = { readText: async () => '', writeText: async () => {} };
+    const grid = createRef<TableGridHandle>();
+    const selectionAtom = createAtom<RowSelectionState>({});
+
+    render(
+      <TableGrid
+        fields={FIELDS}
+        result={ROWS_ABC}
+        primaryKeys={['id']}
+        selectionAtom={selectionAtom}
+        onDeleteRows={onDeleteRows}
+        ref={grid}
+      />
+    );
+
+    return { grid, selectionAtom };
+  }
+
+  function clickCell(name: string, init: MouseEventInit = {}): void {
+    act(() => {
+      [...container.querySelectorAll('td')]
+        .find((td) => td.textContent === name)
+        ?.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, detail: 1, ...init })
+        );
+    });
+  }
+
+  function menuItem(label: string): HTMLElement | undefined {
+    return [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ].find((item) => item.textContent?.startsWith(label));
+  }
+
+  test('the menu deletes the row of the cell alone, and leaves the selection as it was', async () => {
+    const { grid, selectionAtom } = renderWithHandle();
+    clickCell('a');
+    clickCell('c', { shiftKey: true });
+
+    act(() => grid.current?.openCellMenu('2', 'name', 10, 10));
+
+    expect(selectionAtom.get()).toEqual({ 1: true, 2: true, 3: true });
+    expect(menuItem('Copy 3 rows as')).toBeUndefined();
+    // without the Delete key, which deletes the selection
+    expect(menuItem('Delete')?.textContent).toBe('Delete row…');
+
+    await act(async () => menuItem('Delete row…')?.click());
+    await act(async () => {
+      [...document.querySelectorAll<HTMLElement>('.ant-modal button')]
+        .find((button) => button.textContent === 'Delete')
+        ?.click();
+    });
+
+    expect(onDeleteRows).toHaveBeenCalledExactlyOnceWith([
+      [{ column: 'id', value: 2 }],
+    ]);
+  });
+
+  test('the menu copies the value of its cell, not those of the selected cells', async () => {
+    const { grid } = renderWithHandle();
+    clickCell('a');
+    clickCell('c', { ctrlKey: true });
+
+    act(() => grid.current?.openCellMenu('3', 'name', 10, 10));
+    // without Ctrl+C, which copies the selection
+    expect(menuItem('Copy')?.textContent).toBe('Copy value');
+    await act(async () => menuItem('Copy value')?.click());
+
+    expect(await clipboardOf('text/plain')).toBe('c');
+  });
+
+  test('the detail modal opens on the cell, which it does not select', () => {
+    const { grid, selectionAtom } = renderWithHandle();
+
+    act(() => grid.current?.editCell('2', 'name'));
+
+    const modal = [...document.querySelectorAll('.ant-modal')].find(
+      (one) => one.querySelector('.ant-modal-title')?.textContent === 'name'
+    );
+    expect(modal?.querySelector('textarea')?.value).toBe('b');
+    expect(selectionAtom.get()).toEqual({});
+    expect(container.querySelector('td[data-selected]')).toBeNull();
   });
 });
 

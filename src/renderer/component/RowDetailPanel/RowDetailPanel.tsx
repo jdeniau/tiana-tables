@@ -1,4 +1,4 @@
-import { ReactElement, ReactNode, useState } from 'react';
+import { ReactElement, ReactNode, RefObject, useState } from 'react';
 import { CloseOutlined, CopyOutlined } from '@ant-design/icons';
 import { type Atom, useSelector } from '@tanstack/react-store';
 import type { RowSelectionState } from '@tanstack/react-table';
@@ -33,6 +33,7 @@ import {
   RegionMeta,
   RegionName,
 } from '../Style/Region';
+import type { TableGridHandle } from '../TableGrid';
 import type { RowCursor } from '../gridSelectionGesture';
 import { rowIdOf } from '../rowId';
 import type { LabelsByColumn } from '../useForeignKeyLabels';
@@ -61,6 +62,8 @@ interface RowDetailPanelProps<Row extends ResultRow> {
   panelOpenAtom: Atom<boolean>;
   /** the labels the grid shows after its foreign keys */
   labels?: LabelsByColumn;
+  /** the grid, whose modal and menu a double or secondary click on a field opens */
+  gridRef?: RefObject<TableGridHandle | null>;
 }
 
 /** A grid's region, and beside it, while a row is shown, the region of that row's fields. */
@@ -74,6 +77,7 @@ export function WithRowDetailPanel<Row extends ResultRow>({
   cursorAtom,
   panelOpenAtom,
   labels,
+  gridRef,
 }: RowDetailPanelProps<Row> & { children: ReactNode }): ReactElement {
   // one width for every page: it is the shape of the window, not of the data
   const { panelProps, onResizeEnd } = usePanelSize(
@@ -103,6 +107,7 @@ export function WithRowDetailPanel<Row extends ResultRow>({
       cursorAtom={cursorAtom}
       panelOpenAtom={panelOpenAtom}
       labels={labels}
+      gridRef={gridRef}
       index={index}
     />
   );
@@ -135,6 +140,7 @@ function RowDetailPanel<Row extends ResultRow>({
   cursorAtom,
   panelOpenAtom,
   labels,
+  gridRef,
   index,
 }: RowDetailPanelProps<Row> & { index: number }): ReactElement {
   const { t } = useTranslation();
@@ -248,6 +254,15 @@ function RowDetailPanel<Row extends ResultRow>({
             <FieldRow
               key={`${shownId}:${entry.fieldIndex}`}
               entry={entry}
+              onEdit={
+                gridRef &&
+                (() => gridRef.current?.editCell(shownId, entry.columnId))
+              }
+              onOpenMenu={
+                gridRef &&
+                ((x, y) =>
+                  gridRef.current?.openCellMenu(shownId, entry.columnId, x, y))
+              }
               tools={
                 <PanelFieldTools
                   entry={entry}
