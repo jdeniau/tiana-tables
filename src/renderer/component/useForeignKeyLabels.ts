@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   type QueryClient,
   type QueryObserverResult,
@@ -12,6 +13,7 @@ import { useConnectionContext } from '../../contexts/ConnectionContext';
 import { useDatabaseContext } from '../../contexts/DatabaseContext';
 import { useDateDisplay } from '../../contexts/DateDisplayContext';
 import { useForeignKeysContext } from '../../contexts/ForeignKeysContext';
+import type { ResultField } from '../../sql/resultField';
 import type { SelectLabelsRequest } from '../../sql/selectLabels';
 import type { ResultRow } from '../../sql/types';
 import { queryKeys } from '../queryKeys';
@@ -24,15 +26,20 @@ import {
 import {
   type ColumnLabels,
   type GridColumn,
+  type LabelledKey,
   findLabel,
   labelledKeys,
   labelsByKey,
   labelsRequest,
 } from './foreignKeyLabels';
+import { columnId } from './useGridColumns';
 import { columnValue } from './useGridCopy';
 
 /** The label a row's key points at, `undefined` until it is known or when there is none. */
 export type LabelOf = (row: ResultRow) => string | undefined;
+
+/** The label of each column holding a foreign key, by the id the grid gives the column (`columnId`). */
+export type LabelsByColumn = ReadonlyMap<string, LabelOf>;
 
 /** what tells the labels of one column of one table from those of another */
 function labelSource({
@@ -107,34 +114,15 @@ function answersOf(
   return results.map(({ data }) => data);
 }
 
-/**
- * The label each column of the grid shows after its value, by column id: the row a foreign key points at, named by one of its columns.
- * Two statements per key and per page of the table; nothing is asked without `displayAfterByTable`.
- */
-export function useForeignKeyLabels(
+/** The questions for the labels of these rows, a page of the table at a time, and the positions of those of each key. */
+function labelsRequests(
   rows: ReadonlyArray<ResultRow> | null,
-  columns: ReadonlyArray<GridColumn>,
-  rowsAsArray: boolean,
-  displayAfterByTable: DisplayAfterByTable | undefined
-): Map<string, LabelOf> {
-  const foreignKeys = useForeignKeysContext();
-  const allColumns = useAllColumnsContext();
-  const { database } = useDatabaseContext();
-  const { currentConnectionSlug } = useConnectionContext();
-  const queryClient = useQueryClient();
-  const { shift } = useDateDisplay();
-
-  const keys =
-    displayAfterByTable && database && currentConnectionSlug
-      ? labelledKeys(
-          columns,
-          foreignKeys,
-          allColumns,
-          database,
-          (table) => displayAfterByTable[table]
-        )
-      : [];
-
+  keys: ReadonlyArray<LabelledKey>,
+  rowsAsArray: boolean
+): {
+  requests: Array<SelectLabelsRequest>;
+  requestsOfKey: Array<Array<number>>;
+} {
   const chunks: Array<ReadonlyArray<ResultRow>> = [];
 
   for (
@@ -147,7 +135,7 @@ export function useForeignKeyLabels(
 
   // pages holding the same keys share one query: `useQueries` warns on a duplicate
   const requests = new Map<string, SelectLabelsRequest>();
-  const requestHashesOfKey = keys.map((key) =>
+  const hashesOfKey = keys.map((key) =>
     chunks.flatMap((chunk) => {
       const request = labelsRequest(chunk, key, rowsAsArray);
 
@@ -163,8 +151,67 @@ export function useForeignKeyLabels(
   );
   const hashes = [...requests.keys()];
 
+  return {
+    requests: [...requests.values()],
+    requestsOfKey: hashesOfKey.map((ofKey) =>
+      ofKey.map((hash) => hashes.indexOf(hash))
+    ),
+  };
+}
+
+/**
+ * The label shown after the value of each foreign key of a grid of `fields`: the row it points at, named by one of its columns.
+ * Two statements per key and per page of the table; nothing is asked without `displayAfterByTable`.
+ */
+export function useForeignKeyLabels(
+  rows: ReadonlyArray<ResultRow> | null,
+  fields: ReadonlyArray<ResultField>,
+  rowsAsArray: boolean,
+  displayAfterByTable: DisplayAfterByTable | undefined
+): LabelsByColumn {
+  const foreignKeys = useForeignKeysContext();
+  const allColumns = useAllColumnsContext();
+  const { database } = useDatabaseContext();
+  const { currentConnectionSlug } = useConnectionContext();
+  const queryClient = useQueryClient();
+  const { shift } = useDateDisplay();
+
+  // read past `useQueries`, React Compiler would build them again on every render, and the map with them
+  const { keys, requests, requestsOfKey } = useMemo(() => {
+    const columns = fields.map((field, fieldIndex): GridColumn => ({
+      id: columnId({ field, fieldIndex }, rowsAsArray),
+      fieldIndex,
+      name: field.name,
+      tableName: field.table,
+    }));
+    const labelled =
+      displayAfterByTable && database && currentConnectionSlug
+        ? labelledKeys(
+            columns,
+            foreignKeys,
+            allColumns,
+            database,
+            (table) => displayAfterByTable[table]
+          )
+        : [];
+
+    return {
+      keys: labelled,
+      ...labelsRequests(rows, labelled, rowsAsArray),
+    };
+  }, [
+    rows,
+    fields,
+    rowsAsArray,
+    displayAfterByTable,
+    foreignKeys,
+    allColumns,
+    database,
+    currentConnectionSlug,
+  ]);
+
   const answers = useQueries({
-    queries: [...requests.values()].map((request) =>
+    queries: requests.map((request) =>
       labelsQuery(queryClient, currentConnectionSlug ?? '', request)
     ),
     combine: answersOf,
@@ -173,9 +220,7 @@ export function useForeignKeyLabels(
   return new Map(
     keys.map((key, keyIndex) => {
       const labels = mergeLabels(
-        requestHashesOfKey[keyIndex].flatMap(
-          (hash) => answers[hashes.indexOf(hash)] ?? []
-        )
+        requestsOfKey[keyIndex].flatMap((index) => answers[index] ?? [])
       );
       const labelOf: LabelOf = (row) => {
         const label =

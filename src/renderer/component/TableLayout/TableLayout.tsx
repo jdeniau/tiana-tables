@@ -36,6 +36,7 @@ import {
 import TableGrid from '../TableGrid';
 import TableViewSwitch from '../TableViewSwitch';
 import { NO_CURSOR, type RowCursor } from '../gridSelectionGesture';
+import { useForeignKeyLabels } from '../useForeignKeyLabels';
 import { copiedText } from '../useGridCopy';
 import { useLastCopy } from '../useLastCopy';
 import { hasOrderByToken } from './tableQuery';
@@ -143,6 +144,15 @@ export function TableLayout({
     kind: fieldsByName.get(column)?.kind ?? FieldKind.Unknown,
   }));
 
+  // the grid and the row panel both show them: asked once, here, after the last `fieldsByName.get()`,
+  // which React Compiler takes for a write: past a hook call, it would rebuild `orderedFields` on every render
+  const labels = useForeignKeyLabels(
+    result,
+    orderedFields,
+    false,
+    displayAfterByTable
+  );
+
   // written, then read back by the loader on the next visit, rather than
   // mirrored in a state that the next table would leave stale
   const handleColumnResized = (columnName: string, width: number) => {
@@ -227,7 +237,7 @@ export function TableLayout({
                 result={result}
                 loading={loading}
                 primaryKeys={primaryKeys}
-                displayAfterByTable={displayAfterByTable}
+                labels={labels}
                 onValueUpdated={updateValue}
                 onFilterChange={handleFilterChange}
                 onGoToId={canGoToId ? openGoToId : undefined}

@@ -24,6 +24,7 @@ import {
   RegionName,
 } from './Style/Region';
 import TableGrid from './TableGrid';
+import { useForeignKeyLabels } from './useForeignKeyLabels';
 
 // deterministic pseudo-random generator so stories are stable across renders
 function mulberry32(seed: number): () => number {
@@ -452,6 +453,13 @@ async function linkedTitles({ keys }: SelectLabelsRequest) {
   };
 }
 
+/** the grid of `TableLayout`, handed the labels of its rows */
+function LabelledGrid(args: ComponentProps<typeof TableGrid<ResultRow>>) {
+  const labels = useForeignKeyLabels(args.result, args.fields ?? [], false, {});
+
+  return <TableGrid {...args} labels={labels} />;
+}
+
 /**
  * `linkedId` points at `linkedTable`: each key is followed by the title of its row, set flush left.
  * The column is narrow enough for the longer titles to be cut, never the key nor its arrow.
@@ -461,9 +469,9 @@ export const WithForeignKeyLabels: Story = {
     fields: makeFields(8),
     result: makeRows(100, 8),
     primaryKeys: ['id'],
-    displayAfterByTable: {},
     columnWidths: { linkedId: 180 },
   },
+  render: (args) => <LabelledGrid {...args} />,
   beforeEach: () => {
     window.sql = { ...window.sql, selectLabels: linkedTitles };
   },
