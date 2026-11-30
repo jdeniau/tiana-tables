@@ -333,7 +333,7 @@ export const EditAndMenuOfAField: Story = {
     // the row of the field, not the selected rows
     expect(
       page.getAllByRole('menuitem').map(({ textContent }) => textContent)
-    ).toEqual(['View…Enter / Double-click', 'Copy value', 'Copy row as']);
+    ).toEqual(['View…Double-click', 'Copy value', 'Copy row as']);
     expect(aside.getByText('2 selected rows')).toBeTruthy();
   },
 };

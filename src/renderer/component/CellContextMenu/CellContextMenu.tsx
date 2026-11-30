@@ -341,8 +341,10 @@ function buildMenuItems({
       key: 'edit',
       // the modal shows what it cannot write, so the entry is never disabled
       label: t('table.contextMenu.edit', { editable: String(editable) }),
-      // the gesture that opens the same modal
-      extra: t('table.contextMenu.edit.shortcut'),
+      // the gestures that open the same modal, where Enter reaches the grid's lead cell only
+      extra: target.alone
+        ? t('table.contextMenu.edit.doubleClick')
+        : t('table.contextMenu.edit.shortcut'),
       onClick: onEdit,
     },
   ];
