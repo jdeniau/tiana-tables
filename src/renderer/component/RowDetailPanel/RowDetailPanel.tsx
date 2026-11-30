@@ -35,6 +35,7 @@ import {
 } from '../Style/Region';
 import type { RowCursor } from '../gridSelectionGesture';
 import { rowIdOf } from '../rowId';
+import type { LabelsByColumn } from '../useForeignKeyLabels';
 import { useLastCopy } from '../useLastCopy';
 import { Field, FieldRow } from './FieldRow';
 import {
@@ -58,6 +59,8 @@ interface RowDetailPanelProps<Row extends ResultRow> {
   selectionAtom: Atom<RowSelectionState>;
   cursorAtom: Atom<RowCursor>;
   panelOpenAtom: Atom<boolean>;
+  /** the labels the grid shows after its foreign keys */
+  labels?: LabelsByColumn;
 }
 
 /** A grid's region, and beside it, while a row is shown, the region of that row's fields. */
@@ -70,6 +73,7 @@ export function WithRowDetailPanel<Row extends ResultRow>({
   selectionAtom,
   cursorAtom,
   panelOpenAtom,
+  labels,
 }: RowDetailPanelProps<Row> & { children: ReactNode }): ReactElement {
   // one width for every page: it is the shape of the window, not of the data
   const { panelProps, onResizeEnd } = usePanelSize(
@@ -98,6 +102,7 @@ export function WithRowDetailPanel<Row extends ResultRow>({
       selectionAtom={selectionAtom}
       cursorAtom={cursorAtom}
       panelOpenAtom={panelOpenAtom}
+      labels={labels}
       index={index}
     />
   );
@@ -129,6 +134,7 @@ function RowDetailPanel<Row extends ResultRow>({
   selectionAtom,
   cursorAtom,
   panelOpenAtom,
+  labels,
   index,
 }: RowDetailPanelProps<Row> & { index: number }): ReactElement {
   const { t } = useTranslation();
@@ -139,7 +145,7 @@ function RowDetailPanel<Row extends ResultRow>({
 
   const row = rows[index];
   const shownId = rowIdOf(row, index, primaryKeys);
-  const all = rowDetailFields(row, fields, primaryKeys, rowsAsArray);
+  const all = rowDetailFields(row, fields, primaryKeys, rowsAsArray, labels);
   const shown = filterRowDetailFields(all, query);
 
   const chips = rows.flatMap((one, rowIndex) => {

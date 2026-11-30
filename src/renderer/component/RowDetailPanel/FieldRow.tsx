@@ -30,7 +30,7 @@ export function FieldRow({
 }): ReactElement {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const { field, value, text } = entry;
+  const { field, value, text, label } = entry;
   const isNull = isNullish(value);
   const isLong =
     text.length > LONG_TEXT_LENGTH || text.split('\n').length > CLAMPED_LINES;
@@ -45,6 +45,7 @@ export function FieldRow({
           data-clamped={(isLong && !expanded) || undefined}
         >
           {isNull ? t('cell.detail.nullPlaceholder') : text}
+          {label && <ForeignKeyLabel>{label}</ForeignKeyLabel>}
         </Value>
         {isLong && (
           <TextButton type="button" onClick={() => setExpanded(!expanded)}>
@@ -136,6 +137,13 @@ const Value = styled.span`
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+`;
+
+// as the grid draws it after a key
+const ForeignKeyLabel = styled.span`
+  margin-inline-start: ${space.sm};
+  font-size: ${fontSize.sm};
+  color: ${commentForeground};
 `;
 
 export const TextButton = styled.button`

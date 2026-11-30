@@ -196,6 +196,7 @@ export function TableLayout({
           selectionAtom={selectionAtom}
           cursorAtom={cursorAtom}
           panelOpenAtom={panelOpenAtom}
+          labels={labels}
         >
           <Region>
             <RegionHeader>
