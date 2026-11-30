@@ -107,14 +107,60 @@ describe('extractTableAliases', () => {
     ['SELECT FROM t1 a', { a: 't1' }],
     ['SELECT 1', {}],
     ['', {}],
-    // Known limitation: the first statement parses on its own, which stops the
-    // trimming before the unfinished one is reached. Statements are meant to be
-    // split and handled independently, keeping only the one under the caret —
-    // see the "SQL statements" rule in CLAUDE.md.
-    ['SELECT * FROM t1 a; SELECT * FROM t2 b JOIN ', { a: 't1' }],
+    ['SELECT * FROM t1 a; SELECT * FROM t2 b JOIN ', { a: 't1', b: 't2' }],
   ])('table aliases in unfinished query %j', (sql, expected) => {
     expect(extractTableAliases(sql, DatabaseEngine.MySQL)).toEqual(expected);
   });
+
+  // MySQL's recovery keeps a closed subquery and drops the statement around it
+  describe.each([DatabaseEngine.MySQL, DatabaseEngine.PostgreSQL])(
+    'on %s',
+    (engine) => {
+      test.each([
+        'SELECT * FROM article a WHERE a.id IN (SELECT article_id FROM commentaire c) AND ',
+        'SELECT * FROM article a WHERE a.id IN (SELECT article_id FROM commentaire c) AND a.',
+        'SELECT * FROM article a WHERE EXISTS (SELECT 1 FROM commentaire c) AND a.',
+        // still open: the outer alias, in a correlated subquery
+        'SELECT * FROM article a WHERE EXISTS (SELECT 1 FROM commentaire c WHERE c.article_id = a.',
+      ])('keeps the tables of the outer query in %j', (sql) => {
+        expect(extractTableAliases(sql, engine)).toEqual({
+          a: 'article',
+          c: 'commentaire',
+        });
+      });
+
+      // Monaco closes the parenthesis: the caret sits before it
+      test('keeps the tables of the outer query while a subquery names none', () => {
+        expect(
+          extractTableAliases(
+            'SELECT * FROM article a WHERE a.id IN (SELECT c.article_id FROM )',
+            engine
+          )
+        ).toEqual({ a: 'article' });
+      });
+
+      // the shorter prefix `… JOIN auteur` reads no alias on PostgreSQL
+      test('keeps an alias that a shorter prefix cuts off', () => {
+        expect(
+          extractTableAliases('SELECT * FROM article a JOIN auteur au ', engine)
+        ).toEqual({ a: 'article', au: 'auteur' });
+      });
+
+      test('keeps the tables of the outer query after a derived table', () => {
+        expect(
+          extractTableAliases(
+            'SELECT * FROM article a JOIN (SELECT article_id FROM commentaire) c ON c.article_id = a.',
+            engine
+          )
+        ).toMatchObject({ a: 'article', commentaire: 'commentaire' });
+      });
+
+      // the recovery inserts a missing table name, empty
+      test('reads no table in a name still to type', () => {
+        expect(extractTableAliases('INSERT INTO ', engine)).toEqual({});
+      });
+    }
+  );
 });
 
 describe('extractOuterTableAliases', () => {

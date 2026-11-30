@@ -9,9 +9,10 @@ import { PostgreSqlLexer } from 'dt-sql-parser/dist/lib/postgresql/PostgreSqlLex
 import { DatabaseEngine } from '../engine';
 import { isReservedKeyword } from '../keywords';
 
-/** What the app asks of a grammar: the same four methods on every engine. */
+/** What the app asks of a grammar: the same methods on every engine. */
 export type SqlParser = Pick<
   MySQL,
+  | 'createLexer'
   | 'getAllTokens'
   | 'getAllEntities'
   | 'validate'
@@ -21,9 +22,14 @@ export type SqlParser = Pick<
 /** A listener that drops what it hears. */
 const ignoreErrors: ErrorListener = () => {};
 
-/** An ANTLR listener that drops the syntax errors, and computes no message. */
-const ignoreSyntaxErrors = {
-  syntaxError: () => {},
+/** Syntax errors heard by the parsers built with no listener, as `getAllEntities` builds them. */
+let syntaxErrorsHeard = 0;
+
+/** An ANTLR listener that counts the syntax errors, and computes no message. */
+const countSyntaxErrors = {
+  syntaxError: () => {
+    syntaxErrorsHeard++;
+  },
   reportAmbiguity: () => {},
   reportAttemptingFullContext: () => {},
   reportContextSensitivity: () => {},
@@ -44,7 +50,7 @@ class QuietMySQL extends MySQL {
 
     if (!errorListener) {
       parser.removeErrorListeners();
-      parser.addErrorListener(ignoreSyntaxErrors);
+      parser.addErrorListener(countSyntaxErrors);
     }
 
     return parser;
@@ -57,7 +63,7 @@ class QuietPostgreSQL extends PostgreSQL {
 
     if (!errorListener) {
       parser.removeErrorListeners();
-      parser.addErrorListener(ignoreSyntaxErrors);
+      parser.addErrorListener(countSyntaxErrors);
     }
 
     return parser;
@@ -165,11 +171,12 @@ const MAX_TRIM_ATTEMPTS = 8;
 /**
  * Collect the entities of a query, tolerating an unfinished tail.
  *
- * On a syntax error, ANTLR's recovery keeps some subtrees and drops others,
- * so `getAllEntities` may answer nothing while the user is still typing (`… WHERE x = `):
- * retry on shorter prefixes, dropping the trailing token each time, until one answers.
+ * On a syntax error, ANTLR's recovery keeps some subtrees and drops others:
  * MySQL's keeps a closed subquery and drops the statement around it,
- * so `… (SELECT … FROM c) AND ` answers `c` alone, and the retry stops there (#366).
+ * so `getAllEntities` answers every table, some of them, or none.
+ * That is what the editor holds while the user types (`… JOIN `, `… WHERE x = `),
+ * so retry on shorter prefixes, each with its open parentheses closed,
+ * until one parses, keeping the entities of every attempt.
  *
  * Lexing never fails, which is what gives the cut points.
  */
@@ -177,32 +184,60 @@ export function collectEntities(
   parser: SqlParser,
   sql: string
 ): Array<EntityContext> {
-  let candidate = sql;
+  // the lexer alone: `getAllTokens` parses too, naming the expected tokens of every error
+  const tokens = parser
+    .createLexer(sql, ignoreErrors)
+    .getAllTokens()
+    .filter((token) => token.channel === CODE_CHANNEL);
+  const found = new Map<string, EntityContext>();
 
-  for (let attempt = 0; attempt <= MAX_TRIM_ATTEMPTS; attempt++) {
-    const entities = parser.getAllEntities(candidate);
+  for (
+    let kept = tokens.length;
+    kept > 0 && kept >= tokens.length - MAX_TRIM_ATTEMPTS;
+    kept--
+  ) {
+    const { entities, parses } = parseEntities(
+      parser,
+      closedPrefix(sql, tokens.slice(0, kept))
+    );
 
-    if (entities?.length) {
-      return entities;
+    for (const entity of entities) {
+      const key = `${entity.entityContextType}@${entity.position.startIndex}`;
+
+      // the recovery conjures a missing name: `INSERT INTO` declares a table named ''
+      if (entity.text && !found.has(key)) {
+        found.set(key, entity);
+      }
     }
 
-    const lastToken = parser
-      .getAllTokens(candidate)
-      .filter((token) => token.text?.trim())
-      .at(-1);
-
-    const shorter = lastToken ? candidate.slice(0, lastToken.start) : '';
-
-    if (shorter.length >= candidate.length) {
-      break;
-    }
-
-    candidate = shorter;
-
-    if (!candidate.trim()) {
+    if (parses) {
       break;
     }
   }
 
-  return [];
+  return [...found.values()];
+}
+
+/** The text up to the last of `tokens`, its open parentheses closed. */
+function closedPrefix(sql: string, tokens: Array<SqlToken>): string {
+  const openParentheses = tokens.reduce(
+    (open, { text }) =>
+      text === '(' ? open + 1 : text === ')' ? Math.max(0, open - 1) : open,
+    0
+  );
+
+  return (
+    sql.slice(0, (tokens.at(-1)?.stop ?? -1) + 1) + ')'.repeat(openParentheses)
+  );
+}
+
+/** The entities of `sql`, and whether it parses with no syntax error. */
+function parseEntities(
+  parser: SqlParser,
+  sql: string
+): { entities: Array<EntityContext>; parses: boolean } {
+  const errorsBefore = syntaxErrorsHeard;
+  const entities = parser.getAllEntities(sql) ?? [];
+
+  return { entities, parses: syntaxErrorsHeard === errorsBefore };
 }
