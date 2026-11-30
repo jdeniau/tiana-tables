@@ -63,6 +63,7 @@ const Address = styled(RegionMeta)`
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* puts the ellipsis at the start: text-align leaves a line too long for its box start-aligned */
   direction: rtl;
 `;
 
