@@ -141,15 +141,13 @@ const MAX_TRIM_ATTEMPTS = 8;
 /**
  * Collect the entities of a query, tolerating an unfinished tail.
  *
- * Entity collection is all or nothing: as soon as the statement has a syntax
- * error, ANTLR cannot pick an alternative for the enclosing rule and drops the
- * whole subtree, so `getAllEntities` returns nothing — not even the tables
- * written before the error. That is exactly what the editor sends while the
- * user is still typing (`… JOIN `, `… WHERE x = `, `… ORDER BY `), so retry on
- * shorter prefixes, dropping the trailing token each time.
+ * On a syntax error, ANTLR's recovery keeps some subtrees and drops others,
+ * so `getAllEntities` may answer nothing while the user is still typing (`… WHERE x = `):
+ * retry on shorter prefixes, dropping the trailing token each time, until one answers.
+ * MySQL's keeps a closed subquery and drops the statement around it,
+ * so `… (SELECT … FROM c) AND ` answers `c` alone, and the retry stops there (#366).
  *
- * Lexing, on the other hand, never fails, which is what gives us the token
- * boundaries to cut on.
+ * Lexing never fails, which is what gives the cut points.
  */
 export function collectEntities(
   parser: SqlParser,

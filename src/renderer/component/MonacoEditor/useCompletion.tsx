@@ -7,8 +7,8 @@ import {
   setupLanguageFeatures,
 } from 'monaco-sql-languages';
 // register the `mysql` and `pgsql` languages; Monaco loads a tokenizer when a model first uses it
-import 'monaco-sql-languages/esm/languages/mysql/mysql.contribution';
-import 'monaco-sql-languages/esm/languages/pgsql/pgsql.contribution';
+import 'monaco-sql-languages/esm/languages/mysql/mysql.contribution.js';
+import 'monaco-sql-languages/esm/languages/pgsql/pgsql.contribution.js';
 import { useAllColumnsContext } from '../../../contexts/AllColumnsContext';
 import { useForeignKeysContext } from '../../../contexts/ForeignKeysContext';
 import { useTableListContext } from '../../../contexts/TableListContext';
@@ -55,7 +55,7 @@ for (const language of [LanguageIdEnum.MYSQL, LanguageIdEnum.PG]) {
 registerLanguage({
   id: SQLITE_LANGUAGE,
   aliases: ['SQLite'],
-  loader: () => import('monaco-sql-languages/esm/languages/pgsql/pgsql'),
+  loader: () => import('monaco-sql-languages/esm/languages/pgsql/pgsql.js'),
 });
 
 type CompletionRange = languages.CompletionItem['range'];
