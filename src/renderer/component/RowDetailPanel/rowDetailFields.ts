@@ -10,6 +10,8 @@ export interface RowDetailField {
   field: ResultField;
   /** the position of the field in the result, which also tells two homonyms apart */
   fieldIndex: number;
+  /** the id the grid gives its column (`columnId`) */
+  columnId: string;
   value: unknown;
   /** the whole value, as the detail modal shows it; empty for NULL */
   text: string;
@@ -27,13 +29,15 @@ export function rowDetailFields(
 ): Array<RowDetailField> {
   const all = fields.map((field, fieldIndex): RowDetailField => {
     const value = rowsAsArray ? row[fieldIndex] : row[field.name];
+    const id = columnId({ field, fieldIndex }, rowsAsArray);
 
     return {
       field,
       fieldIndex,
+      columnId: id,
       value,
       text: cellValueToText(value, field.kind),
-      label: labels?.get(columnId({ field, fieldIndex }, rowsAsArray))?.(row),
+      label: labels?.get(id)?.(row),
     };
   });
 

@@ -25,9 +25,15 @@ const CLAMPED_LINES = 4;
 export function FieldRow({
   entry,
   tools,
+  onEdit,
+  onOpenMenu,
 }: {
   entry: RowDetailField;
   tools?: ReactNode;
+  /** called on a double click on the field */
+  onEdit?: () => void;
+  /** called on a secondary click on the field, with where it was made in the viewport */
+  onOpenMenu?: (x: number, y: number) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -37,7 +43,20 @@ export function FieldRow({
     text.length > LONG_TEXT_LENGTH || text.split('\n').length > CLAMPED_LINES;
 
   return (
-    <Field>
+    <Field
+      onDoubleClick={(event) => {
+        // two clicks on a button or a link are two clicks on it
+        if (onEdit && !(event.target as Element).closest('a, button')) {
+          onEdit();
+        }
+      }}
+      onContextMenu={(event) => {
+        if (onOpenMenu) {
+          event.preventDefault();
+          onOpenMenu(event.clientX, event.clientY);
+        }
+      }}
+    >
       <FieldName>{field.name}</FieldName>
 
       <FieldValue>

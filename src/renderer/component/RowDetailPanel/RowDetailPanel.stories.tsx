@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCreateAtom } from '@tanstack/react-store';
 import type { RowSelectionState } from '@tanstack/react-table';
@@ -19,7 +20,7 @@ import {
   RegionHeader,
   RegionName,
 } from '../Style/Region';
-import TableGrid from '../TableGrid';
+import TableGrid, { type TableGridHandle } from '../TableGrid';
 import { NO_CURSOR, type RowCursor } from '../gridSelectionGesture';
 import { useForeignKeyLabels } from '../useForeignKeyLabels';
 import { WithRowDetailPanel } from './RowDetailPanel';
@@ -99,6 +100,7 @@ function RowDetailPanelDemo({
   const selectionAtom = useCreateAtom<RowSelectionState>({});
   const cursorAtom = useCreateAtom<RowCursor>(NO_CURSOR);
   const panelOpenAtom = useCreateAtom(false);
+  const gridRef = useRef<TableGridHandle>(null);
   const labels = useForeignKeyLabels(rows, fields, false, displayAfterByTable);
 
   return (
@@ -111,6 +113,7 @@ function RowDetailPanelDemo({
       cursorAtom={cursorAtom}
       panelOpenAtom={panelOpenAtom}
       labels={labels}
+      gridRef={gridRef}
     >
       <Region>
         <RegionHeader>
@@ -127,6 +130,7 @@ function RowDetailPanelDemo({
             cursorAtom={cursorAtom}
             panelOpenAtom={panelOpenAtom}
             labels={labels}
+            ref={gridRef}
           />
         </RegionBody>
       </Region>
@@ -285,5 +289,51 @@ export const WithForeignKeyLabels: Story = {
     expect(aside.getByText('article_id')).toBeTruthy();
     expect(aside.queryByText('id')).toBeNull();
     expect(aside.queryByText('content')).toBeNull();
+  },
+};
+
+/** A double click on a field opens its detail, as on its cell, and a secondary click its menu, which acts on the field and its row alone. */
+export const EditAndMenuOfAField: Story = {
+  args: { rows: ROWS, fields: FIELDS, primaryKeys: ['id'] },
+  beforeEach: () => {
+    window.clipboard = { readText: async () => '', writeText: async () => {} };
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(eyes(canvasElement)[2]);
+    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+
+    await waitFor(() => expect(panel(canvasElement)).not.toBeNull());
+    const aside = within(panel(canvasElement) as HTMLElement);
+    await waitFor(() =>
+      expect(aside.getByText('2 selected rows')).toBeTruthy()
+    );
+    const line = (name: string) =>
+      aside.getByText(name).parentElement as HTMLElement;
+
+    // two clicks on a button of the field stay two clicks on it
+    await userEvent.dblClick(within(line('content')).getByRole('button'));
+    expect(page.queryByRole('dialog')).toBeNull();
+
+    await userEvent.dblClick(aside.getByText('Comment number 4'));
+    const dialog = await page.findByRole('dialog');
+    expect(within(dialog).getByText('content')).toBeTruthy();
+    expect(dialog.querySelector('textarea')?.value).toBe('Comment number 4');
+
+    // Escape closes the modal, not the panel under it
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
+    expect(aside.getByText('2 selected rows')).toBeTruthy();
+
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: within(line('upvotes')).getByText('21'),
+    });
+    await page.findByRole('menuitem', { name: 'Copy value' });
+    // the row of the field, not the selected rows
+    expect(
+      page.getAllByRole('menuitem').map(({ textContent }) => textContent)
+    ).toEqual(['View…Enter / Double-click', 'Copy value', 'Copy row as']);
+    expect(aside.getByText('2 selected rows')).toBeTruthy();
   },
 };

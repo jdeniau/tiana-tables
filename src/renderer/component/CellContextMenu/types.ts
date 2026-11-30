@@ -11,4 +11,6 @@ export interface CellMenuTarget extends CellDetail {
   /** viewport coordinates of the click, where the menu opens */
   x: number;
   y: number;
+  /** the menu acts on this cell and its row alone, whatever the grid's selection: a field of the row panel */
+  alone?: boolean;
 }
