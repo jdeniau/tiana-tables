@@ -2,7 +2,7 @@
 
 ## Language
 
-- **ALWAYS answer in the same language as the user.** If the user speaks French, answer in French. This also applies to plans and explanations.
+- **ALWAYS answer in the same language as the user.** If the user speaks French, answer in French. This also applies to plans, explanations and the question tool: its questions, options and previews.
 - **Code and all comments in code MUST always be in English.**
 
 ## How to work
@@ -65,6 +65,7 @@ After a correction, write one rule where it will be loaded when it matters: the 
 - **A library internal is explained by what it does on screen, with the before/after values**: "antd recomputes the accent for dark themes, `#36f9f6` came out as `#31d7d4`". The token name can follow in a code span.
 - **No design jargon**: say « le dossier de design », « la maquette », « la couleur », never « handoff », « mock », « slot ».
 - **A disagreement between two sources is presented as a decision**: what each option looks like on a dark and a light theme, which one the mockup shows, and a recommendation.
+- **A choice between behaviours is shown on one concrete case where the options differ**: the same data, a table row per effect, one column per option. Two abstract descriptions leave the difference for the user to work out.
 
 ## Commands
 
