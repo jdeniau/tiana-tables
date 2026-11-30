@@ -6,6 +6,7 @@
   "license": "MIT",
   "version": "1.30.2",
   "main": ".vite/build/main.cjs",
+  "type": "module",
   "keywords": [],
   "author": {
     "name": "Julien Deniau",
