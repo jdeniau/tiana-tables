@@ -21,22 +21,46 @@ export type SqlParser = Pick<
 /** A listener that drops what it hears. */
 const ignoreErrors: ErrorListener = () => {};
 
+/** An ANTLR listener that drops the syntax errors, and computes no message. */
+const ignoreSyntaxErrors = {
+  syntaxError: () => {},
+  reportAmbiguity: () => {},
+  reportAttemptingFullContext: () => {},
+  reportContextSensitivity: () => {},
+};
+
 /**
  * The grammars, made never to write to the console.
  *
  * Given no listener, dt-sql-parser leaves ANTLR's console one on the parser,
  * so `getAllEntities` logged every syntax error of a query being typed (DTStack/dt-sql-parser#431).
- * A listener of our own replaces it, as `validate` already does; the lexers log nothing (measured).
+ * Its own listener cannot replace it: to name the expected tokens, it reparses around the error
+ * with a parser of `createParser`, whose errors reparse in turn until the stack overflows
+ * (`validate` on three MySQL statements, the last one unfinished). The lexers log nothing (measured).
  */
 class QuietMySQL extends MySQL {
-  createParser(input: string, errorListener = ignoreErrors) {
-    return super.createParser(input, errorListener);
+  createParser(input: string, errorListener?: ErrorListener) {
+    const parser = super.createParser(input, errorListener ?? ignoreErrors);
+
+    if (!errorListener) {
+      parser.removeErrorListeners();
+      parser.addErrorListener(ignoreSyntaxErrors);
+    }
+
+    return parser;
   }
 }
 
 class QuietPostgreSQL extends PostgreSQL {
-  createParser(input: string, errorListener = ignoreErrors) {
-    return super.createParser(input, errorListener);
+  createParser(input: string, errorListener?: ErrorListener) {
+    const parser = super.createParser(input, errorListener ?? ignoreErrors);
+
+    if (!errorListener) {
+      parser.removeErrorListeners();
+      parser.addErrorListener(ignoreSyntaxErrors);
+    }
+
+    return parser;
   }
 }
 
