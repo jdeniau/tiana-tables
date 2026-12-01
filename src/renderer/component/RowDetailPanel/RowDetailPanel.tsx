@@ -167,13 +167,13 @@ function RowDetailPanel<Row extends ResultRow>({
   const shownId = rowIdOf(row, index, primaryKeys);
   const all = rowDetailFields(row, fields, primaryKeys, rowsAsArray, labels);
   const shown = filterRowDetailFields(all, query);
-  const referencing = rowReferencingRows(
+  const referenced = rowReferencingRows(
     dialect,
     currentConnectionSlug ?? '',
     foreignKeys,
     all
   );
-  const shownView = referencing.length > 0 ? view : PanelView.Fields;
+  const shownView = referenced.length > 0 ? view : PanelView.Fields;
 
   const chips = rows.flatMap((one, rowIndex) => {
     const id = rowIdOf(one, rowIndex, primaryKeys);
@@ -220,7 +220,7 @@ function RowDetailPanel<Row extends ResultRow>({
 
         <RegionTools>
           {/* no switch on the rows no key points at, the rows of most tables */}
-          {referencing.length > 0 && (
+          {referenced.length > 0 && (
             <RegionSegmented<PanelView>
               value={shownView}
               onChange={setView}
@@ -290,7 +290,7 @@ function RowDetailPanel<Row extends ResultRow>({
       <RegionBody>
         {shownView === PanelView.Referencing ? (
           // counted only while shown
-          <ReferencedBy referencing={referencing} rowId={shownId} />
+          <ReferencedBy referenced={referenced} rowId={shownId} />
         ) : shown.length === 0 ? (
           <NoField>{t('table.rowDetail.noField')}</NoField>
         ) : (

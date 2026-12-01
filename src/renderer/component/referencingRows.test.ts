@@ -99,6 +99,8 @@ describe('rowReferencingRows', () => {
     [
       ['fk_article_auteur', 'article', 'auteur_id', 'auteur'],
       ['fk_commentaire_article', 'commentaire', 'article_id', 'article'],
+      ['fk_article_categorie', 'article', 'categorie_id', 'categorie'],
+      ['fk_categorie_parent', 'categorie', 'parent_id', 'categorie'],
     ].map(([constraintName, table, column, referencedTable]) => ({
       constraintName,
       table,
@@ -116,26 +118,53 @@ describe('rowReferencingRows', () => {
     kind: FieldKind.Number,
   });
 
+  /** each field's table and value, with the tables and values its keys count */
+  const summary = (referenced: ReturnType<typeof rowReferencingRows>) =>
+    referenced.map(
+      ({ table, value, referencing }) =>
+        `${table} ${value}: ${referencing
+          .map(({ count }) => `${count.table} ${count.key[0].value}`)
+          .join(', ')}`
+    );
+
   // `SELECT article.id, auteur.id, 1 AS id FROM article JOIN auteur …`
   test('reads each key from the fields of the table it points at', () => {
-    const rows = rowReferencingRows(mysql, 'le-fil', foreignKeys, [
-      { field: field('article', 'id'), value: 132 },
-      { field: field('auteur', 'id'), value: 4 },
-      { field: field(null, 'id'), value: 1 },
-    ]);
+    expect(
+      summary(
+        rowReferencingRows(mysql, 'le-fil', foreignKeys, [
+          { field: field('article', 'id'), value: 132 },
+          { field: field('auteur', 'id'), value: 4 },
+          { field: field(null, 'id'), value: 1 },
+        ])
+      )
+    ).toEqual(['article 132: commentaire 132', 'auteur 4: article 4']);
+  });
 
-    expect(rows.map(({ count }) => count)).toEqual([
-      {
-        database: 'tiana_dev',
-        table: 'commentaire',
-        key: [{ column: 'article_id', value: 132 }],
-      },
-      {
-        database: 'tiana_dev',
-        table: 'article',
-        key: [{ column: 'auteur_id', value: 4 }],
-      },
+  // `SELECT p.id, c.id FROM categorie c JOIN categorie p ON p.id = c.parent_id`
+  test('lists the keys of each side of a self-join at its own value', () => {
+    expect(
+      summary(
+        rowReferencingRows(mysql, 'le-fil', foreignKeys, [
+          { field: field('categorie', 'id'), value: 1 },
+          { field: field('categorie', 'id'), value: 2 },
+        ])
+      )
+    ).toEqual([
+      'categorie 1: article 1, categorie 1',
+      'categorie 2: article 2, categorie 2',
     ]);
+  });
+
+  // `SELECT id, id FROM auteur`
+  test('lists the keys of a field read twice once', () => {
+    expect(
+      summary(
+        rowReferencingRows(mysql, 'le-fil', foreignKeys, [
+          { field: field('auteur', 'id'), value: 4 },
+          { field: field('auteur', 'id'), value: 4 },
+        ])
+      )
+    ).toEqual(['auteur 4: article 4']);
   });
 
   // `SELECT nom FROM auteur`: nothing says which author the row is

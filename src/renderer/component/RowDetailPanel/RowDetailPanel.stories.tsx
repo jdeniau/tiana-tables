@@ -90,11 +90,13 @@ function RowDetailPanelDemo({
   rows,
   fields,
   primaryKeys,
+  rowsAsArray = false,
   displayAfterByTable,
 }: {
   rows: Array<ResultRow>;
   fields: Array<ResultField>;
   primaryKeys?: Array<string>;
+  rowsAsArray?: boolean;
   /** given, the foreign keys show their labels, as on a table page */
   displayAfterByTable?: DisplayAfterByTable;
 }) {
@@ -102,14 +104,19 @@ function RowDetailPanelDemo({
   const cursorAtom = useCreateAtom<RowCursor>(NO_CURSOR);
   const panelOpenAtom = useCreateAtom(false);
   const gridRef = useRef<TableGridHandle>(null);
-  const labels = useForeignKeyLabels(rows, fields, false, displayAfterByTable);
+  const labels = useForeignKeyLabels(
+    rows,
+    fields,
+    rowsAsArray,
+    displayAfterByTable
+  );
 
   return (
     <WithRowDetailPanel
       rows={rows}
       fields={fields}
       primaryKeys={primaryKeys}
-      rowsAsArray={false}
+      rowsAsArray={rowsAsArray}
       selectionAtom={selectionAtom}
       cursorAtom={cursorAtom}
       panelOpenAtom={panelOpenAtom}
@@ -127,6 +134,7 @@ function RowDetailPanelDemo({
             fields={fields}
             result={rows}
             primaryKeys={primaryKeys}
+            rowsAsArray={rowsAsArray}
             selectionAtom={selectionAtom}
             cursorAtom={cursorAtom}
             panelOpenAtom={panelOpenAtom}
@@ -460,5 +468,59 @@ export const ReferencedBy: Story = {
         .filter(({ table }) => table === 'article')
         .map(({ key }) => key[0].value)
     ).toEqual([4, 6]);
+  },
+};
+
+/** The keys pointing at `categorie` on the dev dataset, one of them from `categorie` itself. */
+const TO_CATEGORIE = [
+  ['article', 'categorie_id'],
+  ['categorie', 'parent_id'],
+].map(([table, column]) => ({
+  constraintName: `fk_${table}_${column}`,
+  table,
+  column,
+  referencedDatabase: 'shop',
+  referencedTable: 'categorie',
+  referencedColumn: 'id',
+}));
+
+/** On a self-join, a list per side, each headed by the row its keys point at. */
+export const ReferencedByOnSelfJoin: Story = {
+  args: {
+    // `SELECT p.id, p.nom, c.id, c.nom FROM categorie c JOIN categorie p ON p.id = c.parent_id`
+    rows: [[1, 'Actualité', 2, 'Politique']] as unknown as Array<ResultRow>,
+    fields: ['id', 'nom', 'id', 'nom'].map((name) => ({
+      name,
+      kind: name === 'id' ? FieldKind.Number : FieldKind.String,
+      table: 'categorie',
+    })),
+    rowsAsArray: true,
+  },
+  decorators: [
+    (Story) => (
+      <ForeignKeysContextProvider foreignKeys={TO_CATEGORIE} database="shop">
+        <Story />
+      </ForeignKeysContextProvider>
+    ),
+  ],
+  beforeEach: ReferencedBy.beforeEach,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(eyes(canvasElement)[0]);
+    await waitFor(() => expect(panel(canvasElement)).not.toBeNull());
+    const aside = within(panel(canvasElement) as HTMLElement);
+
+    await userEvent.click(aside.getByText('References'));
+
+    for (const id of [1, 2]) {
+      const section = within(
+        aside.getByRole('region', { name: `Pointing at categorie ${id}` })
+      );
+      const href =
+        section.getByText('article').closest('a')?.getAttribute('href') ?? '';
+
+      expect(new URL(href, 'http://app').searchParams.get('where')).toBe(
+        `\`categorie_id\` = ${id}`
+      );
+    }
   },
 };

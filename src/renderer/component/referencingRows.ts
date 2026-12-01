@@ -67,24 +67,48 @@ export function referencingRowsOf(
   });
 }
 
-/** The rows pointing at one row of a result, through the keys of every table its fields are read from. */
+/** The keys pointing at the row one field of a result is read from, by that field. */
+export interface ReferencedField {
+  table: string;
+  value: unknown;
+  referencing: Array<ReferencingRows>;
+}
+
+/**
+ * The rows pointing at one row of a result, field by field as the grid's arrows:
+ * each side of a self-join reads its own value.
+ */
 export function rowReferencingRows(
   dialect: Dialect,
   connectionSlug: string,
   foreignKeys: ForeignKeysHelper,
   fields: ReadonlyArray<{ field: ResultField; value: unknown }>
-): Array<ReferencingRows> {
-  const tables = new Set(fields.flatMap(({ field }) => field.table ?? []));
+): Array<ReferencedField> {
+  const listed = new Set<string>();
 
-  return [...tables].flatMap((table) =>
-    referencingRowsOf(
-      dialect,
-      connectionSlug,
-      foreignKeys.getReferencingKeys(table),
-      (column) =>
-        fields.find(
-          ({ field }) => field.table === table && field.name === column
-        )?.value
-    )
-  );
+  return fields.flatMap(({ field, value }) => {
+    const { table, name } = field;
+
+    if (table === null) {
+      return [];
+    }
+
+    const keys = foreignKeys
+      .getReferencingKeys(table)
+      .filter(({ columns }) => columns[0].referencedColumn === name);
+    const rows = referencingRowsOf(dialect, connectionSlug, keys, (column) =>
+      column === name
+        ? value
+        : fields.find(
+            (other) =>
+              other.field.table === table && other.field.name === column
+          )?.value
+    );
+    // a field read twice (`SELECT id, id`) lists its keys once
+    const referencing = rows.filter(({ to }) => !listed.has(to));
+
+    referencing.forEach(({ to }) => listed.add(to));
+
+    return referencing.length > 0 ? [{ table, value, referencing }] : [];
+  });
 }

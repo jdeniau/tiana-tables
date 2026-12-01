@@ -18,66 +18,106 @@ import {
 } from '../../theme';
 import ForeignKeyIcon from '../ForeignKeyIcon';
 import {
-  type ReferencingRows,
+  type ReferencedField,
   referencingColumnsText,
 } from '../referencingRows';
-import { useReferencingCounts } from '../useReferencingCounts';
+import {
+  type ReferencingCount,
+  useReferencingCounts,
+} from '../useReferencingCounts';
 
 /** ↑ ↓ held in the grid cross rows faster than this, and count none of them */
 const SETTLE_MS = 200;
 
 /** The keys pointing at the row shown, each with its count of rows and the page listing them. */
 export function ReferencedBy({
-  referencing,
+  referenced,
   rowId,
 }: {
-  referencing: ReadonlyArray<ReferencingRows>;
+  referenced: ReadonlyArray<ReferencedField>;
   rowId: string;
 }): ReactElement {
   const { t } = useTranslation();
   const settledId = useDebouncedValue(rowId, SETTLE_MS);
+  const lines = referenced.flatMap(({ referencing }) => referencing);
   const counts = useReferencingCounts(
-    referencing.map(({ count }) => count),
+    lines.map(({ count }) => count),
     settledId === rowId
   );
+  const countOf = new Map(lines.map(({ to }, index) => [to, counts[index]]));
 
   return (
-    <Section aria-label={t('table.rowDetail.referencedBy')}>
-      <Heading>
-        <span>{t('table.rowDetail.referencedBy')}</span>
-        <span>{t('table.rowDetail.referencedBy.rows')}</span>
-      </Heading>
+    <>
+      {referenced.map(({ table, value, referencing }, index) => {
+        // a self-join, or keys at two columns of the table: which row each list points at
+        const heading =
+          referenced.length > 1
+            ? t('cell.foreignKey.referencingList', {
+                table,
+                key: String(value),
+              })
+            : t('table.rowDetail.referencedBy');
 
-      {referencing.map(({ key, to }, index) => {
-        const { count, error } = counts[index];
-        const name = (
-          <Name>
-            {key.table}
-            <Columns>{` · ${referencingColumnsText(key)}`}</Columns>
-          </Name>
-        );
-
-        if (count === 0) {
-          return (
-            <Line key={to} data-empty>
-              {name}
-              <Count>0</Count>
-            </Line>
-          );
-        }
-
-        // a count not yet answered, or refused, may still lead to rows
         return (
-          <Line as={Link} key={to} to={to}>
-            {name}
-            <Count title={error?.message}>{error ? '?' : (count ?? '…')}</Count>
-            <Arrow>
-              <ForeignKeyIcon />
-            </Arrow>
-          </Line>
+          // by position: the next row keeps the section, which a key holding its value would remount
+          <Section key={index} aria-label={heading}>
+            <Heading>
+              <span>{heading}</span>
+              <span>{t('table.rowDetail.referencedBy.rows')}</span>
+            </Heading>
+
+            {referencing.map(({ key, to }) => (
+              <ReferencingLine
+                key={to}
+                table={key.table}
+                columns={referencingColumnsText(key)}
+                to={to}
+                {...countOf.get(to)}
+              />
+            ))}
+          </Section>
         );
       })}
-    </Section>
+    </>
+  );
+}
+
+function ReferencingLine({
+  table,
+  columns,
+  to,
+  count,
+  error,
+}: {
+  table: string;
+  columns: string;
+  to: string;
+} & Partial<ReferencingCount>): ReactElement {
+  const name = (
+    <Name>
+      {table}
+      <Columns>{` · ${columns}`}</Columns>
+    </Name>
+  );
+
+  if (count === 0) {
+    return (
+      <Line data-empty>
+        {name}
+        <Count>0</Count>
+      </Line>
+    );
+  }
+
+  // a count not yet answered, or refused, may still lead to rows
+  return (
+    <Line as={Link} to={to}>
+      {name}
+      <Count title={error?.message}>{error ? '?' : (count ?? '…')}</Count>
+      <Arrow>
+        <ForeignKeyIcon />
+      </Arrow>
+    </Line>
   );
 }
 
