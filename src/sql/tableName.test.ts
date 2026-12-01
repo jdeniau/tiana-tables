@@ -147,3 +147,26 @@ describe('extractOuterTableAliases', () => {
     });
   });
 });
+
+// dt-sql-parser also gives the INSERT's table the alias of a table its SELECT reads
+describe.each([DatabaseEngine.MySQL, DatabaseEngine.PostgreSQL])(
+  'an INSERT … SELECT on %s',
+  (engine) => {
+    test.each([
+      [
+        'INSERT INTO article_tag (article_id, tag_id) SELECT a.id, t.id FROM article a JOIN tag t ON true',
+        { article_tag: 'article_tag', a: 'article', t: 'tag' },
+      ],
+      [
+        'INSERT INTO article_tag SELECT d.id, 1 FROM (SELECT id FROM article) d',
+        {
+          article_tag: 'article_tag',
+          article: 'article',
+          d: '(SELECT id FROM article)',
+        },
+      ],
+    ])('keeps each alias on its own table in %j', (sql, expected) => {
+      expect(extractTableAliases(sql, engine)).toEqual(expected);
+    });
+  }
+);

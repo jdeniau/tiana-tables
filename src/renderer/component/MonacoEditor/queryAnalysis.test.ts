@@ -221,6 +221,21 @@ describe('unknown columns', () => {
   });
 });
 
+describe('INSERT … SELECT', () => {
+  it('resolves the alias of a table the SELECT reads to that table', () => {
+    expect(
+      unknownColumns('INSERT INTO orders (user_id) SELECT u.name FROM users u')
+    ).toEqual([]);
+  });
+
+  // one token per range: Monaco drops the whole result when two overlap
+  it('colors the alias once, on the table it follows', () => {
+    expect(
+      highlighted('INSERT INTO orders (user_id) SELECT u.id FROM users u')
+    ).toEqual(['table:orders', 'alias:u', 'table:users', 'alias:u']);
+  });
+});
+
 describe('several statements', () => {
   it('resolves an alias in its own statement', () => {
     // `u` is `orders` here, whatever the next statement calls `u`

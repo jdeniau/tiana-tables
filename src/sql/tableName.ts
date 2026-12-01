@@ -132,10 +132,31 @@ export function extractOuterTableAliases(
   );
 }
 
-function tableEntities(parser: SqlParser, sql: string): Array<EntityContext> {
-  return collectEntities(parser, sql).filter(
+/**
+ * The tables of a query, each with the alias written after it only:
+ * dt-sql-parser also gives an INSERT's table the alias of a table its SELECT reads.
+ */
+export function tableEntities(
+  parser: SqlParser,
+  sql: string
+): Array<EntityContext> {
+  const tables = collectEntities(parser, sql).filter(
     (entity) => entity.entityContextType === EntityContextType.TABLE
   );
+
+  return tables.map((table) => {
+    const alias = table[AttrName.alias];
+    // by their ends: a derived table `(SELECT … FROM x) d` starts before `x`
+    const followsAnotherTable =
+      alias &&
+      tables.some(
+        (other) =>
+          other.position.endIndex > table.position.endIndex &&
+          other.position.endIndex < alias.startIndex
+      );
+
+    return followsAnotherTable ? { ...table, [AttrName.alias]: null } : table;
+  });
 }
 
 /** by the alias of each table, or by `ownName` of its path when it has none */

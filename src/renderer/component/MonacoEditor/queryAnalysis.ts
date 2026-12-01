@@ -1,16 +1,11 @@
-import { EntityContextType } from 'dt-sql-parser';
 import { AttrName } from 'dt-sql-parser/dist/parser/common/entityCollector';
 // type-only imports: this module must not pull the editor into the tests
 import type { IRange } from 'monaco-editor';
 import type { WordRange } from 'monaco-sql-languages';
 import type { DatabaseEngine } from '../../../sql/engine';
-import {
-  type SqlParser,
-  collectEntities,
-  getParser,
-} from '../../../sql/parser';
+import { type SqlParser, getParser } from '../../../sql/parser';
 import { splitStatements } from '../../../sql/splitStatements';
-import { unquote } from '../../../sql/tableName';
+import { tableEntities, unquote } from '../../../sql/tableName';
 
 export type SqlSemanticKind = 'table' | 'alias';
 
@@ -97,9 +92,7 @@ export function analyzeQuery(
   engine: DatabaseEngine
 ): Analysis {
   const parser = getParser(engine);
-  const entities = collectEntities(parser, sql).filter(
-    (entity) => entity.entityContextType === EntityContextType.TABLE
-  );
+  const entities = tableEntities(parser, sql);
 
   const semanticTokens: Array<SqlSemanticToken> = [];
   const scopeAt = scopeReader(sql, engine);
