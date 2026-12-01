@@ -4984,6 +4984,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@vscode/diff@npm:0.0.2-145":
+  version: 0.0.2-145
+  resolution: "@vscode/diff@npm:0.0.2-145"
+  checksum: 10c0/1874a07de4a6e831f28f5c1edcb2b2004445a9511a810d095ff26851d773f210140a77649b5447728cc73cb877b8cddcafe58bad25df2f76a0f92df0c06658fb
+  languageName: node
+  linkType: hard
+
 "@webcontainer/env@npm:^1.1.1":
   version: 1.1.1
   resolution: "@webcontainer/env@npm:1.1.1"
@@ -6270,15 +6277,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dompurify@npm:3.4.15":
-  version: 3.4.15
-  resolution: "dompurify@npm:3.4.15"
+"dompurify@npm:3.4.17":
+  version: 3.4.17
+  resolution: "dompurify@npm:3.4.17"
   dependencies:
     "@types/trusted-types": "npm:^2.0.7"
   dependenciesMeta:
     "@types/trusted-types":
       optional: true
-  checksum: 10c0/406b5f0f9c9dcbc80016367d33e73585b6a6f440815228d7e9cbe8abe71058183b1f4cb4207b79b8473637de4a106fc055eb6da271ef9db353d29679b891ecbc
+  checksum: 10c0/6a12251ef5e700fc91b6d96d33e9f8b5fd590c55276f632cf42d182c5808e9f48d5bef435ab26eac235dfcc05ed8fe95e1c8308dcc502bf1050e561f14d0361a
   languageName: node
   linkType: hard
 
@@ -6477,13 +6484,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dt-sql-parser@npm:4.5.0, dt-sql-parser@npm:^4.5.0":
-  version: 4.5.0
-  resolution: "dt-sql-parser@npm:4.5.0"
+"dt-sql-parser@npm:4.6.1, dt-sql-parser@npm:^4.6.1":
+  version: 4.6.1
+  resolution: "dt-sql-parser@npm:4.6.1"
   dependencies:
     antlr4-c3: "npm:3.3.7"
     antlr4ng: "npm:2.0.11"
-  checksum: 10c0/ef917ad4e7115fec2432ee6ddd589d3bc8cf026d86a58ed3072e383e8177315321a996844562505c695f60eec338d1c42db1ede82e21ef58ed6e8508b3bb2a42
+  checksum: 10c0/5072802c1ae6cfb0d6f5081b430ec8e0b9e7339118a7935182109754b620d5cc9d0b4ff24158e9333c8afc419c5c68ee1353d41925836869b66940ed4a792714
   languageName: node
   linkType: hard
 
@@ -9134,35 +9141,44 @@ __metadata:
   languageName: node
   linkType: hard
 
-"monaco-editor@npm:^0.57.0":
-  version: 0.57.0
-  resolution: "monaco-editor@npm:0.57.0"
+"monaco-editor@npm:^0.58.0":
+  version: 0.58.0
+  resolution: "monaco-editor@npm:0.58.0"
   dependencies:
-    dompurify: "npm:3.4.15"
+    "@vscode/diff": "npm:0.0.2-145"
+    dompurify: "npm:3.4.17"
     marked: "npm:14.0.0"
-  checksum: 10c0/21a088dbd49cfdd27538d1c4af37bd26832866348ee673d2b43924cdf58d3e89daaafff19e94731758fa2cc81a00402f81968062867cbc5a98e010f1a84460d2
+  checksum: 10c0/c8ce103ffa4279e996165e21c49d0f0d10f25fa32ddfcd9bd19da8c8eaa8720e65c2048ddbb54df012c0c42ccda84c0609320b7e26de4e4405109684154e91ee
   languageName: node
   linkType: hard
 
-"monaco-sql-languages@npm:1.2.0":
-  version: 1.2.0
-  resolution: "monaco-sql-languages@npm:1.2.0"
+"monaco-sql-languages@npm:1.3.1":
+  version: 1.3.1
+  resolution: "monaco-sql-languages@npm:1.3.1"
   dependencies:
-    dt-sql-parser: "npm:4.5.0"
+    dt-sql-parser: "npm:4.6.1"
   peerDependencies:
     monaco-editor: ">=0.37.1"
-  checksum: 10c0/eaed54bddc8e0f511a56226421d13fcada488972b6d39aaa9f89488cd99e346c55bdd4804816e4539886853db7c642e502b397c5e7a925bbc5bc4f184b13a779
+    sql-formatter: ">=10.7.2"
+  peerDependenciesMeta:
+    sql-formatter:
+      optional: true
+  checksum: 10c0/bbde4428f8ab7becb0129c7b1589be932d4b8b3059f5be0bc8395c6be9916b0254c430939f3714604373bcf547d045787df1dea4acf41d0dd8001fd337beaf1f
   languageName: node
   linkType: hard
 
-"monaco-sql-languages@patch:monaco-sql-languages@npm%3A1.2.0#~/.yarn/patches/monaco-sql-languages-npm-1.2.0-adc1f050e1.patch":
-  version: 1.2.0
-  resolution: "monaco-sql-languages@patch:monaco-sql-languages@npm%3A1.2.0#~/.yarn/patches/monaco-sql-languages-npm-1.2.0-adc1f050e1.patch::version=1.2.0&hash=7449ba"
+"monaco-sql-languages@patch:monaco-sql-languages@npm%3A1.3.1#~/.yarn/patches/monaco-sql-languages-npm-1.3.1-69e7233b5e.patch":
+  version: 1.3.1
+  resolution: "monaco-sql-languages@patch:monaco-sql-languages@npm%3A1.3.1#~/.yarn/patches/monaco-sql-languages-npm-1.3.1-69e7233b5e.patch::version=1.3.1&hash=7449ba"
   dependencies:
-    dt-sql-parser: "npm:4.5.0"
+    dt-sql-parser: "npm:4.6.1"
   peerDependencies:
     monaco-editor: ">=0.37.1"
-  checksum: 10c0/23b5adf6eb1b5735942af11b51c0e2bc25afa278d7fe95e365377c0b8df1187cb09d29ef5986df35a925681624c9146b02f52c62f55f976c0bb3d7cd7ccca406
+    sql-formatter: ">=10.7.2"
+  peerDependenciesMeta:
+    sql-formatter:
+      optional: true
+  checksum: 10c0/93056c8b2b9aaa7a86edc5a9a53766a5147c08c76eebbb666e95fd001db643f97856864240b850ec54780614b0a9ff5d47c25e674226b6d1cf82d7d62685ac54
   languageName: node
   linkType: hard
 
@@ -11577,7 +11593,7 @@ __metadata:
     compare-versions: "npm:^6.1.1"
     drizzle-kit: "npm:1.0.0-rc.5"
     drizzle-orm: "npm:1.0.0-rc.5"
-    dt-sql-parser: "npm:^4.5.0"
+    dt-sql-parser: "npm:^4.6.1"
     electron: "npm:^45.5.0"
     electron-devtools-installer: "npm:^4.0.0"
     electron-log: "npm:^5.4.4"
@@ -11597,8 +11613,8 @@ __metadata:
     intl-messageformat: "npm:^11.2.15"
     knip: "npm:^6.39.0"
     lint-staged: "npm:^17.6.0"
-    monaco-editor: "npm:^0.57.0"
-    monaco-sql-languages: "patch:monaco-sql-languages@npm%3A1.2.0#~/.yarn/patches/monaco-sql-languages-npm-1.2.0-adc1f050e1.patch"
+    monaco-editor: "npm:^0.58.0"
+    monaco-sql-languages: "patch:monaco-sql-languages@npm%3A1.3.1#~/.yarn/patches/monaco-sql-languages-npm-1.3.1-69e7233b5e.patch"
     mysql: "npm:^2.18.1"
     mysql2: "npm:^3.24.5"
     pg: "npm:^8.23.1"
