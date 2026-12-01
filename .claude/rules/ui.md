@@ -24,6 +24,7 @@ The layout and colour rules themselves are in `DESIGN.md`; this file is what app
 - **Fonts are bundled from `@fontsource/*`, never linked** (the CSP is `default-src 'self'` anyway).
 - **`flex: 1; min-height: 0` is inert in a block parent — use `fill` (`Style/fill.ts`)**, which holds the three declarations that together work in any parent. The symptom of a missing one is a scroller that moved up the tree (sticky headers stop, the virtualizer renders every row): probe `scrollHeight > clientHeight` over every `overflow: auto` ancestor. A `Splitter` panel is a block box, fixed once through `ConfigProvider`'s `splitter.styles.panel`.
 - **A text drawn beside a value the user may select is generated content, `::after { content: attr(data-…) }`, never a text node**: a double-click then takes the value alone, where a sibling span joins it into one word (`4Laurent`). A story reads it through `getComputedStyle(el, '::after').content`; the label of a foreign key is one fragment, `foreignKeyLabelStyle` (`Cell.tsx`).
+- **A new icon is drawn at the size of the icons beside it**: the same box and stroke, its drawing spanning as much of the box (the foreign key arrow draws 10 of its 24 units). Render it next to them at 1x and 2x before showing it: a fork of three arrows 20 px wide read heavy and blurred beside the 16 px arrow.
 - **An `<svg>` sized to fill its box needs `display: block`**, or the line box's descender space overflows it. A self-measuring component inside an `overflow: auto` ancestor is a feedback loop (scrollbars change the size it measures): find the phantom pixels by walking the subtree's `getBoundingClientRect().bottom`; `scrollbar-gutter: stable` only hides it.
 
 ## antd behaviours
@@ -60,6 +61,7 @@ The layout and colour rules themselves are in `DESIGN.md`; this file is what app
 
 ## Navigation
 
+- **An icon that leads to rows the user cannot predict opens a list naming them, even of one item**: the referencing keys' fork lists a lone key too, where the outgoing arrow opens its one row directly.
 - **A navigation is a `Link`, never an `onClick` calling `navigate()`** — even in Electron. `navigate()` only follows an action (a form submitted, a filter built). When an item can both act and navigate, ship two variants sharing the css (`TabStripItem` / `TabStripLink`).
 - **The active state of a link is `NavLink`'s job**, not a `useMatch` retyping the route pattern. `end` is required wherever a longer path nests under `to`; matching ignores the query string.
 - **`useNavigation()` (read-only router state) is not `useNavigate()` (imperative)** — spell out which one, and that nothing becomes imperative, when proposing it.

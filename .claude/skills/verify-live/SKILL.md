@@ -54,6 +54,7 @@ Ask the user to test in their place only once this harness has been tried.
 ## Measuring performance
 
 - **Attribute by A/B isolation**: swap one layer for a plain element and compare; never name a culprit from reading the code.
+- **A difference inside the noise is reported as none measured**, with the metrics that moved each way: a lone "+3 % of script" reads as a cost when layout and style went down in the same runs.
 - `Performance.getMetrics` deltas around the gesture (`ScriptDuration`, `LayoutDuration`, `RecalcStyleDuration`) say which layer pays; the sampling profiler then says which function; a probe on a `memo` comparator names the prop that changes.
 - Count long tasks with `PerformanceObserver({ entryTypes: ['longtask'] })`. On a hidden page (`document.hidden`) rAF runs at ~1 Hz: dispatch `new Event('scroll')` by hand.
 - Hard-reload before measuring (repeated HMR inflates mounts ~4×). Machine load skews absolutes 2-3×: interleave A and B on the same page state and compare ratios.
