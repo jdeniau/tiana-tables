@@ -299,7 +299,7 @@ export function AppWindow(): ReactElement {
                         key={id}
                         className={id === SELECTED_ID ? 'selected' : undefined}
                       >
-                        <td className="numeric number">{id}</td>
+                        <td className="numeric number referenced">{id}</td>
                         <td className="truncated">{title}</td>
                         <td className="string">{status}</td>
                         <td className="number foreign-key">

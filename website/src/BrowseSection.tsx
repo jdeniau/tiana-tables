@@ -46,7 +46,7 @@ export function BrowseSection(): ReactElement {
                 <tbody>
                   {ROWS.map(([id, status, authorId, views]) => (
                     <tr key={id}>
-                      <td className="numeric number">{id}</td>
+                      <td className="numeric number referenced">{id}</td>
                       <td className={id === 12 ? 'string selected' : 'string'}>
                         {status}
                       </td>
