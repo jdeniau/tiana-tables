@@ -138,6 +138,7 @@ export const postgresDriver: Driver<ServerConnectionParams> = {
       stream: stream && (() => asSocket(stream)),
       ssl: SSL_OPTIONS[params.ssl],
       connectionTimeoutMillis: options.connectTimeoutMs,
+      statement_timeout: options.statementTimeoutMs,
       types,
     });
 
@@ -203,6 +204,8 @@ export const postgresDriver: Driver<ServerConnectionParams> = {
       isConnectionLost,
     };
   },
+
+  countsApart: true,
 };
 
 export const testables = {

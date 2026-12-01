@@ -2,7 +2,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  type Mock,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { ConnectionFailure } from './connectionError';
 import { DatabaseEngine } from './engine';
 import { FieldKind } from './resultField';
@@ -350,6 +358,16 @@ describe('database-scoped queries', () => {
       expect(result).toBe(4);
     });
 
+    // its text bounds it, which leaves the session as it was
+    test("shares the editor's connection", async () => {
+      query.mockResolvedValue([[[4]], []]);
+
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+      await connectionStack.countRows(request);
+
+      expect(mocks.createConnection).toHaveBeenCalledTimes(1);
+    });
+
     // `pg` hands a `bigint` over as its text
     test('reads a count answered as text', async () => {
       query.mockResolvedValueOnce([[['9']], []]);
@@ -578,6 +596,97 @@ describe('database-scoped queries on PostgreSQL', () => {
         values: ['app'],
       })
     );
+  });
+
+  // a statement PostgreSQL cuts aborts the transaction it runs in, the editor's on the connection it shares
+  describe('counting the rows a key points at one row with', () => {
+    const request = {
+      database: 'app',
+      table: 'orders',
+      key: [{ column: 'customer_id', value: 4 }],
+    };
+
+    /** each client opened, in order: its options, its socket, and how the server ends it */
+    let clients: Array<{
+      config: { statement_timeout?: number };
+      query: Mock;
+      end: Mock;
+      serverEnds: () => void;
+    }>;
+
+    const counts = (client: (typeof clients)[number]) =>
+      client.query.mock.calls.some(([{ text }]) => text.includes('COUNT(*)'));
+
+    beforeEach(() => {
+      clients = [];
+      mocks.pgClient.mockImplementation(function (
+        config: (typeof clients)[number]['config']
+      ) {
+        const client = {
+          config,
+          connect: vi.fn().mockResolvedValue(undefined),
+          on: vi.fn((event: string, handler: () => void) => {
+            if (event === 'end') {
+              client.serverEnds = handler;
+            }
+          }),
+          end: vi.fn().mockResolvedValue(undefined),
+          query: vi.fn().mockResolvedValue({
+            fields: [{ name: 'count', dataTypeID: 20 }],
+            rows: [['3']],
+            rowCount: 1,
+          }),
+          serverEnds: () => {},
+        };
+
+        clients.push(client);
+
+        return client;
+      });
+    });
+
+    test('runs on a connection of its own, cut past 1 s', async () => {
+      await connectionStack.executeQueryAndRetry('BEGIN');
+      const { result } = await connectionStack.countRows(request);
+
+      expect(result).toBe(3);
+      expect(clients.map(({ config }) => config.statement_timeout)).toEqual([
+        undefined,
+        1000,
+      ]);
+      expect(clients.map(counts)).toEqual([false, true]);
+    });
+
+    test('closing the connection closes the one its counts run on', async () => {
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+      await connectionStack.countRows(request);
+      await connectionStack.closeConnection('my-postgres');
+
+      expect(clients.map(({ end }) => end.mock.calls.length)).toEqual([1, 1]);
+    });
+
+    test('closing every connection closes the ones counts run on', async () => {
+      await connectionStack.countRows(request);
+      await connectionStack.closeAllConnections();
+
+      expect(
+        clients.map(({ config, end }) => [
+          config.statement_timeout,
+          end.mock.calls.length,
+        ])
+      ).toEqual([[1000, 1]]);
+    });
+
+    test('a counting connection the server ended is opened again, alone', async () => {
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+      await connectionStack.countRows(request);
+      clients[1].serverEnds();
+      await connectionStack.countRows(request);
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+
+      expect(clients).toHaveLength(3);
+      expect(counts(clients[2])).toBe(true);
+    });
   });
 });
 

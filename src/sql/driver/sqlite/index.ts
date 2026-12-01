@@ -190,4 +190,7 @@ export const sqliteDriver: Driver<FileConnectionParams> = {
       isConnectionLost: () => false,
     };
   },
+
+  // a count runs synchronously in the main process, past any timer
+  countsApart: false,
 };

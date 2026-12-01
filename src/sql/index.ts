@@ -11,6 +11,7 @@ import {
   PASSWORD_UNREADABLE,
   asConnectionError,
 } from './connectionError';
+import { COUNT_TIMEOUT_MS } from './countRows';
 import { deleteRowsRequestSchema } from './deleteRows';
 import { getDialect } from './dialect';
 import {
@@ -58,6 +59,12 @@ const labelRowsSchema = z.array(z.tuple([z.unknown(), z.unknown()]));
 /** one row of one column: a number, or its text from `pg`, which decodes no `bigint` */
 const countRowsSchema = z.tuple([z.tuple([z.coerce.number().int()])]);
 
+/** Connections opened alike, by slug, and the delay past which their server cuts a statement. */
+interface OpenedConnections {
+  bySlug: Map<string, Promise<DriverConnection>>;
+  statementTimeoutMs?: number;
+}
+
 class ConnectionStack {
   /**
    * The open connections, and the ones still being opened: the promise is
@@ -66,7 +73,13 @@ class ConnectionStack {
    * their own socket. A rejected attempt is removed right away, so a failure
    * is never cached and never retried on its own.
    */
-  #connections: Map<string, Promise<DriverConnection>> = new Map();
+  #connections: OpenedConnections = { bySlug: new Map() };
+
+  /** Where a count runs when its driver sets `countsApart`, opened at the first count. */
+  #counting: OpenedConnections = {
+    bySlug: new Map(),
+    statementTimeoutMs: COUNT_TIMEOUT_MS,
+  };
 
   #currentConnectionSlug: string | undefined;
 
@@ -129,8 +142,8 @@ class ConnectionStack {
     }
   }
 
-  /** The SQL text of the connection queries are currently sent to. */
-  #dialect(): Dialect {
+  /** The connection queries are currently sent to. */
+  #currentConnection(): ConnectionObject {
     invariant(this.#currentConnectionSlug, 'Connection slug is required');
 
     const connection =
@@ -141,7 +154,12 @@ class ConnectionStack {
       `Connection "${this.#currentConnectionSlug}" not found`
     );
 
-    return getDialect(connection.engine);
+    return connection;
+  }
+
+  /** The SQL text of the connection queries are currently sent to. */
+  #dialect(): Dialect {
+    return getDialect(this.#currentConnection().engine);
   }
 
   /**
@@ -321,7 +339,13 @@ class ConnectionStack {
 
     return this.#ask(async () => {
       const query = this.#dialect().countRows(parsed);
-      const [rows] = await this.#send(query.sql, true, query.values);
+      const driver = await loadDriver(this.#currentConnection().engine);
+      const [rows] = await this.#send(
+        query.sql,
+        true,
+        query.values,
+        driver.countsApart ? this.#counting : this.#connections
+      );
       const [[count]] = countRowsSchema.parse(rows);
 
       return count;
@@ -359,7 +383,8 @@ class ConnectionStack {
   async #send(
     query: string,
     rowsAsArray: boolean,
-    values: SqlBoundValues | undefined
+    values: SqlBoundValues | undefined,
+    opened: OpenedConnections = this.#connections
   ): QueryResult {
     invariant(this.#currentConnectionSlug, 'Connection slug is required');
 
@@ -369,7 +394,7 @@ class ConnectionStack {
       let connection: DriverConnection | undefined;
 
       try {
-        connection = await this.#getConnection(connectionSlug);
+        connection = await this.#getConnection(connectionSlug, opened);
 
         log.debug(`Execute query on "${connectionSlug}": "${query}"`);
 
@@ -386,7 +411,7 @@ class ConnectionStack {
           throw error;
         }
 
-        this.#connections.delete(connectionSlug);
+        opened.bySlug.delete(connectionSlug);
       }
     }
   }
@@ -422,39 +447,50 @@ class ConnectionStack {
     this.#databaseName = databaseName;
   }
 
-  /** Close one connection, leaving the others open. Unknown slug: nothing to do. */
+  /** Close one connection, with the one its counts run on, leaving the others open. Unknown slug: nothing to do. */
   async closeConnection(connectionSlug: string): Promise<void> {
-    const connectionPromise = this.#connections.get(connectionSlug);
+    await Promise.all(
+      [this.#connections, this.#counting].map(async ({ bySlug }) => {
+        const connectionPromise = bySlug.get(connectionSlug);
 
-    if (!connectionPromise) {
-      return;
-    }
+        if (!connectionPromise) {
+          return;
+        }
 
-    this.#connections.delete(connectionSlug);
+        bySlug.delete(connectionSlug);
 
-    try {
-      const connection = await connectionPromise;
+        try {
+          const connection = await connectionPromise;
 
-      await connection.end();
-    } catch {
-      // an attempt that never opened a socket has nothing to close
-    }
+          await connection.end();
+        } catch {
+          // an attempt that never opened a socket has nothing to close
+        }
+      })
+    );
   }
 
   async closeAllConnections(): Promise<void> {
+    const all = [this.#connections, this.#counting];
+
     // `allSettled`, because a pending or already failed attempt sits in the
     // same map and must not keep the others from being closed.
     await Promise.allSettled(
-      Array.from(this.#connections.values()).map((connection) =>
-        connection.then((c) => c.end())
+      all.flatMap(({ bySlug }) =>
+        Array.from(bySlug.values()).map((connection) =>
+          connection.then((c) => c.end())
+        )
       )
     );
 
-    this.#connections.clear();
+    all.forEach(({ bySlug }) => bySlug.clear());
   }
 
-  async #getConnection(connectionSlug: string): Promise<DriverConnection> {
-    const pending = this.#connections.get(connectionSlug);
+  async #getConnection(
+    connectionSlug: string,
+    opened: OpenedConnections
+  ): Promise<DriverConnection> {
+    const pending = opened.bySlug.get(connectionSlug);
 
     if (pending) {
       return await pending;
@@ -466,47 +502,46 @@ class ConnectionStack {
       throw new Error(`Connection "${connectionSlug}" not found`);
     }
 
-    const connection = this.#connect(connections[connectionSlug]);
+    const connection = this.#connect(connections[connectionSlug], {
+      connectTimeoutMs: CONNECT_TIMEOUT_MS,
+      statementTimeoutMs: opened.statementTimeoutMs,
+      onClosed: () => {
+        log.debug(`Connection to "${connectionSlug}" ended`);
+        opened.bySlug.delete(connectionSlug);
+      },
+    });
 
-    this.#connections.set(connectionSlug, connection);
+    opened.bySlug.set(connectionSlug, connection);
 
     // A failed attempt is forgotten, so the next query starts a fresh one
     // instead of awaiting a promise that will never resolve. The `catch`
     // handles this branch of the promise; the caller below handles the other.
     connection.catch(() => {
-      this.#connections.delete(connectionSlug);
+      opened.bySlug.delete(connectionSlug);
     });
 
     return await connection;
   }
 
-  #connect(connection: ConnectionObject): Promise<DriverConnection> {
+  #connect(
+    connection: ConnectionObject,
+    options: ConnectOptions
+  ): Promise<DriverConnection> {
     log.debug(`Open connection to "${connection.slug}"`);
 
     return opensFile(connection)
-      ? this.#openFile(connection)
-      : this.#reachServer(connection);
+      ? this.#openFile(connection, options)
+      : this.#reachServer(connection, options);
   }
 
-  #connectOptions(slug: string): ConnectOptions {
-    return {
-      connectTimeoutMs: CONNECT_TIMEOUT_MS,
-      onClosed: () => {
-        log.debug(`Connection to "${slug}" ended`);
-        this.#connections.delete(slug);
-      },
-    };
-  }
-
-  async #openFile({
-    slug,
-    engine,
-    file,
-  }: FileConnection): Promise<DriverConnection> {
+  async #openFile(
+    { slug, engine, file }: FileConnection,
+    options: ConnectOptions
+  ): Promise<DriverConnection> {
     const driver = await loadDriver(engine);
 
     try {
-      return await driver.connect({ file }, this.#connectOptions(slug));
+      return await driver.connect({ file }, options);
     } catch (error) {
       log.error(`Could not open "${slug}"`, error);
 
@@ -517,18 +552,21 @@ class ConnectionStack {
     }
   }
 
-  async #reachServer({
-    slug,
-    name,
-    engine,
-    host,
-    port,
-    user,
-    password,
-    database,
-    ssl = SslMode.Disable,
-    ssh,
-  }: ServerConnection): Promise<DriverConnection> {
+  async #reachServer(
+    {
+      slug,
+      name,
+      engine,
+      host,
+      port,
+      user,
+      password,
+      database,
+      ssl = SslMode.Disable,
+      ssh,
+    }: ServerConnection,
+    options: ConnectOptions
+  ): Promise<DriverConnection> {
     const driver = await loadDriver(engine);
     let tunnel: OpenedTunnel | undefined;
     // until the SSH server lets us through, a failure is the SSH server's, and told at its address
@@ -579,7 +617,7 @@ class ConnectionStack {
           ssl,
           stream: tunnel?.stream,
         },
-        this.#connectOptions(slug)
+        options
       );
     } catch (error) {
       log.error(`Could not connect to "${slug}"`, error);

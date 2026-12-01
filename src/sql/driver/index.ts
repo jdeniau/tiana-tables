@@ -29,6 +29,8 @@ export interface FileConnectionParams {
 
 export interface ConnectOptions {
   connectTimeoutMs: number;
+  /** past this, the server cuts each statement: honoured by a driver whose `countsApart` is set */
+  statementTimeoutMs?: number;
   /** the socket is gone, so the stack can forget the connection */
   onClosed(): void;
 }
@@ -55,6 +57,12 @@ export interface DriverConnection {
 
 export interface Driver<Params> {
   connect(params: Params, options: ConnectOptions): Promise<DriverConnection>;
+
+  /**
+   * Whether a count runs on a connection of its own, opened with `statementTimeoutMs`:
+   * a statement PostgreSQL cuts aborts the transaction it runs in, the editor's on a shared connection.
+   */
+  countsApart: boolean;
 }
 
 /** What the driver of each engine is given to connect. */
