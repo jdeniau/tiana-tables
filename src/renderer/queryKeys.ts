@@ -1,3 +1,4 @@
+import type { CountRowsRequest } from '../sql/countRows';
 import type { SelectLabelsRequest } from '../sql/selectLabels';
 import type { SelectRowRequest } from '../sql/selectRow';
 
@@ -26,6 +27,17 @@ export const queryKeys = {
   foreignKeyLabels: (connectionSlug: string, request: SelectLabelsRequest) =>
     [
       ...queryKeys.databaseForeignKeyLabels(connectionSlug, request.database),
+      request,
+    ] as const,
+
+  /** every count of the rows pointing at a row, in a database: a deletion can cascade to any table */
+  databaseReferencingCounts: (connectionSlug: string, database: string) =>
+    [connectionSlug, database, 'referencingCount'] as const,
+
+  /** how many rows of a table one key points at a row with */
+  referencingCount: (connectionSlug: string, request: CountRowsRequest) =>
+    [
+      ...queryKeys.databaseReferencingCounts(connectionSlug, request.database),
       request,
     ] as const,
 

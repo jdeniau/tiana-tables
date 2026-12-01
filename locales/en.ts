@@ -321,12 +321,16 @@ export default {
   'table.rowDetail.moreSelected': 'and {count, number} more',
   'table.rowDetail.noField': 'No column matches.',
   'table.rowDetail.position': '{position, number} / {count, number}',
+  'table.rowDetail.referencedBy': 'Referenced by',
+  'table.rowDetail.referencedBy.rows': 'rows',
   'table.rowDetail.row': 'row {position, number}',
   'table.rowDetail.selected':
     '{count, plural, one {# selected row} other {# selected rows}}',
   'table.rowDetail.title': 'Row',
   'table.rowDetail.toggle':
     '{shown, select, true {Close the row panel} other {Show this row beside the grid}}',
+  'table.rowDetail.view.fields': 'Data',
+  'table.rowDetail.view.referencing': 'References',
   'table.rows.count': '{count, plural, one {# row} other {# rows}}',
   'table.rows.copied':
     '{count, plural, one {# row copied} other {# rows copied}} as {format, select, tsv {TSV} csv {CSV} markdown {Markdown} json {JSON} sqlInsert {SQL INSERT} other {{format}}}',

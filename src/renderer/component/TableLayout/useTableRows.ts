@@ -4,6 +4,7 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import type { CountRowsRequest } from '../../../sql/countRows';
 import type { ResultField } from '../../../sql/resultField';
 import type { SelectLabelsRequest } from '../../../sql/selectLabels';
 import type { ResultRow } from '../../../sql/types';
@@ -26,9 +27,9 @@ interface TableRows {
   loadingMore: boolean;
   /** fetches the next page and appends it to `result` */
   loadMore: () => void;
-  /** writes the value the server answered into the row already loaded, then asks again the labels read from this table */
+  /** writes the value the server answered into the row already loaded, then asks again the labels and the counts read from this table */
   updateValue: (rowIndex: number, columnName: string, value: unknown) => void;
-  /** deletes rows by their primary key, then fetches the pages loaded and the labels again, the rows below having moved up */
+  /** deletes rows by their primary key, then fetches the pages loaded, the labels and the counts again, the rows below having moved up */
   deleteRows: (rowKeys: Array<Array<PrimaryKeyPart>>) => Promise<void>;
 }
 
@@ -59,6 +60,10 @@ export function useTableRows(
     connectionSlug,
     page.database
   );
+  const countsKey = queryKeys.databaseReferencingCounts(
+    connectionSlug,
+    page.database
+  );
 
   // patched in place, not re-fetched: the value is the server's (see `updateCell`),
   // as fresh as a reload, without losing the rows loaded nor the scroll
@@ -77,6 +82,12 @@ export function useTableRows(
       predicate: ({ queryKey }) =>
         (queryKey[3] as SelectLabelsRequest).table === page.tableName,
     });
+    // a count is read from the table the key belongs to
+    void queryClient.invalidateQueries({
+      queryKey: countsKey,
+      predicate: ({ queryKey }) =>
+        (queryKey[3] as CountRowsRequest).table === page.tableName,
+    });
   };
 
   const deleteRows = async (rowKeys: Array<Array<PrimaryKeyPart>>) => {
@@ -89,6 +100,7 @@ export function useTableRows(
       queryClient.invalidateQueries({ queryKey: rowsQuery.queryKey }),
       // an ON DELETE CASCADE can reach any table of the database
       queryClient.invalidateQueries({ queryKey: labelsKey }),
+      queryClient.invalidateQueries({ queryKey: countsKey }),
     ]);
   };
 

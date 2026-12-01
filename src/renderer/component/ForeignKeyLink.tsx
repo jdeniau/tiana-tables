@@ -9,6 +9,7 @@ import { FilterOperator, buildFilterClause } from '../../sql/filterClause';
 import { foreground, supportForeground } from '../theme';
 import { cellValueToSqlLiteral } from './CellContextMenu/cellValueToSqlLiteral';
 import ForeignKeyIcon from './ForeignKeyIcon';
+import { filteredTableUrl } from './databaseUrl';
 
 type Props = {
   /** resolved once per column by the grid: a hook here would run per cell */
@@ -59,7 +60,12 @@ function ForeignKeyLink({
     literal
   );
 
-  const to = `/connections/${currentConnectionSlug}/${foreignKey.referencedDatabaseName}/tables/${foreignKey.referencedTableName}?where=${encodeURIComponent(where)}`;
+  const to = filteredTableUrl(
+    currentConnectionSlug ?? '',
+    foreignKey.referencedDatabaseName,
+    foreignKey.referencedTableName,
+    where
+  );
 
   return (
     <StyledLink to={to} aria-label={t('cell.foreignKey.open')}>

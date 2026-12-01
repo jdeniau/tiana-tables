@@ -322,12 +322,16 @@ const fr: Translation = {
   'table.rowDetail.moreSelected': 'et {count, number} de plus',
   'table.rowDetail.noField': 'Aucune colonne ne correspond.',
   'table.rowDetail.position': '{position, number} / {count, number}',
+  'table.rowDetail.referencedBy': 'Référencée par',
+  'table.rowDetail.referencedBy.rows': 'lignes',
   'table.rowDetail.row': 'ligne {position, number}',
   'table.rowDetail.selected':
     '{count, plural, one {# ligne sélectionnée} other {# lignes sélectionnées}}',
   'table.rowDetail.title': 'Ligne',
   'table.rowDetail.toggle':
     '{shown, select, true {Fermer le panneau de la ligne} other {Voir cette ligne à côté de la grille}}',
+  'table.rowDetail.view.fields': 'Données',
+  'table.rowDetail.view.referencing': 'Références',
   'table.rows.count': '{count, plural, one {# ligne} other {# lignes}}',
   'table.rows.copied':
     '{count, plural, one {# ligne copiée} other {# lignes copiées}} en {format, select, tsv {TSV} csv {CSV} markdown {Markdown} json {JSON} sqlInsert {INSERT SQL} other {{format}}}',
