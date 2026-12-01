@@ -85,4 +85,9 @@ const Columns = styled.span`
 const Count = styled.span`
   font-variant-numeric: tabular-nums;
   color: ${constantForeground};
+
+  /* above the link antd stretches over the item: a refused count's message shows on hover */
+  &[title] {
+    position: relative;
+  }
 `;

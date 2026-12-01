@@ -556,7 +556,11 @@ export const WithReferencingKeys: Story = {
       countRows: async (request: CountRowsRequest) => {
         askedCounts.push(request);
 
-        return { orders: 2, labels: 1 }[request.table] ?? 0;
+        if (request.table === 'labels') {
+          throw { name: 'Error', message: 'permission denied' };
+        }
+
+        return { orders: 2 }[request.table] ?? 0;
       },
     };
   },
@@ -582,9 +586,23 @@ export const WithReferencingKeys: Story = {
     const labels = await menuOf('Pointing at items dolor-2');
     await waitFor(() =>
       expect(within(labels).getByRole('menuitem').textContent).toBe(
-        'labels · item_name1'
+        'labels · item_name?'
       )
     );
+    // the pointer over a refused count reaches its message, not the item's link
+    const refused = within(labels).getByText('?');
+    // once antd has placed and shown the menu
+    await waitFor(() => {
+      const box = refused.getBoundingClientRect();
+
+      expect(
+        document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2
+        )
+      ).toBe(refused);
+    });
+    expect(refused.title).toBe('permission denied');
     expect(
       new URL(
         within(labels).getByRole('link').getAttribute('href') ?? '',
