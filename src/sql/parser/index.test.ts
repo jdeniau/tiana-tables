@@ -23,4 +23,13 @@ describe.each(Object.values(DatabaseEngine))('the %s parser', (engine) => {
   test('still reports the syntax errors it is asked for', () => {
     expect(parser.validate(unfinished)).not.toEqual([]);
   });
+
+  // measured on MySQL: dt-sql-parser's listener reparsed around each error with a parser of ours, until the stack overflowed
+  test('validates several statements, the last one unfinished', () => {
+    const statement =
+      'SELECT * FROM article a WHERE a.id IN (SELECT article_id FROM commentaire c)';
+    const sql = [statement, statement, `${statement} AND `].join(';\n');
+
+    expect(parser.validate(sql)).not.toEqual([]);
+  });
 });
