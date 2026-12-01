@@ -55,6 +55,9 @@ const CONNECT_TIMEOUT_MS = 10_000;
 /** rows read as arrays: the key, then the label */
 const labelRowsSchema = z.array(z.tuple([z.unknown(), z.unknown()]));
 
+/** one row of one column: a number, or its text from `pg`, which decodes no `bigint` */
+const countRowsSchema = z.tuple([z.tuple([z.coerce.number().int()])]);
+
 class ConnectionStack {
   /**
    * The open connections, and the ones still being opened: the promise is
@@ -90,6 +93,7 @@ class ConnectionStack {
     [SQL_CHANNEL.UPDATE_CELL]: this.updateCell,
     [SQL_CHANNEL.DELETE_ROWS]: this.deleteRows,
     [SQL_CHANNEL.SELECT_ROW]: this.selectRow,
+    [SQL_CHANNEL.COUNT_ROWS]: this.countRows,
     [SQL_CHANNEL.SELECT_LABELS]: this.selectLabels,
     [SQL_CHANNEL.CLOSE]: this.closeConnection,
     [SQL_CHANNEL.CLOSE_ALL]: this.closeAllConnections,
@@ -307,6 +311,20 @@ class ConnectionStack {
       invariant(!isWriteResult(rows), 'A SELECT answers rows');
 
       return { fields, row: rows[0] ?? null };
+    });
+  }
+
+  /** How many rows hold every value of the key. */
+  async countRows(request: unknown): ResultOrError<number> {
+    // a malformed request is our bug, thrown rather than encoded as the server's answer
+    const parsed = selectRowRequestSchema.parse(request);
+
+    return this.#ask(async () => {
+      const query = this.#dialect().countRows(parsed);
+      const [rows] = await this.#send(query.sql, true, query.values);
+      const [[count]] = countRowsSchema.parse(rows);
+
+      return count;
     });
   }
 

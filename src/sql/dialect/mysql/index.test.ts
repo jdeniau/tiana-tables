@@ -96,6 +96,32 @@ describe('mysqlDialect', () => {
     });
   });
 
+  describe('countRows', () => {
+    it('counts the rows holding every value of the key', () => {
+      const { sql, values } = mysqlDialect.countRows({
+        database: 'tiana_dev',
+        table: 'envoi_newsletter',
+        key: [
+          { column: 'article_une_id', value: 1 },
+          { column: 'media_une_id', value: '7' },
+        ],
+      });
+
+      expect(sql).toBe(
+        'SELECT COUNT(*) FROM `tiana_dev`.`envoi_newsletter` ' +
+          'WHERE `article_une_id` = :key0 AND `media_une_id` = :key1'
+      );
+      expect(values).toEqual({ key0: 1, key1: '7' });
+    });
+
+    // a WHERE with no term would count the whole table
+    it('refuses a key of no column', () => {
+      expect(() =>
+        mysqlDialect.countRows({ database: 'shop', table: 't', key: [] })
+      ).toThrow();
+    });
+  });
+
   describe('selectLabels', () => {
     it('reads the key and the start of the label of every row named', () => {
       const { sql, values } = mysqlDialect.selectLabels({

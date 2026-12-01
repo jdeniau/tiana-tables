@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron';
+import type { CountRowsRequest } from '../sql/countRows';
 import type { DeleteRowsRequest } from '../sql/deleteRows';
 import type {
   ColumnDetail,
@@ -29,6 +30,8 @@ interface Sql {
   deleteRows(request: DeleteRowsRequest): Promise<number>;
   /** The row a key points at, its value bound rather than written into the SQL text. */
   selectRow(request: SelectRowRequest): Promise<SelectedRow>;
+  /** How many rows of a table hold every value of a key: those pointing at one row. */
+  countRows(request: CountRowsRequest): Promise<number>;
   /** The rows some keys point at, each with the start of its label, and the kind of the column it is read from: two statements, however many keys. */
   selectLabels(request: SelectLabelsRequest): Promise<SelectedLabels>;
   closeConnection(connectionSlug: string): Promise<void>;
@@ -88,6 +91,8 @@ export const sql: Sql = {
     doInvokeQuery(SQL_CHANNEL.DELETE_ROWS, request),
 
   selectRow: async (request) => doInvokeQuery(SQL_CHANNEL.SELECT_ROW, request),
+
+  countRows: async (request) => doInvokeQuery(SQL_CHANNEL.COUNT_ROWS, request),
 
   selectLabels: async (request) =>
     doInvokeQuery(SQL_CHANNEL.SELECT_LABELS, request),

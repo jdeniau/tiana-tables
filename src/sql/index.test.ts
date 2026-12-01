@@ -329,6 +329,45 @@ describe('database-scoped queries', () => {
     });
   });
 
+  describe('counting the rows a key points at one row with', () => {
+    const request = {
+      database: 'tiana_dev',
+      table: 'article',
+      key: [{ column: 'auteur_id', value: 4 }],
+    };
+
+    test('sends one COUNT and answers its number', async () => {
+      query.mockResolvedValueOnce([[[4]], []]);
+
+      const { result } = await connectionStack.countRows(request);
+
+      expect(statementsSent()).toEqual([
+        'SELECT COUNT(*) FROM `tiana_dev`.`article` WHERE `auteur_id` = :key0',
+      ]);
+      // read by position: PostgreSQL names the column `count`, MySQL `COUNT(*)`
+      expect(query.mock.calls[0][0]).toMatchObject({ rowsAsArray: true });
+      expect(result).toBe(4);
+    });
+
+    // `pg` hands a `bigint` over as its text
+    test('reads a count answered as text', async () => {
+      query.mockResolvedValueOnce([[['9']], []]);
+
+      const { result } = await connectionStack.countRows(request);
+
+      expect(result).toBe(9);
+    });
+
+    // an empty key would count the whole table
+    test('a request naming no key is refused rather than sent', async () => {
+      await expect(
+        connectionStack.countRows({ ...request, key: [] })
+      ).rejects.toThrow();
+
+      expect(query).not.toHaveBeenCalled();
+    });
+  });
+
   describe('selecting the labels of the rows some keys point at', () => {
     const request = {
       database: 'tiana_dev',

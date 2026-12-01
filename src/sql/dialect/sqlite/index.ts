@@ -56,6 +56,15 @@ export const sqliteDialect: Dialect = {
     };
   },
 
+  countRows: ({ database, table, key }) => {
+    const where = primaryKeyClause(key, escapeIdentifier, 'key');
+
+    return {
+      sql: `SELECT COUNT(*) FROM ${qualify(database, table)} WHERE ${where.sql}`,
+      values: where.values,
+    };
+  },
+
   selectLabels: ({ database, table, keyColumn, labelColumn, keys }) => {
     const where = keysInClause(keyColumn, keys, escapeIdentifier);
 
