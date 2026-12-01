@@ -108,7 +108,8 @@ describe('mysqlDialect', () => {
       });
 
       expect(sql).toBe(
-        'SELECT COUNT(*) FROM `tiana_dev`.`envoi_newsletter` ' +
+        '/*M!100102 SET STATEMENT max_statement_time=1 FOR */ ' +
+          'SELECT /*+ MAX_EXECUTION_TIME(1000) */ COUNT(*) FROM `tiana_dev`.`envoi_newsletter` ' +
           'WHERE `article_une_id` = :key0 AND `media_une_id` = :key1'
       );
       expect(values).toEqual({ key0: 1, key1: '7' });

@@ -342,7 +342,8 @@ describe('database-scoped queries', () => {
       const { result } = await connectionStack.countRows(request);
 
       expect(statementsSent()).toEqual([
-        'SELECT COUNT(*) FROM `tiana_dev`.`article` WHERE `auteur_id` = :key0',
+        '/*M!100102 SET STATEMENT max_statement_time=1 FOR */ ' +
+          'SELECT /*+ MAX_EXECUTION_TIME(1000) */ COUNT(*) FROM `tiana_dev`.`article` WHERE `auteur_id` = :key0',
       ]);
       // read by position: PostgreSQL names the column `count`, MySQL `COUNT(*)`
       expect(query.mock.calls[0][0]).toMatchObject({ rowsAsArray: true });
