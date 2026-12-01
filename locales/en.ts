@@ -27,6 +27,8 @@ export default {
     ' other {Server time ({zone}): the value is read and written as the server holds it, whichever zone the grid shows dates in.}}',
   'cell.detail.setNull': 'Set to NULL',
   'cell.foreignKey.open': 'Open the referenced row',
+  'cell.foreignKey.referencing': 'The rows pointing here',
+  'cell.foreignKey.referencingList': 'Pointing at {table} {key}',
   'cell.write.cancel': 'Cancel my change',
   'cell.write.changed.description':
     'This cell was written by someone else since the row was loaded. Overwrite it with your value, or cancel your change.',
