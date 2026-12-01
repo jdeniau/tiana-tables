@@ -614,8 +614,15 @@ describe('database-scoped queries on PostgreSQL', () => {
       serverEnds: () => void;
     }>;
 
+    /** what a client was sent, the driver's own statements as a string, the others as a config */
+    const sent = (client: (typeof clients)[number]): Array<string> =>
+      client.query.mock.calls.map(
+        ([statement]: Array<string | { text: string }>) =>
+          typeof statement === 'string' ? statement : statement.text
+      );
+
     const counts = (client: (typeof clients)[number]) =>
-      client.query.mock.calls.some(([{ text }]) => text.includes('COUNT(*)'));
+      sent(client).some((text) => text.includes('COUNT(*)'));
 
     beforeEach(() => {
       clients = [];
@@ -632,7 +639,8 @@ describe('database-scoped queries on PostgreSQL', () => {
           }),
           end: vi.fn().mockResolvedValue(undefined),
           query: vi.fn().mockResolvedValue({
-            fields: [{ name: 'count', dataTypeID: 20 }],
+            // a computed column, of no table: `pg` asks the catalog nothing
+            fields: [{ name: 'count', tableID: 0, dataTypeID: 20 }],
             rows: [['3']],
             rowCount: 1,
           }),
@@ -645,16 +653,64 @@ describe('database-scoped queries on PostgreSQL', () => {
       });
     });
 
-    test('runs on a connection of its own, cut past 1 s', async () => {
+    test('runs on a connection of its own, in a transaction cut past 1 s', async () => {
       await connectionStack.executeQueryAndRetry('BEGIN');
       const { result } = await connectionStack.countRows(request);
 
       expect(result).toBe(3);
+      expect(clients.map(counts)).toEqual([false, true]);
+      expect(sent(clients[1])).toEqual([
+        'BEGIN',
+        'SET LOCAL statement_timeout = 1000',
+        expect.stringContaining('COUNT(*)'),
+        'ROLLBACK',
+      ]);
+    });
+
+    // PgBouncer refuses a startup parameter it does not track, so the connection would never open
+    test('opens no connection with a statement timeout', async () => {
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+      await connectionStack.countRows(request);
+
       expect(clients.map(({ config }) => config.statement_timeout)).toEqual([
         undefined,
-        1000,
+        undefined,
       ]);
-      expect(clients.map(counts)).toEqual([false, true]);
+    });
+
+    test('a count the server cuts ends its transaction, and answers its error', async () => {
+      await connectionStack.countRows(request);
+      clients[0].query.mockImplementation(async (statement: unknown) => {
+        if (typeof statement !== 'string') {
+          throw new Error('canceling statement due to statement timeout');
+        }
+
+        return { fields: [], rows: [], rowCount: 0 };
+      });
+      const { error } = await connectionStack.countRows(request);
+
+      expect(error).toMatchObject({
+        message: 'canceling statement due to statement timeout',
+      });
+      expect(sent(clients[0]).at(-1)).toBe('ROLLBACK');
+    });
+
+    test('a connection through SSH counts on its one connection', async () => {
+      mocks.connections['my-postgres'] = {
+        ...(mocks.connections['my-postgres'] as object),
+        ssh: { host: 'bastion.example.org' },
+      };
+      mocks.forTunnel.mockResolvedValue({ env: {}, release: vi.fn() });
+      mocks.openTunnel.mockResolvedValue({
+        stream: { destroy: vi.fn() },
+        ended: new Promise(() => {}),
+      });
+
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+      await connectionStack.countRows(request);
+
+      expect(mocks.openTunnel).toHaveBeenCalledTimes(1);
+      expect(clients.map(counts)).toEqual([true]);
     });
 
     test('closing the connection closes the one its counts run on', async () => {
@@ -670,11 +726,8 @@ describe('database-scoped queries on PostgreSQL', () => {
       await connectionStack.closeAllConnections();
 
       expect(
-        clients.map(({ config, end }) => [
-          config.statement_timeout,
-          end.mock.calls.length,
-        ])
-      ).toEqual([[1000, 1]]);
+        clients.map((client) => [counts(client), client.end.mock.calls.length])
+      ).toEqual([[true, 1]]);
     });
 
     test('a counting connection the server ended is opened again, alone', async () => {

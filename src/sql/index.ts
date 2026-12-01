@@ -75,7 +75,7 @@ class ConnectionStack {
    */
   #connections: OpenedConnections = { bySlug: new Map() };
 
-  /** Where a count runs when its driver sets `countsApart`, opened at the first count. */
+  /** Where a count runs when its driver sets `countsApart` and no SSH server stands between, opened at the first count. */
   #counting: OpenedConnections = {
     bySlug: new Map(),
     statementTimeoutMs: COUNT_TIMEOUT_MS,
@@ -338,13 +338,16 @@ class ConnectionStack {
     const parsed = selectRowRequestSchema.parse(request);
 
     return this.#ask(async () => {
-      const query = this.#dialect().countRows(parsed);
-      const driver = await loadDriver(this.#currentConnection().engine);
+      const connection = this.#currentConnection();
+      const query = getDialect(connection.engine).countRows(parsed);
+      const driver = await loadDriver(connection.engine);
+      // through SSH, a connection of its own would log in to the SSH server a second time
+      const tunnelled = 'ssh' in connection && connection.ssh !== undefined;
       const [rows] = await this.#send(
         query.sql,
         true,
         query.values,
-        driver.countsApart ? this.#counting : this.#connections
+        driver.countsApart && !tunnelled ? this.#counting : this.#connections
       );
       const [[count]] = countRowsSchema.parse(rows);
 
