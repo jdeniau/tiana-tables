@@ -614,6 +614,39 @@ export const WithReferencingKeys: Story = {
   },
 };
 
+/** On a self-join, the arrows of each side count and open the rows pointing at its own row. */
+export const WithReferencingKeysOnSelfJoin: Story = {
+  args: {
+    // `SELECT p.id, c.id FROM items c JOIN items p ON p.id = c.parent_id`
+    fields: [
+      makeField('id', FieldKind.Number),
+      makeField('id', FieldKind.Number),
+    ],
+    result: [[1, 2]] as unknown as Array<ResultRow>,
+    rowsAsArray: true,
+  },
+  decorators: WithReferencingKeys.decorators,
+  render: (args) => <SelectableGrid {...args} />,
+  beforeEach: WithReferencingKeys.beforeEach,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const child = within(canvasElement).getByText('2').closest('td');
+
+    await userEvent.click(child?.querySelector('.tg-in') as HTMLElement);
+    const items = (await page.findByText('Pointing at items 2')).closest(
+      '[role="menu"]'
+    ) as HTMLElement;
+    const orders = await within(items).findByRole('link', { name: /orders/ });
+
+    expect(
+      new URL(orders.getAttribute('href') ?? '', 'http://app').searchParams.get(
+        'where'
+      )
+    ).toBe('`item_id` = 2');
+    expect(askedCounts.map(({ key }) => key[0].value)).toEqual([2, 2]);
+  },
+};
+
 /**
  * Click a cell, then the arrows move it, Shift+↑ and Shift+↓ select the rows
  * from there: the grid scrolls the least that shows the whole cell, below the

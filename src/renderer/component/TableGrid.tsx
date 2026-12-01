@@ -993,6 +993,11 @@ function BodyRowInner<Row extends ResultRow>({
                 tableName={column.tableName ?? ''}
                 value={value}
                 valueOf={(name) => {
+                  // a self-join holds two columns of this name: the cell's own is this one
+                  if (name === column.name) {
+                    return value;
+                  }
+
                   const other = columnsMeta.find(
                     (one) =>
                       one.tableName === column.tableName && one.name === name
