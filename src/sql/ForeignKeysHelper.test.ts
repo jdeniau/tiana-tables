@@ -329,5 +329,15 @@ describe('ForeignKeysHelper', () => {
     test('lists nothing for a table no key points at', () => {
       expect(helper.getReferencingKeys('tag')).toEqual([]);
     });
+
+    test('a composite key points at the first column it references only', () => {
+      const tablesAt = (column: string) =>
+        helper
+          .getReferencingKeysAt('article_media', column)
+          .map(({ table }) => table);
+
+      expect(tablesAt('article_id')).toEqual(['envoi_newsletter', 'lettre']);
+      expect(tablesAt('media_id')).toEqual([]);
+    });
   });
 });

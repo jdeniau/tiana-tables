@@ -711,6 +711,11 @@ describe('database-scoped queries on PostgreSQL', () => {
 
       expect(mocks.openTunnel).toHaveBeenCalledTimes(1);
       expect(clients.map(counts)).toEqual([true]);
+      // no limit there: a count it cut would abort the editor's transaction
+      expect(sent(clients[0])).not.toContain('BEGIN');
+      expect(sent(clients[0])).not.toContain(
+        'SET LOCAL statement_timeout = 1000'
+      );
     });
 
     test('closing the connection closes the one its counts run on', async () => {
@@ -793,6 +798,18 @@ describe('a connection to an SQLite file', () => {
     );
 
     expect(result?.[0]).toEqual([{ body: 'hello' }]);
+  });
+
+  test('counts the rows holding the value of a key', async () => {
+    const count = (body: string) =>
+      connectionStack.countRows({
+        database: 'main',
+        table: 'notes',
+        key: [{ column: 'body', value: body }],
+      });
+
+    expect(await count('hello')).toEqual({ result: 1, error: undefined });
+    expect(await count('absent')).toEqual({ result: 0, error: undefined });
   });
 
   test('a file that is gone is told by its path', async () => {

@@ -5,8 +5,6 @@ import type { RowSelectionState } from '@tanstack/react-table';
 import { Button, Input, Splitter } from 'antd';
 import { styled } from 'styled-components';
 import { PANEL } from '../../../configuration/panels';
-import { useConnectionContext } from '../../../contexts/ConnectionContext';
-import { useForeignKeysContext } from '../../../contexts/ForeignKeysContext';
 import { useTranslation } from '../../../i18n';
 import type { Dialect } from '../../../sql/dialect/types';
 import type { ResultField } from '../../../sql/resultField';
@@ -39,7 +37,6 @@ import {
 import { RegionSegmented } from '../Style/RegionSegmented';
 import type { TableGridHandle } from '../TableGrid';
 import type { RowCursor } from '../gridSelectionGesture';
-import { rowReferencingRows } from '../referencingRows';
 import { rowIdOf } from '../rowId';
 import type { LabelsByColumn } from '../useForeignKeyLabels';
 import { useLastCopy } from '../useLastCopy';
@@ -51,6 +48,7 @@ import {
   rowDetailFields,
   rowKeyText,
 } from './rowDetailFields';
+import { useReferencedFieldsOf } from './useReferencedFieldsOf';
 
 /** a selection of every row would otherwise mount a button per row */
 const MAX_CHIPS = 50;
@@ -156,8 +154,7 @@ function RowDetailPanel<Row extends ResultRow>({
 }: RowDetailPanelProps<Row> & { index: number }): ReactElement {
   const { t } = useTranslation();
   const dialect = useDialect();
-  const { currentConnectionSlug } = useConnectionContext();
-  const foreignKeys = useForeignKeysContext();
+  const referencedOf = useReferencedFieldsOf();
   const [query, setQuery] = useState('');
   const [view, setView] = useState<PanelView>(PanelView.Fields);
   const [lastCopy, onCopied] = useLastCopy<string>();
@@ -165,14 +162,15 @@ function RowDetailPanel<Row extends ResultRow>({
 
   const row = rows[index];
   const shownId = rowIdOf(row, index, primaryKeys);
-  const all = rowDetailFields(row, fields, primaryKeys, rowsAsArray, labels);
-  const shown = filterRowDetailFields(all, query);
-  const referenced = rowReferencingRows(
-    dialect,
-    currentConnectionSlug ?? '',
-    foreignKeys,
-    all
+  const rowFields = rowDetailFields(
+    row,
+    fields,
+    primaryKeys,
+    rowsAsArray,
+    labels
   );
+  const shown = filterRowDetailFields(rowFields, query);
+  const referenced = referencedOf(rowFields);
   const shownView = referenced.length > 0 ? view : PanelView.Fields;
 
   const chips = rows.flatMap((one, rowIndex) => {
@@ -197,10 +195,10 @@ function RowDetailPanel<Row extends ResultRow>({
       position: index + 1,
       count: rows.length,
     }),
-    shown.length < all.length &&
+    shown.length < rowFields.length &&
       t('table.rowDetail.fieldCount', {
         shown: shown.length,
-        count: all.length,
+        count: rowFields.length,
       }),
   ]
     .filter(Boolean)

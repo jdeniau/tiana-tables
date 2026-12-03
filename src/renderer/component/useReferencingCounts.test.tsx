@@ -98,6 +98,41 @@ describe('useReferencingCounts', () => {
     ]);
   });
 
+  test('answers a recent count without asking it again', async () => {
+    const queryClient = createQueryClient();
+
+    queryClient.setQueryData(queryKeys.referencingCount('dev', ARTICLE), 4);
+
+    const { counts, countRows } = await render(queryClient, true, () =>
+      Promise.resolve(7)
+    );
+
+    expect(countRows.mock.calls).toEqual([[COMMENTAIRE]]);
+    expect(counts()).toEqual([
+      { count: 4, error: null },
+      { count: 7, error: null },
+    ]);
+  });
+
+  test('hides a count older than 30 s while it is asked again', async () => {
+    const queryClient = createQueryClient();
+    const answer = Promise.withResolvers<number>();
+
+    queryClient.setQueryData(queryKeys.referencingCount('dev', ARTICLE), 4, {
+      updatedAt: Date.now() - 31_000,
+    });
+
+    const { counts } = await render(queryClient, true, ({ table }) =>
+      table === 'article' ? answer.promise : Promise.resolve(7)
+    );
+
+    expect(counts()[0]).toEqual({ count: undefined, error: null });
+
+    await act(async () => answer.resolve(5));
+
+    expect(counts()[0]).toEqual({ count: 5, error: null });
+  });
+
   test('asks each count once enabled, and answers them in their order', async () => {
     const { counts, countRows } = await render(
       createQueryClient(),

@@ -327,9 +327,7 @@ function TableGrid<Row extends ResultRow>({
         : null;
       const labelOf = labels?.get(id);
       const referencingKeys = field?.table
-        ? foreignKeys
-            .getReferencingKeys(field.table)
-            .filter(({ columns }) => columns[0].referencedColumn === field.name)
+        ? foreignKeys.getReferencingKeysAt(field.table, field.name)
         : [];
 
       return {
@@ -989,7 +987,6 @@ function BodyRowInner<Row extends ResultRow>({
             {column.referencingKeys && (
               <ReferencingKeysButton
                 referencingKeys={column.referencingKeys}
-                dialect={column.dialect}
                 tableName={column.tableName ?? ''}
                 value={value}
                 valueOf={(name) => {

@@ -1,11 +1,9 @@
 import type { ReactElement } from 'react';
 import { Dropdown, type MenuProps } from 'antd';
 import { Link } from 'react-router-dom';
-import { styled } from 'styled-components';
-import { commentForeground, constantForeground } from '../theme';
 import { Anchor } from './CellContextMenu/CellContextMenu';
+import { ReferencingCountText, ReferencingKeyName } from './ReferencingKeyText';
 import type { ReferencingKeysTarget } from './ReferencingKeysButton';
-import { referencingColumnsText } from './referencingRows';
 import { useReferencingCounts } from './useReferencingCounts';
 
 /**
@@ -35,12 +33,7 @@ export default function ReferencingKeysMenu({
       label: target.heading,
       children: target.referencing.map(({ key, to }, index) => {
         const { count, error } = counts[index];
-        const name = (
-          <>
-            {key.table}
-            <Columns>{` · ${referencingColumnsText(key)}`}</Columns>
-          </>
-        );
+        const name = <ReferencingKeyName referencingKey={key} />;
 
         // known empty: nothing to open
         return count === 0
@@ -48,11 +41,7 @@ export default function ReferencingKeysMenu({
           : {
               key: to,
               label: <Link to={to}>{name}</Link>,
-              extra: (
-                <Count title={error?.message}>
-                  {error ? '?' : (count ?? '…')}
-                </Count>
-              ),
+              extra: <ReferencingCountText count={count} error={error} />,
             };
       }),
     },
@@ -77,17 +66,3 @@ export default function ReferencingKeysMenu({
     </Dropdown>
   );
 }
-
-const Columns = styled.span`
-  color: ${commentForeground};
-`;
-
-const Count = styled.span`
-  font-variant-numeric: tabular-nums;
-  color: ${constantForeground};
-
-  /* above the link antd stretches over the item: a refused count's message shows on hover */
-  &[title] {
-    position: relative;
-  }
-`;

@@ -2,11 +2,11 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { styled } from 'styled-components';
 import { useTranslation } from '../../../i18n';
+import type { ReferencingKey } from '../../../sql/ForeignKeysHelper';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import {
   background,
   commentForeground,
-  constantForeground,
   emphasisForeground,
   fontSize,
   foreground,
@@ -18,9 +18,10 @@ import {
 } from '../../theme';
 import ForeignKeyIcon from '../ForeignKeyIcon';
 import {
-  type ReferencedField,
-  referencingColumnsText,
-} from '../referencingRows';
+  ReferencingCountText,
+  ReferencingKeyName,
+} from '../ReferencingKeyText';
+import type { ReferencedField } from '../referencingRows';
 import {
   type ReferencingCount,
   useReferencingCounts,
@@ -48,7 +49,7 @@ export function ReferencedBy({
 
   return (
     <>
-      {referenced.map(({ table, value, referencing }, index) => {
+      {referenced.map(({ position, table, value, referencing }) => {
         // a self-join, or keys at two columns of the table: which row each list points at
         const heading =
           referenced.length > 1
@@ -59,8 +60,8 @@ export function ReferencedBy({
             : t('table.rowDetail.referencedBy');
 
         return (
-          // by position: the next row keeps the section, which a key holding its value would remount
-          <Section key={index} aria-label={heading}>
+          // without its value: the next row keeps the section
+          <Section key={position} aria-label={heading}>
             <Heading>
               <span>{heading}</span>
               <span>{t('table.rowDetail.referencedBy.rows')}</span>
@@ -69,8 +70,7 @@ export function ReferencedBy({
             {referencing.map(({ key, to }) => (
               <ReferencingLine
                 key={to}
-                table={key.table}
-                columns={referencingColumnsText(key)}
+                referencingKey={key}
                 to={to}
                 {...countOf.get(to)}
               />
@@ -83,20 +83,17 @@ export function ReferencedBy({
 }
 
 function ReferencingLine({
-  table,
-  columns,
+  referencingKey,
   to,
   count,
   error,
 }: {
-  table: string;
-  columns: string;
+  referencingKey: ReferencingKey;
   to: string;
 } & Partial<ReferencingCount>): ReactElement {
   const name = (
     <Name>
-      {table}
-      <Columns>{` · ${columns}`}</Columns>
+      <ReferencingKeyName referencingKey={referencingKey} />
     </Name>
   );
 
@@ -104,7 +101,7 @@ function ReferencingLine({
     return (
       <Line data-empty>
         {name}
-        <Count>0</Count>
+        <span>0</span>
       </Line>
     );
   }
@@ -113,7 +110,7 @@ function ReferencingLine({
   return (
     <Line as={Link} to={to}>
       {name}
-      <Count title={error?.message}>{error ? '?' : (count ?? '…')}</Count>
+      <ReferencingCountText count={count} error={error} />
       <Arrow>
         <ForeignKeyIcon />
       </Arrow>
@@ -161,19 +158,6 @@ const Name = styled.span`
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-`;
-
-const Columns = styled.span`
-  color: ${commentForeground};
-`;
-
-const Count = styled.span`
-  font-variant-numeric: tabular-nums;
-  color: ${constantForeground};
-
-  ${Line}[data-empty] & {
-    color: ${commentForeground};
-  }
 `;
 
 const Arrow = styled.span`

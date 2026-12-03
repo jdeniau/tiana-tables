@@ -338,21 +338,29 @@ class ConnectionStack {
     const parsed = selectRowRequestSchema.parse(request);
 
     return this.#ask(async () => {
-      const connection = this.#currentConnection();
-      const query = getDialect(connection.engine).countRows(parsed);
-      const driver = await loadDriver(connection.engine);
-      // through SSH, a connection of its own would log in to the SSH server a second time
-      const tunnelled = 'ssh' in connection && connection.ssh !== undefined;
-      const [rows] = await this.#send(
+      const query = this.#dialect().countRows(parsed);
+      const [rows] = await this.#sendOn(
+        await this.#countingConnections(),
         query.sql,
         true,
-        query.values,
-        driver.countsApart && !tunnelled ? this.#counting : this.#connections
+        query.values
       );
       const [[count]] = countRowsSchema.parse(rows);
 
       return count;
     });
+  }
+
+  /** The connections a count of the current connection runs on. */
+  async #countingConnections(): Promise<OpenedConnections> {
+    const connection = this.#currentConnection();
+    const driver = await loadDriver(connection.engine);
+    // through SSH, a connection of its own would log in to the SSH server a second time
+    const tunnelled = 'ssh' in connection && connection.ssh !== undefined;
+
+    return driver.countsApart && !tunnelled
+      ? this.#counting
+      : this.#connections;
   }
 
   /** The rows the keys point at, each with the start of its label; a key pointing at no row has none. */
@@ -379,15 +387,24 @@ class ConnectionStack {
     });
   }
 
-  /**
-   * Send one statement, reopening a connection the server dropped.
-   * Throws, handshake failures included.
-   */
-  async #send(
+  /** Send one statement on the connection the editor's statements run on. */
+  #send(
     query: string,
     rowsAsArray: boolean,
-    values: SqlBoundValues | undefined,
-    opened: OpenedConnections = this.#connections
+    values: SqlBoundValues | undefined
+  ): QueryResult {
+    return this.#sendOn(this.#connections, query, rowsAsArray, values);
+  }
+
+  /**
+   * Send one statement on a connection of `opened`, reopening one the server dropped.
+   * Throws, handshake failures included.
+   */
+  async #sendOn(
+    opened: OpenedConnections,
+    query: string,
+    rowsAsArray: boolean,
+    values: SqlBoundValues | undefined
   ): QueryResult {
     invariant(this.#currentConnectionSlug, 'Connection slug is required');
 

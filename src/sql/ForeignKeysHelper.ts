@@ -118,6 +118,16 @@ export class ForeignKeysHelper {
     );
   }
 
+  /** The keys pointing at `tableName` by `columnName`, the first column they reference: the one their arrow is drawn at. */
+  getReferencingKeysAt(
+    tableName: string,
+    columnName: string
+  ): Array<ReferencingKey> {
+    return this.getReferencingKeys(tableName).filter(
+      ({ columns }) => columns[0].referencedColumn === columnName
+    );
+  }
+
   getLinkBetweenTables(
     tableName: string,
     tableList: Array<{ tableName: string; alias: string | undefined }>

@@ -3,7 +3,11 @@ import { ForeignKeysHelper } from '../../sql/ForeignKeysHelper';
 import { getDialect } from '../../sql/dialect';
 import { DatabaseEngine } from '../../sql/engine';
 import { FieldKind } from '../../sql/resultField';
-import { referencingRowsOf, rowReferencingRows } from './referencingRows';
+import {
+  type ReferencingRowsReader,
+  referencedFields,
+  referencingRowsOf,
+} from './referencingRows';
 
 const mysql = getDialect(DatabaseEngine.MySQL);
 
@@ -94,7 +98,7 @@ describe('referencingRowsOf', () => {
   });
 });
 
-describe('rowReferencingRows', () => {
+describe('referencedFields', () => {
   const foreignKeys = new ForeignKeysHelper(
     [
       ['fk_article_auteur', 'article', 'auteur_id', 'auteur'],
@@ -112,6 +116,9 @@ describe('rowReferencingRows', () => {
     'tiana_dev'
   );
 
+  const rowsOf: ReferencingRowsReader = (keys, valueOf) =>
+    referencingRowsOf(mysql, 'le-fil', keys, valueOf);
+
   const field = (table: string | null, name: string) => ({
     name,
     table,
@@ -119,7 +126,7 @@ describe('rowReferencingRows', () => {
   });
 
   /** each field's table and value, with the tables and values its keys count */
-  const summary = (referenced: ReturnType<typeof rowReferencingRows>) =>
+  const summary = (referenced: ReturnType<typeof referencedFields>) =>
     referenced.map(
       ({ table, value, referencing }) =>
         `${table} ${value}: ${referencing
@@ -131,7 +138,7 @@ describe('rowReferencingRows', () => {
   test('reads each key from the fields of the table it points at', () => {
     expect(
       summary(
-        rowReferencingRows(mysql, 'le-fil', foreignKeys, [
+        referencedFields(rowsOf, foreignKeys, [
           { field: field('article', 'id'), value: 132 },
           { field: field('auteur', 'id'), value: 4 },
           { field: field(null, 'id'), value: 1 },
@@ -144,7 +151,7 @@ describe('rowReferencingRows', () => {
   test('lists the keys of each side of a self-join at its own value', () => {
     expect(
       summary(
-        rowReferencingRows(mysql, 'le-fil', foreignKeys, [
+        referencedFields(rowsOf, foreignKeys, [
           { field: field('categorie', 'id'), value: 1 },
           { field: field('categorie', 'id'), value: 2 },
         ])
@@ -159,7 +166,7 @@ describe('rowReferencingRows', () => {
   test('lists the keys of a field read twice once', () => {
     expect(
       summary(
-        rowReferencingRows(mysql, 'le-fil', foreignKeys, [
+        referencedFields(rowsOf, foreignKeys, [
           { field: field('auteur', 'id'), value: 4 },
           { field: field('auteur', 'id'), value: 4 },
         ])
@@ -167,10 +174,20 @@ describe('rowReferencingRows', () => {
     ).toEqual(['auteur 4: article 4']);
   });
 
+  // `SELECT 1 AS n, id FROM auteur`
+  test('gives a field its position among those given, whatever was left out before it', () => {
+    expect(
+      referencedFields(rowsOf, foreignKeys, [
+        { field: field(null, 'n'), value: 1 },
+        { field: field('auteur', 'id'), value: 4 },
+      ]).map(({ position }) => position)
+    ).toEqual([1]);
+  });
+
   // `SELECT nom FROM auteur`: nothing says which author the row is
   test('offers no key whose column the row lacks', () => {
     expect(
-      rowReferencingRows(mysql, 'le-fil', foreignKeys, [
+      referencedFields(rowsOf, foreignKeys, [
         { field: field('auteur', 'nom'), value: 'Laurent' },
       ])
     ).toEqual([]);

@@ -1,10 +1,9 @@
 import type { ReactElement } from 'react';
-import { useConnectionContext } from '../../contexts/ConnectionContext';
-import { t } from '../../i18n';
+import { useTranslation } from '../../i18n';
 import type { ReferencingKey } from '../../sql/ForeignKeysHelper';
-import type { Dialect } from '../../sql/dialect/types';
 import { ReferencingRowsIcon } from './ForeignKeyIcon';
-import { type ReferencingRows, referencingRowsOf } from './referencingRows';
+import type { ReferencingRows } from './referencingRows';
+import { useReferencingRowsOf } from './useReferencingRowsOf';
 
 /** The list of the keys pointing at a row, opened at a point of the window. */
 export interface ReferencingKeysTarget {
@@ -24,7 +23,6 @@ export interface ColumnReferencingKeys {
 type Props = {
   /** resolved once per column by the grid: a lookup here would run per cell */
   referencingKeys: ColumnReferencingKeys;
-  dialect: Dialect;
   tableName: string;
   value: unknown;
   /** reads a column of the cell's table in the cell's row */
@@ -34,18 +32,13 @@ type Props = {
 /** The arrows of a cell some keys point at, opening their list: one key too, which a direct link would not name. */
 export default function ReferencingKeysButton({
   referencingKeys: { keys, openList },
-  dialect,
   tableName,
   value,
   valueOf,
 }: Props): ReactElement | null {
-  const { currentConnectionSlug } = useConnectionContext();
-  const referencing = referencingRowsOf(
-    dialect,
-    currentConnectionSlug ?? '',
-    keys,
-    valueOf
-  );
+  const { t } = useTranslation();
+  const rowsOf = useReferencingRowsOf();
+  const referencing = rowsOf(keys, valueOf);
 
   if (referencing.length === 0) {
     return null;

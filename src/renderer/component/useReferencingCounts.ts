@@ -4,9 +4,12 @@ import type { CountRowsRequest } from '../../sql/countRows';
 import { type ErrorLike, isErrorLike } from '../../sql/errorSerializer';
 import { queryKeys } from '../queryKeys';
 
+/** a count answered this recently is shown again without being asked: a row left and come back to costs the server nothing */
+const REFERENCING_COUNT_STALE_TIME = 30 * 1000;
+
 /** How many rows one key points at a row with. */
 export interface ReferencingCount {
-  /** `undefined` until answered */
+  /** `undefined` until answered, and while an older answer is asked again */
   count: number | undefined;
   error: ErrorLike | null;
 }
@@ -22,6 +25,7 @@ function referencingCountQuery(
       enabled && connectionSlug !== null
         ? () => window.sql.countRows(request)
         : skipToken,
+    staleTime: REFERENCING_COUNT_STALE_TIME,
   });
 }
 
@@ -38,8 +42,8 @@ export function useReferencingCounts(
     ),
   });
 
-  return results.map(({ data, error }) => ({
-    count: data,
+  return results.map(({ data, error, isFetching }) => ({
+    count: isFetching ? undefined : data,
     error: isErrorLike(error) ? error : null,
   }));
 }
