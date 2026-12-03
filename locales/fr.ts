@@ -141,16 +141,19 @@ const fr: Translation = {
   'connection.form.password.placeholder':
     'Laissez vide pour conserver le mot de passe enregistré',
   'connection.form.port.label': 'Port',
-  // ICU select on the form's `Route` enum: where the host and port above are reached from
+  // ICU select on the form's `Route` enum: where the server's host and port are reached from
   'connection.form.route.help':
     '{route, select,' +
     ' direct {Depuis cette machine.}' +
-    ' ssh {Depuis un serveur SSH, joint par la commande ssh de cette machine, comme dans un terminal : votre ~/.ssh/config, votre known_hosts et votre agent SSH s’appliquent.}' +
+    ' ssh {Par la commande ssh de cette machine : ~/.ssh/config, known_hosts et agent s’appliquent.}' +
     ' other {}}',
   'connection.form.route.label': 'Accès',
   // ICU select on the form's `Route` enum
   'connection.form.route.option':
     '{route, select, direct {Direct} ssh {Tunnel SSH} other {{route}}}',
+  'connection.form.section.database': 'Base de données',
+  'connection.form.section.network': 'Réseau',
+  'connection.form.section.server': 'Serveur',
   'connection.form.ssh.host.label': 'Hôte SSH',
   'connection.form.ssh.user.label': 'Utilisateur SSH',
   'connection.form.ssh.user.placeholder': 'Selon ~/.ssh/config',

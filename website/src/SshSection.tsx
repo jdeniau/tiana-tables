@@ -41,41 +41,64 @@ export function SshSection(): ReactElement {
                 {app('connection.form.title.create')}
               </span>
             </div>
-            <div className="form">
-              <Field
-                label={app('connection.form.name.label')}
-                value={CONNECTION}
-              />
-              <div className="field">
-                <span>{app('connection.form.route.label')}</span>
-                <span className="segmented fit">
-                  <span>
-                    {app('connection.form.route.option', { route: 'direct' })}
-                  </span>
-                  <span className="active">
-                    {app('connection.form.route.option', { route: 'ssh' })}
-                  </span>
-                </span>
-              </div>
-              <p className="help">
-                {app('connection.form.route.help', { route: 'ssh' })}
-              </p>
-              <div className="field-pair">
+            <div className="form-bands">
+              <div className="form">
                 <Field
-                  label={app('connection.form.ssh.host.label')}
-                  value="bastion.lefil.example"
-                />
-                <Field
-                  label={app('connection.form.ssh.user.label')}
-                  placeholder={app('connection.form.ssh.user.placeholder')}
+                  label={app('connection.form.name.label')}
+                  value={CONNECTION}
                 />
               </div>
-              <div className="field-pair port">
-                <Field
-                  label={app('connection.form.host.label')}
-                  value="db.internal"
-                />
-                <Field label={app('connection.form.port.label')} value="3306" />
+              <div className="form-columns">
+                <div className="form">
+                  <span className="form-column-name">
+                    {app('connection.form.section.server')}
+                  </span>
+                  <div className="field-pair port">
+                    <Field
+                      label={app('connection.form.host.label')}
+                      value="db.internal"
+                    />
+                    <Field
+                      label={app('connection.form.port.label')}
+                      value="3306"
+                    />
+                  </div>
+                </div>
+                <div className="form">
+                  <span className="form-column-name">
+                    {app('connection.form.section.network')}
+                  </span>
+                  <div className="field">
+                    <span>{app('connection.form.route.label')}</span>
+                    <span className="segmented fit">
+                      <span>
+                        {app('connection.form.route.option', {
+                          route: 'direct',
+                        })}
+                      </span>
+                      <span className="active">
+                        {app('connection.form.route.option', { route: 'ssh' })}
+                      </span>
+                    </span>
+                  </div>
+                  <p className="help">
+                    {app('connection.form.route.help', { route: 'ssh' })}
+                  </p>
+                  <div className="field-pair port">
+                    <Field
+                      label={app('connection.form.ssh.host.label')}
+                      value="bastion.lefil.example"
+                    />
+                    <Field
+                      label={app('connection.form.port.label')}
+                      placeholder="22"
+                    />
+                  </div>
+                  <Field
+                    label={app('connection.form.ssh.user.label')}
+                    placeholder={app('connection.form.ssh.user.placeholder')}
+                  />
+                </div>
               </div>
             </div>
           </div>

@@ -138,16 +138,19 @@ export default {
   'connection.form.password.placeholder':
     'Leave empty to keep the saved password',
   'connection.form.port.label': 'Port',
-  // ICU select on the form's `Route` enum: where the host and port above are reached from
+  // ICU select on the form's `Route` enum: where the server's host and port are reached from
   'connection.form.route.help':
     '{route, select,' +
     ' direct {From this machine.}' +
-    ' ssh {From an SSH server, reached by the ssh command of this machine, as in a terminal: your ~/.ssh/config, known_hosts and SSH agent apply.}' +
+    ' ssh {Through the ssh command of this machine: ~/.ssh/config, known_hosts and agent apply.}' +
     ' other {}}',
   'connection.form.route.label': 'Route',
   // ICU select on the form's `Route` enum
   'connection.form.route.option':
     '{route, select, direct {Direct} ssh {SSH tunnel} other {{route}}}',
+  'connection.form.section.database': 'Database',
+  'connection.form.section.network': 'Network',
+  'connection.form.section.server': 'Server',
   'connection.form.ssh.host.label': 'SSH host',
   'connection.form.ssh.user.label': 'SSH user',
   'connection.form.ssh.user.placeholder': 'From ~/.ssh/config',

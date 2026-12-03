@@ -13,6 +13,7 @@ import {
 } from 'antd';
 import type { TFunction } from 'i18next';
 import { useNavigate } from 'react-router';
+import { styled } from 'styled-components';
 import type { EncryptedConnectionObject } from '../../../configuration/type';
 import { uniqueSlug } from '../../../configuration/utils';
 import { useConfiguration } from '../../../contexts/ConfigurationContext';
@@ -30,15 +31,16 @@ import type {
   ServerConnection,
 } from '../../../sql/types';
 import type { SshTunnel } from '../../../ssh/types';
-import { space } from '../../theme';
+import { commentForeground, fontSize, foreground, space } from '../../theme';
 import { ActionButton } from '../Style/ActionButton';
 import {
-  FramedRegion,
-  FramedRegionBody,
+  RegionBody,
   RegionHeader,
   RegionName,
+  WideFramedRegion,
 } from '../Style/Region';
 import ConnectionColorField from './ConnectionColorField';
+import { EngineLogo } from './EngineIcon';
 import { groupNames } from './connectionGroups';
 import { useConnectionDeletion } from './useConnectionDeletion';
 
@@ -61,6 +63,52 @@ const LABEL = { letterSpacing: '0.1em', textTransform: 'uppercase' } as const;
 /** the groups own the spacing, so an item drops its own bottom margin */
 const ITEM = { marginBottom: 0 } as const;
 const PORT = { ...ITEM, width: 96 } as const;
+
+/** The form's bands, one under the other, a rule between two. */
+const Bands = styled.div`
+  > * + * {
+    border-top: 1px solid ${commentForeground};
+  }
+`;
+
+const Band = styled.div`
+  padding: ${space.lg};
+`;
+
+/** What the connection is called, where it is listed, and how the frame marks it. */
+const IdentityBand = styled(Band)`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: ${space.xl};
+`;
+
+/** The server and the network side by side, or the file alone across the form. */
+const Columns = styled.div`
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+
+  > * + * {
+    border-left: 1px solid ${commentForeground};
+  }
+`;
+
+const Column = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${space.sm};
+  padding: ${space.lg};
+`;
+
+/** a column's name, in the caps of the labels and the colour of body text */
+const ColumnName = styled.h3`
+  margin: 0;
+  font-size: ${fontSize.sm};
+  font-weight: inherit;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: ${foreground};
+`;
 
 /** What a new connection starts with on each server engine: its usual port and superuser. */
 const DEFAULTS: Record<ServerEngine, { port: number; user: string }> = {
@@ -203,7 +251,7 @@ function ConnectionForm({ connection }: Props) {
   };
 
   return (
-    <FramedRegion>
+    <WideFramedRegion>
       <RegionHeader>
         <RegionName>
           {connection
@@ -212,7 +260,7 @@ function ConnectionForm({ connection }: Props) {
         </RegionName>
       </RegionHeader>
 
-      <FramedRegionBody>
+      <RegionBody>
         <Form
           layout="vertical"
           requiredMark={false}
@@ -222,21 +270,8 @@ function ConnectionForm({ connection }: Props) {
           onValuesChange={followEngine}
           form={form}
         >
-          {/* field groups 24px apart, fields 8px apart within a group */}
-          <Flex vertical gap={space.xl}>
-            {/* first, since it reconfigures what follows; the words are in the control, so no label */}
-            <Form.Item name="engine" style={ITEM}>
-              <Segmented
-                block
-                options={Object.values(DatabaseEngine).map((value) => ({
-                  value,
-                  label: t('connection.engine.name', { engine: value }),
-                }))}
-              />
-            </Form.Item>
-
-            {/* what the connection is called, how it is marked in the frame, and where it is listed */}
-            <Flex vertical gap={space.sm}>
+          <Bands>
+            <IdentityBand>
               <Form.Item
                 name="name"
                 label={t('connection.form.name.label')}
@@ -244,14 +279,6 @@ function ConnectionForm({ connection }: Props) {
                 style={ITEM}
               >
                 <Input />
-              </Form.Item>
-
-              <Form.Item
-                name="color"
-                label={t('connection.form.color.label')}
-                style={ITEM}
-              >
-                <ConnectionColorField />
               </Form.Item>
 
               <Form.Item
@@ -267,53 +294,131 @@ function ConnectionForm({ connection }: Props) {
                   ).map((value) => ({ value }))}
                 />
               </Form.Item>
-            </Flex>
 
-            {isFileEngine(chosenEngine) ? (
               <Form.Item
-                label={t('connection.form.file.label')}
-                htmlFor={FILE_INPUT_ID}
+                name="color"
+                label={t('connection.form.color.label')}
                 style={ITEM}
               >
-                <Space.Compact block>
-                  <Form.Item name="file" rules={[{ required: true }]} noStyle>
-                    <Input id={FILE_INPUT_ID} />
-                  </Form.Item>
-
-                  <Button onClick={() => void browseFile()}>
-                    {t('connection.form.file.browse')}
-                  </Button>
-                </Space.Compact>
+                <ConnectionColorField />
               </Form.Item>
-            ) : (
-              <>
-                <Flex gap={space.sm}>
-                  <Form.Item
-                    name="host"
-                    label={t('connection.form.host.label')}
-                    rules={[{ required: true }]}
-                    style={{ ...ITEM, flex: 1 }}
-                  >
-                    <Input />
-                  </Form.Item>
+            </IdentityBand>
 
-                  <Form.Item
-                    name="port"
-                    label={t('connection.form.port.label')}
-                    rules={[{ required: true }]}
-                    style={PORT}
-                  >
-                    <InputNumber
-                      min={1}
-                      max={65535}
-                      precision={0}
-                      controls={false}
-                      style={{ width: '100%' }}
-                    />
-                  </Form.Item>
-                </Flex>
+            <Columns>
+              <Column>
+                <ColumnName>
+                  {isFileEngine(chosenEngine)
+                    ? t('connection.form.section.database')
+                    : t('connection.form.section.server')}
+                </ColumnName>
 
-                <Flex vertical gap={space.sm}>
+                {/* first, since it reconfigures what follows; the words are in the control, so no label */}
+                <Form.Item name="engine" style={ITEM}>
+                  <Segmented
+                    block
+                    // each segment starts from its name, so the longest is not cut
+                    styles={{ item: { flex: 'auto' } }}
+                    options={Object.values(DatabaseEngine).map((value) => ({
+                      value,
+                      label: t('connection.engine.name', { engine: value }),
+                      icon: <EngineLogo engine={value} />,
+                    }))}
+                  />
+                </Form.Item>
+
+                {isFileEngine(chosenEngine) ? (
+                  <Form.Item
+                    label={t('connection.form.file.label')}
+                    htmlFor={FILE_INPUT_ID}
+                    style={ITEM}
+                  >
+                    <Space.Compact block>
+                      <Form.Item
+                        name="file"
+                        rules={[{ required: true }]}
+                        noStyle
+                      >
+                        <Input id={FILE_INPUT_ID} />
+                      </Form.Item>
+
+                      <Button onClick={() => void browseFile()}>
+                        {t('connection.form.file.browse')}
+                      </Button>
+                    </Space.Compact>
+                  </Form.Item>
+                ) : (
+                  <>
+                    <Flex gap={space.sm}>
+                      <Form.Item
+                        name="host"
+                        label={t('connection.form.host.label')}
+                        rules={[{ required: true }]}
+                        style={{ ...ITEM, flex: 1 }}
+                      >
+                        <Input />
+                      </Form.Item>
+
+                      <Form.Item
+                        name="port"
+                        label={t('connection.form.port.label')}
+                        rules={[{ required: true }]}
+                        style={PORT}
+                      >
+                        <InputNumber
+                          min={1}
+                          max={65535}
+                          precision={0}
+                          controls={false}
+                          style={{ width: '100%' }}
+                        />
+                      </Form.Item>
+                    </Flex>
+
+                    {/* a PostgreSQL connection opens one database, whose schemas the app browses */}
+                    {chosenEngine === DatabaseEngine.PostgreSQL && (
+                      <Form.Item
+                        name="database"
+                        label={t('connection.form.database.label')}
+                        rules={[{ required: true }]}
+                        style={ITEM}
+                      >
+                        <Input />
+                      </Form.Item>
+                    )}
+
+                    <Form.Item
+                      name="user"
+                      label={t('connection.form.user.label')}
+                      rules={[{ required: true }]}
+                      style={ITEM}
+                    >
+                      <Input />
+                    </Form.Item>
+
+                    <Form.Item
+                      name="password"
+                      label={t('connection.form.password.label')}
+                      style={ITEM}
+                    >
+                      <Input
+                        type="password"
+                        placeholder={
+                          connection
+                            ? t('connection.form.password.placeholder')
+                            : undefined
+                        }
+                      />
+                    </Form.Item>
+                  </>
+                )}
+              </Column>
+
+              {!isFileEngine(chosenEngine) && (
+                <Column>
+                  <ColumnName>
+                    {t('connection.form.section.network')}
+                  </ColumnName>
+
                   <Form.Item
                     label={t('connection.form.route.label')}
                     extra={t('connection.form.route.help', { route })}
@@ -373,93 +478,57 @@ function ConnectionForm({ connection }: Props) {
                       </Form.Item>
                     </>
                   )}
-                </Flex>
-
-                <Form.Item
-                  name="ssl"
-                  label={t('connection.form.ssl.label')}
-                  extra={t('connection.form.ssl.help', { mode: chosenSsl })}
-                  style={ITEM}
-                >
-                  <Segmented
-                    block
-                    options={Object.values(SslMode).map((mode) => ({
-                      value: mode,
-                      label: t('connection.form.ssl.mode', { mode }),
-                    }))}
-                  />
-                </Form.Item>
-
-                {/* a PostgreSQL connection opens one database, whose schemas the app browses */}
-                {chosenEngine === DatabaseEngine.PostgreSQL && (
-                  <Form.Item
-                    name="database"
-                    label={t('connection.form.database.label')}
-                    rules={[{ required: true }]}
-                    style={ITEM}
-                  >
-                    <Input />
-                  </Form.Item>
-                )}
-
-                <Flex vertical gap={space.sm}>
-                  <Form.Item
-                    name="user"
-                    label={t('connection.form.user.label')}
-                    rules={[{ required: true }]}
-                    style={ITEM}
-                  >
-                    <Input />
-                  </Form.Item>
 
                   <Form.Item
-                    name="password"
-                    label={t('connection.form.password.label')}
+                    name="ssl"
+                    label={t('connection.form.ssl.label')}
+                    extra={t('connection.form.ssl.help', { mode: chosenSsl })}
                     style={ITEM}
                   >
-                    <Input
-                      type="password"
-                      placeholder={
-                        connection
-                          ? t('connection.form.password.placeholder')
-                          : undefined
-                      }
+                    <Segmented
+                      block
+                      options={Object.values(SslMode).map((mode) => ({
+                        value: mode,
+                        label: t('connection.form.ssl.mode', { mode }),
+                      }))}
                     />
                   </Form.Item>
-                </Flex>
-              </>
-            )}
-
-            <Flex align="center" justify="space-between">
-              {canCancel ? (
-                <Button
-                  type="text"
-                  size="small"
-                  onClick={() => {
-                    navigate(-1);
-                  }}
-                >
-                  {t('cancel')}
-                </Button>
-              ) : (
-                <span />
+                </Column>
               )}
+            </Columns>
 
-              <Flex gap={space.sm}>
-                {connection && (
-                  <Button danger onClick={deletion.askConfirmation}>
-                    {t('connection.form.action.delete')}
+            <Band>
+              <Flex align="center" justify="space-between">
+                {canCancel ? (
+                  <Button
+                    type="text"
+                    size="small"
+                    onClick={() => {
+                      navigate(-1);
+                    }}
+                  >
+                    {t('cancel')}
                   </Button>
+                ) : (
+                  <span />
                 )}
 
-                <ActionButton htmlType="submit">
-                  {getSubmitButtonLabel(t, connection)}
-                </ActionButton>
+                <Flex gap={space.sm}>
+                  {connection && (
+                    <Button danger onClick={deletion.askConfirmation}>
+                      {t('connection.form.action.delete')}
+                    </Button>
+                  )}
+
+                  <ActionButton htmlType="submit">
+                    {getSubmitButtonLabel(t, connection)}
+                  </ActionButton>
+                </Flex>
               </Flex>
-            </Flex>
-          </Flex>
+            </Band>
+          </Bands>
         </Form>
-      </FramedRegionBody>
+      </RegionBody>
 
       {connection && (
         <Modal
@@ -479,7 +548,7 @@ function ConnectionForm({ connection }: Props) {
           </Typography.Paragraph>
         </Modal>
       )}
-    </FramedRegion>
+    </WideFramedRegion>
   );
 }
 

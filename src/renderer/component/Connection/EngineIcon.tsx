@@ -49,3 +49,17 @@ export default function EngineIcon({
     </Logo>
   );
 }
+
+/**
+ * The bare logo, as the icon of an antd control whose text names the engine:
+ * antd aligns a bare `<svg>` on that text, and its `<title>` is emptied, or it would name it twice.
+ */
+export function EngineLogo({
+  engine,
+}: {
+  engine: DatabaseEngine;
+}): ReactElement {
+  const Icon = ICON_BY_ENGINE[engine];
+
+  return <Icon size={space.lg} title="" aria-hidden />;
+}

@@ -329,7 +329,7 @@ describe('ConnectionForm', () => {
     await choose('SSH tunnel');
 
     expect(container.textContent).toContain(
-      'reached by the ssh command of this machine'
+      'Through the ssh command of this machine'
     );
 
     await act(async () => {
