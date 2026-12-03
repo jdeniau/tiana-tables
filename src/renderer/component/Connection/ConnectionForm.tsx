@@ -40,8 +40,10 @@ import {
   WideFramedRegion,
 } from '../Style/Region';
 import ConnectionColorField from './ConnectionColorField';
+import ConnectionUrlField from './ConnectionUrlField';
 import { EngineLogo } from './EngineIcon';
 import { groupNames } from './connectionGroups';
+import type { ConnectionUrlFields } from './connectionUrl';
 import { useConnectionDeletion } from './useConnectionDeletion';
 
 type Props = { connection?: EncryptedConnectionObject };
@@ -250,6 +252,26 @@ function ConnectionForm({ connection }: Props) {
     );
   };
 
+  // the fields the URL holds replace the form's, a missing port taking the engine's
+  const fillFromUrl = ({
+    engine,
+    port,
+    ...fields
+  }: ConnectionUrlFields): void => {
+    followEngine({ engine });
+
+    const name: unknown = form.getFieldValue('name');
+
+    form.setFieldsValue({
+      engine,
+      port: port ?? DEFAULTS[engine].port,
+      ...fields,
+      ...((typeof name !== 'string' || name.trim() === '') && {
+        name: fields.host,
+      }),
+    });
+  };
+
   return (
     <WideFramedRegion>
       <RegionHeader>
@@ -303,6 +325,10 @@ function ConnectionForm({ connection }: Props) {
                 <ConnectionColorField />
               </Form.Item>
             </IdentityBand>
+
+            <Band>
+              <ConnectionUrlField onFill={fillFromUrl} />
+            </Band>
 
             <Columns>
               <Column>

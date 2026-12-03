@@ -168,6 +168,13 @@ const fr: Translation = {
     '{mode, select, disable {Désactivé} require {Requis} verifyFull {Vérifié} other {{mode}}}',
   'connection.form.title.create': 'Nouvelle connexion',
   'connection.form.title.edit': 'Modifier {name}',
+  'connection.form.url.fill': 'Remplir',
+  'connection.form.url.filled': 'Rempli : {fields}.',
+  'connection.form.url.invalid':
+    'URL non reconnue : postgres://, postgresql://, mysql:// ou mariadb://',
+  'connection.form.url.label': 'URL de connexion',
+  'connection.form.url.placeholder':
+    'Remplir depuis une URL : postgres://utilisateur:mot de passe@hôte:5432/base',
   'connection.form.user.label': 'Utilisateur',
   'connection.list.count':
     '{count, plural, one {# enregistrée} other {# enregistrées}}',

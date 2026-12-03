@@ -107,6 +107,51 @@ export const Create: Story = {
   },
 };
 
+/** a pasted URL fills the form at once; a typed one on Enter, which does not submit */
+export const CreateFromUrl: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const url = canvas.getByRole('textbox', { name: 'Connection URL' });
+    const submittedBefore = addConnectionToConfig.mock.calls.length;
+
+    await userEvent.click(url);
+    await userEvent.paste(
+      'postgres://lefil:s%40cret@db.lefil.internal:5433/le_fil?sslmode=require'
+    );
+
+    await expect(url).toHaveValue('');
+    await expect(canvas.getByRole('textbox', { name: 'Name' })).toHaveValue(
+      'db.lefil.internal'
+    );
+
+    await userEvent.type(url, 'postgres://lefil@db.lefil.internal:5434{Enter}');
+
+    await expect(canvas.getByRole('spinbutton', { name: 'Port' })).toHaveValue(
+      '5434'
+    );
+
+    await userEvent.click(canvas.getByText(/Save and connect/i));
+
+    await waitFor(() =>
+      expect(addConnectionToConfig).toHaveBeenCalledWith({
+        name: 'db.lefil.internal',
+        engine: DatabaseEngine.PostgreSQL,
+        host: 'db.lefil.internal',
+        port: 5434,
+        user: 'lefil',
+        // the second URL held none, so the first one's stays
+        password: 's@cret',
+        database: 'le_fil',
+        ssl: SslMode.Require,
+      })
+    );
+    // the Enter that filled did not submit too
+    await expect(addConnectionToConfig.mock.calls.length).toBe(
+      submittedBefore + 1
+    );
+  },
+};
+
 export const Edit: Story = {
   args: {
     connection: {

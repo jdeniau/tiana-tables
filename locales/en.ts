@@ -167,6 +167,14 @@ export default {
     '{mode, select, disable {Disabled} require {Required} verifyFull {Verified} other {{mode}}}',
   'connection.form.title.create': 'New connection',
   'connection.form.title.edit': 'Edit {name}',
+  'connection.form.url.fill': 'Fill',
+  // the fields a connection URL held, as their labels: `PostgreSQL, Host, Port, User`
+  'connection.form.url.filled': 'Filled: {fields}.',
+  'connection.form.url.invalid':
+    'Unrecognised URL: postgres://, postgresql://, mysql:// or mariadb://',
+  'connection.form.url.label': 'Connection URL',
+  'connection.form.url.placeholder':
+    'Fill from a URL: postgres://user:password@host:5432/database',
   'connection.form.user.label': 'User',
   'connection.list.count': '{count, plural, one {# saved} other {# saved}}',
   'connection.list.title': 'Connections',
