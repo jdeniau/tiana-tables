@@ -27,6 +27,8 @@ export default {
     ' other {Server time ({zone}): the value is read and written as the server holds it, whichever zone the grid shows dates in.}}',
   'cell.detail.setNull': 'Set to NULL',
   'cell.foreignKey.open': 'Open the referenced row',
+  'cell.foreignKey.referencing': 'The rows pointing here',
+  'cell.foreignKey.referencingList': 'Pointing at {table} {key}',
   'cell.write.cancel': 'Cancel my change',
   'cell.write.changed.description':
     'This cell was written by someone else since the row was loaded. Overwrite it with your value, or cancel your change.',
@@ -321,12 +323,16 @@ export default {
   'table.rowDetail.moreSelected': 'and {count, number} more',
   'table.rowDetail.noField': 'No column matches.',
   'table.rowDetail.position': '{position, number} / {count, number}',
+  'table.rowDetail.referencedBy': 'Referenced by',
+  'table.rowDetail.referencedBy.rows': 'rows',
   'table.rowDetail.row': 'row {position, number}',
   'table.rowDetail.selected':
     '{count, plural, one {# selected row} other {# selected rows}}',
   'table.rowDetail.title': 'Row',
   'table.rowDetail.toggle':
     '{shown, select, true {Close the row panel} other {Show this row beside the grid}}',
+  'table.rowDetail.view.fields': 'Data',
+  'table.rowDetail.view.referencing': 'References',
   'table.rows.count': '{count, plural, one {# row} other {# rows}}',
   'table.rows.copied':
     '{count, plural, one {# row copied} other {# rows copied}} as {format, select, tsv {TSV} csv {CSV} markdown {Markdown} json {JSON} sqlInsert {SQL INSERT} other {{format}}}',

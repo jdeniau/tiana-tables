@@ -103,6 +103,17 @@ function statements(dialect: Dialect): Array<[string, BuiltQuery]> {
       }),
     ],
     [
+      'countRows',
+      dialect.countRows({
+        database: DATABASE,
+        table: TABLE,
+        key: [
+          { column: 'order_id', value: 'first order' },
+          { column: 'line_id', value: 2 },
+        ],
+      }),
+    ],
+    [
       'selectRow',
       dialect.selectRow({
         database: DATABASE,

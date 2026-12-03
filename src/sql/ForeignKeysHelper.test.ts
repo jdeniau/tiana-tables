@@ -211,4 +211,133 @@ describe('ForeignKeysHelper', () => {
       ).toBeNull();
     });
   });
+
+  // the keys of "Le Fil" pointing at `auteur`, `article_media` and `categorie`
+  describe('getReferencingKeys', () => {
+    const key = (
+      constraintName: string,
+      table: string,
+      column: string,
+      referencedTable: string,
+      referencedColumn = 'id'
+    ): ForeignKey => ({
+      constraintName,
+      table,
+      column,
+      referencedDatabase: 'db',
+      referencedTable,
+      referencedColumn,
+    });
+    const helper = new ForeignKeysHelper(
+      [
+        key('fk_media_auteur', 'media', 'auteur_id', 'auteur'),
+        key('fk_article_auteur', 'article', 'auteur_id', 'auteur'),
+        key('fk_commentaire_moderateur', 'commentaire', 'modere_par', 'auteur'),
+        key('fk_commentaire_parent', 'commentaire', 'parent_id', 'commentaire'),
+        key('fk_categorie_parent', 'categorie', 'parent_id', 'categorie'),
+        key(
+          'fk_envoi_article',
+          'envoi_newsletter',
+          'article_une_id',
+          'article'
+        ),
+        key(
+          'fk_envoi_media_une',
+          'envoi_newsletter',
+          'article_une_id',
+          'article_media',
+          'article_id'
+        ),
+        key(
+          'fk_envoi_media_une',
+          'envoi_newsletter',
+          'media_une_id',
+          'article_media',
+          'media_id'
+        ),
+        // PostgreSQL lets another table name a key alike
+        key(
+          'fk_envoi_media_une',
+          'lettre',
+          'article_id',
+          'article_media',
+          'article_id'
+        ),
+        key('fk_revision_auteur', 'article_revision', 'auteur_id', 'auteur'),
+        // a table named alike in another database
+        {
+          ...key('fk_ext_auteur', 'abonne', 'auteur_id', 'auteur'),
+          referencedDatabase: 'other',
+        },
+      ],
+      'db'
+    );
+
+    test('lists every key pointing at the table, by table', () => {
+      expect(helper.getReferencingKeys('auteur')).toEqual([
+        {
+          database: 'db',
+          table: 'article',
+          columns: [{ column: 'auteur_id', referencedColumn: 'id' }],
+        },
+        {
+          database: 'db',
+          table: 'article_revision',
+          columns: [{ column: 'auteur_id', referencedColumn: 'id' }],
+        },
+        {
+          database: 'db',
+          table: 'commentaire',
+          columns: [{ column: 'modere_par', referencedColumn: 'id' }],
+        },
+        {
+          database: 'db',
+          table: 'media',
+          columns: [{ column: 'auteur_id', referencedColumn: 'id' }],
+        },
+      ]);
+    });
+
+    test('keeps the columns of a composite key together, apart from a key named alike', () => {
+      expect(helper.getReferencingKeys('article_media')).toEqual([
+        {
+          database: 'db',
+          table: 'envoi_newsletter',
+          columns: [
+            { column: 'article_une_id', referencedColumn: 'article_id' },
+            { column: 'media_une_id', referencedColumn: 'media_id' },
+          ],
+        },
+        {
+          database: 'db',
+          table: 'lettre',
+          columns: [{ column: 'article_id', referencedColumn: 'article_id' }],
+        },
+      ]);
+    });
+
+    test('lists a key of the table to itself', () => {
+      expect(helper.getReferencingKeys('categorie')).toEqual([
+        {
+          database: 'db',
+          table: 'categorie',
+          columns: [{ column: 'parent_id', referencedColumn: 'id' }],
+        },
+      ]);
+    });
+
+    test('lists nothing for a table no key points at', () => {
+      expect(helper.getReferencingKeys('tag')).toEqual([]);
+    });
+
+    test('a composite key points at the first column it references only', () => {
+      const tablesAt = (column: string) =>
+        helper
+          .getReferencingKeysAt('article_media', column)
+          .map(({ table }) => table);
+
+      expect(tablesAt('article_id')).toEqual(['envoi_newsletter', 'lettre']);
+      expect(tablesAt('media_id')).toEqual([]);
+    });
+  });
 });

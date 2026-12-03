@@ -9,6 +9,7 @@ import type { DisplayAfterByTable } from '../../../configuration/columnOrder';
 import { AllColumnsContextProvider } from '../../../contexts/AllColumnsContext';
 import { DatabaseContext } from '../../../contexts/DatabaseContext';
 import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext';
+import type { CountRowsRequest } from '../../../sql/countRows';
 import type { ColumnDetail } from '../../../sql/dialect/metadata';
 import { FieldKind, type ResultField } from '../../../sql/resultField';
 import type { SelectLabelsRequest } from '../../../sql/selectLabels';
@@ -89,11 +90,13 @@ function RowDetailPanelDemo({
   rows,
   fields,
   primaryKeys,
+  rowsAsArray = false,
   displayAfterByTable,
 }: {
   rows: Array<ResultRow>;
   fields: Array<ResultField>;
   primaryKeys?: Array<string>;
+  rowsAsArray?: boolean;
   /** given, the foreign keys show their labels, as on a table page */
   displayAfterByTable?: DisplayAfterByTable;
 }) {
@@ -101,14 +104,19 @@ function RowDetailPanelDemo({
   const cursorAtom = useCreateAtom<RowCursor>(NO_CURSOR);
   const panelOpenAtom = useCreateAtom(false);
   const gridRef = useRef<TableGridHandle>(null);
-  const labels = useForeignKeyLabels(rows, fields, false, displayAfterByTable);
+  const labels = useForeignKeyLabels(
+    rows,
+    fields,
+    rowsAsArray,
+    displayAfterByTable
+  );
 
   return (
     <WithRowDetailPanel
       rows={rows}
       fields={fields}
       primaryKeys={primaryKeys}
-      rowsAsArray={false}
+      rowsAsArray={rowsAsArray}
       selectionAtom={selectionAtom}
       cursorAtom={cursorAtom}
       panelOpenAtom={panelOpenAtom}
@@ -126,6 +134,7 @@ function RowDetailPanelDemo({
             fields={fields}
             result={rows}
             primaryKeys={primaryKeys}
+            rowsAsArray={rowsAsArray}
             selectionAtom={selectionAtom}
             cursorAtom={cursorAtom}
             panelOpenAtom={panelOpenAtom}
@@ -213,6 +222,8 @@ export const Table: Story = {
     expect(aside.getByText('id = 1203 · 3 / 40')).toBeTruthy();
     expect(aside.getByText(/regional audit office/)).toBeTruthy();
     expect(third.getAttribute('aria-pressed')).toBe('true');
+    // no key points at these rows: no switch
+    expect(aside.queryByText('References')).toBeNull();
 
     await userEvent.keyboard('{ArrowDown}');
     await waitFor(() =>
@@ -335,5 +346,181 @@ export const EditAndMenuOfAField: Story = {
       page.getAllByRole('menuitem').map(({ textContent }) => textContent)
     ).toEqual(['View…Double-click', 'Copy value', 'Copy row as']);
     expect(aside.getByText('2 selected rows')).toBeTruthy();
+  },
+};
+
+const AUTEURS: Array<ResultRow> = [
+  'Lemoine',
+  'Gauthier',
+  'Mathieu',
+  'Laurent',
+  'Fernandez',
+  'Roux',
+].map((nom, index) => ({ id: index + 1, nom }));
+
+const AUTEUR_FIELDS: Array<ResultField> = [
+  { name: 'id', kind: FieldKind.Number, table: 'auteur' },
+  { name: 'nom', kind: FieldKind.String, table: 'auteur' },
+];
+
+/** The four keys pointing at `auteur` on the dev dataset. */
+const TO_AUTEUR = [
+  ['article', 'auteur_id'],
+  ['article_revision', 'auteur_id'],
+  ['commentaire', 'modere_par'],
+  ['media', 'auteur_id'],
+].map(([table, column]) => ({
+  constraintName: `fk_${table}_${column}`,
+  table,
+  column,
+  referencedDatabase: 'shop',
+  referencedTable: 'auteur',
+  referencedColumn: 'id',
+}));
+
+/** the counts the story was asked, in their order */
+const asked: Array<CountRowsRequest> = [];
+
+/** What `window.sql.countRows` answers: author 4 has 4 articles, the others 1. */
+async function countRows(request: CountRowsRequest): Promise<number> {
+  asked.push(request);
+
+  if (request.table === 'commentaire') {
+    throw {
+      name: 'Error',
+      message:
+        "SELECT command denied to user 'reader'@'localhost' for table 'commentaire'",
+    };
+  }
+
+  const [{ value }] = request.key;
+
+  return (
+    { article: value === 4 ? 4 : 1, article_revision: 9 }[request.table] ?? 0
+  );
+}
+
+/**
+ * The keys pointing at the row, in the panel's References view and counted only there:
+ * a key with no row is greyed without a link, a refused count is a `?`, and ↓ held counts no row it crosses.
+ */
+export const ReferencedBy: Story = {
+  args: { rows: AUTEURS, fields: AUTEUR_FIELDS, primaryKeys: ['id'] },
+  decorators: [
+    (Story) => (
+      <ForeignKeysContextProvider foreignKeys={TO_AUTEUR} database="shop">
+        <Story />
+      </ForeignKeysContextProvider>
+    ),
+  ],
+  beforeEach: () => {
+    asked.length = 0;
+    window.sql = { ...window.sql, countRows };
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(eyes(canvasElement)[3]);
+
+    await waitFor(() => expect(panel(canvasElement)).not.toBeNull());
+    const aside = within(panel(canvasElement) as HTMLElement);
+
+    // the fields first, which count nothing, even once the row settled
+    expect(aside.getByText('Laurent')).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(asked).toEqual([]);
+
+    await userEvent.click(aside.getByText('References'));
+    const section = within(
+      aside.getByRole('region', { name: 'Referenced by' })
+    );
+    const line = (table: string) =>
+      section.getByText(table).closest('a, div') as HTMLElement;
+    const articles = (count: string) =>
+      expect(line('article').textContent).toBe(`article · auteur_id${count}`);
+
+    await waitFor(() => articles('4'));
+    expect(line('article_revision').textContent).toBe(
+      'article_revision · auteur_id9'
+    );
+    const href = line('article').getAttribute('href') ?? '';
+    expect(new URL(href, 'http://app').searchParams.get('where')).toBe(
+      '`auteur_id` = 4'
+    );
+
+    // known empty: nothing to open
+    expect(line('media').tagName).toBe('DIV');
+    expect(line('media').textContent).toBe('media · auteur_id0');
+
+    // refused, its rows may still be readable on their page
+    expect(line('commentaire').tagName).toBe('A');
+    expect(within(line('commentaire')).getByText('?').title).toMatch(
+      /command denied/
+    );
+
+    // the switch keeps the keys until the grid is clicked again
+    const grid = canvasElement.querySelector<HTMLElement>('[tabindex="0"]');
+    await userEvent.click(within(grid as HTMLElement).getByText('Laurent'));
+
+    // the row opened is counted at once, those ↓ crosses only once it stops
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    await waitFor(() => articles('1'));
+    expect(
+      asked
+        .filter(({ table }) => table === 'article')
+        .map(({ key }) => key[0].value)
+    ).toEqual([4, 6]);
+  },
+};
+
+/** The keys pointing at `categorie` on the dev dataset, one of them from `categorie` itself. */
+const TO_CATEGORIE = [
+  ['article', 'categorie_id'],
+  ['categorie', 'parent_id'],
+].map(([table, column]) => ({
+  constraintName: `fk_${table}_${column}`,
+  table,
+  column,
+  referencedDatabase: 'shop',
+  referencedTable: 'categorie',
+  referencedColumn: 'id',
+}));
+
+/** On a self-join, a list per side, each headed by the row its keys point at. */
+export const ReferencedByOnSelfJoin: Story = {
+  args: {
+    // `SELECT p.id, p.nom, c.id, c.nom FROM categorie c JOIN categorie p ON p.id = c.parent_id`
+    rows: [[1, 'Actualité', 2, 'Politique']] as unknown as Array<ResultRow>,
+    fields: ['id', 'nom', 'id', 'nom'].map((name) => ({
+      name,
+      kind: name === 'id' ? FieldKind.Number : FieldKind.String,
+      table: 'categorie',
+    })),
+    rowsAsArray: true,
+  },
+  decorators: [
+    (Story) => (
+      <ForeignKeysContextProvider foreignKeys={TO_CATEGORIE} database="shop">
+        <Story />
+      </ForeignKeysContextProvider>
+    ),
+  ],
+  beforeEach: ReferencedBy.beforeEach,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(eyes(canvasElement)[0]);
+    await waitFor(() => expect(panel(canvasElement)).not.toBeNull());
+    const aside = within(panel(canvasElement) as HTMLElement);
+
+    await userEvent.click(aside.getByText('References'));
+
+    for (const id of [1, 2]) {
+      const section = within(
+        aside.getByRole('region', { name: `Pointing at categorie ${id}` })
+      );
+      const href =
+        section.getByText('article').closest('a')?.getAttribute('href') ?? '';
+
+      expect(new URL(href, 'http://app').searchParams.get('where')).toBe(
+        `\`categorie_id\` = ${id}`
+      );
+    }
   },
 };

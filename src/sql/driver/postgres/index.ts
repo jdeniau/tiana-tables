@@ -2,7 +2,7 @@ import type { Duplex } from 'node:stream';
 import log from 'electron-log';
 import pg from 'pg';
 import invariant from 'tiny-invariant';
-import type { Driver, ServerConnectionParams } from '..';
+import type { Driver, DriverConnection, ServerConnectionParams } from '..';
 import { NetworkErrorCode } from '../../../networkErrorCode';
 import type { ResultField } from '../../resultField';
 import { asSqlError } from '../../sqlError';
@@ -186,13 +186,33 @@ export const postgresDriver: Driver<ServerConnectionParams> = {
           queryMode: 'extended',
         };
 
-        try {
+        const run = async (): ReturnType<DriverConnection['query']> => {
           const result = await client.query(config);
           const tables = await tablesOf(
             result.fields.map((field) => field.tableID)
           );
 
           return [toQueryReturn(result), toResultFields(result.fields, tables)];
+        };
+
+        try {
+          if (options.statementTimeoutMs === undefined) {
+            return await run();
+          }
+
+          // PgBouncer refuses `statement_timeout` at connection, and a session `SET`
+          // would reach the next client of the server connection it lends
+          await client.query('BEGIN');
+
+          try {
+            await client.query(
+              `SET LOCAL statement_timeout = ${options.statementTimeoutMs}`
+            );
+
+            return await run();
+          } finally {
+            await client.query('ROLLBACK');
+          }
         } catch (error) {
           throw asServerError(error);
         }
@@ -203,6 +223,8 @@ export const postgresDriver: Driver<ServerConnectionParams> = {
       isConnectionLost,
     };
   },
+
+  countsApart: true,
 };
 
 export const testables = {

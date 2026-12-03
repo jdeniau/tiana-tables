@@ -552,7 +552,7 @@ const Preview = styled.span`
 // `isVisible` rejects, and that test reads `offsetParent` — null on a fixed
 // element — before falling back on the size of the bounding rect. A 0×0 anchor
 // leaves the popup parked at its pre-alignment `-1000vw` position.
-const Anchor = styled.div`
+export const Anchor = styled.div`
   position: fixed;
   width: 1px;
   height: 1px;

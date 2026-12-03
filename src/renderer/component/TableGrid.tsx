@@ -54,6 +54,7 @@ import {
   selection,
   size,
   space,
+  supportForeground,
 } from '../theme';
 import Cell from './Cell';
 import CellContextMenu, { type CellMenuTarget } from './CellContextMenu';
@@ -61,6 +62,11 @@ import CellDetailModal, { CellDetail } from './CellDetailModal';
 import { type CellWrite, CellWriteProvider } from './CellWrite';
 import CellsNull from './CellsNull';
 import ForeignKeyLink from './ForeignKeyLink';
+import ReferencingKeysButton, {
+  type ColumnReferencingKeys,
+  type ReferencingKeysTarget,
+} from './ReferencingKeysButton';
+import ReferencingKeysMenu from './ReferencingKeysMenu';
 import RowsDeleteModal from './RowsDeleteModal';
 import SkeletonBody, { skeletonStyle } from './SkeletonBody';
 import { fill } from './Style/fill';
@@ -267,6 +273,10 @@ function TableGrid<Row extends ResultRow>({
   const allColumns = useAllColumnsContext();
   const dialect = useDialect();
 
+  // the list of the keys pointing at a row, opened by the arrow of one of its cells
+  const [referencingTarget, setReferencingTarget] =
+    useState<ReferencingKeysTarget | null>(null);
+
   const { columnPinning, columnSources, columns } = useGridColumns({
     fields,
     primaryKeys,
@@ -316,6 +326,9 @@ function TableGrid<Row extends ResultRow>({
         ? foreignKeys.getForeignKey(field.table ?? '', field.name)
         : null;
       const labelOf = labels?.get(id);
+      const referencingKeys = field?.table
+        ? foreignKeys.getReferencingKeysAt(field.table, field.name)
+        : [];
 
       return {
         id,
@@ -329,6 +342,10 @@ function TableGrid<Row extends ResultRow>({
         // a key followed by its label reads as a name, whatever its type
         numeric: field?.kind === FieldKind.Number && !labelOf,
         hasForeignKey: foreignKey !== null,
+        referencingKeys:
+          referencingKeys.length > 0
+            ? { keys: referencingKeys, openList: setReferencingTarget }
+            : undefined,
         labelOf,
         dialect,
         // the schema of the column, resolved here rather than in the modal so
@@ -652,6 +669,11 @@ function TableGrid<Row extends ResultRow>({
           }}
         />
 
+        <ReferencingKeysMenu
+          target={referencingTarget}
+          onClose={() => setReferencingTarget(null)}
+        />
+
         {selectionAtom && (
           <CellsNull
             scrollElement={scrollElement}
@@ -689,6 +711,8 @@ export interface ColumnMeta {
   // resolved once per column so that non-FK cells (the vast majority) don't
   // mount a ForeignKeyLink that would render null
   hasForeignKey: boolean;
+  /** the keys pointing at the row by this column, absent for most columns */
+  referencingKeys?: ColumnReferencingKeys;
   /** the label of the row the key of this column points at, for a column that shows one */
   labelOf?: LabelOf;
   /** the dialect of the connection, carried here so no cell looks it up */
@@ -916,12 +940,12 @@ function BodyRowInner<Row extends ResultRow>({
               }
             }}
             onClick={(event) => {
-              // the second click of a double click, a text highlighted in the cell, a link followed: no selection
+              // the second click of a double click, a text highlighted in the cell, a link followed, the list of the keys opened: no selection
               if (
                 !onSelectCell ||
                 event.detail > 1 ||
                 window.getSelection()?.toString() ||
-                (event.target as Element).closest('a')
+                (event.target as Element).closest('a, .tg-in')
               ) {
                 return;
               }
@@ -960,6 +984,26 @@ function BodyRowInner<Row extends ResultRow>({
               value={value}
               label={column.labelOf?.(original)}
             />
+            {column.referencingKeys && (
+              <ReferencingKeysButton
+                referencingKeys={column.referencingKeys}
+                tableName={column.tableName ?? ''}
+                value={value}
+                valueOf={(name) => {
+                  // a self-join holds two columns of this name: the cell's own is this one
+                  if (name === column.name) {
+                    return value;
+                  }
+
+                  const other = columnsMeta.find(
+                    (one) =>
+                      one.tableName === column.tableName && one.name === name
+                  );
+
+                  return other && valueOf(other);
+                }}
+              />
+            )}
           </td>
         );
       })}
@@ -1166,6 +1210,22 @@ const ScrollContainer = styled.div`
   .tg-cell > a {
     margin-left: ${space.xs};
     flex-shrink: 0;
+  }
+
+  /* the rows pointing at this one (ReferencingKeysButton), after the value and its foreign key link, coloured as that link */
+  .tg-cell > .tg-in {
+    display: flex;
+    flex-shrink: 0;
+    margin: 0 0 0 ${space.xs};
+    padding: 0;
+    border: 0;
+    background: none;
+    color: ${supportForeground};
+    cursor: pointer;
+
+    &:hover {
+      color: ${foreground};
+    }
   }
 `;
 

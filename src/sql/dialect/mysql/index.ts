@@ -1,4 +1,5 @@
 import { escape } from 'mysql';
+import { COUNT_TIMEOUT_MS } from '../../countRows';
 import { DatabaseEngine } from '../../engine';
 import { MAX_LABEL_LENGTH } from '../../selectLabels';
 import { toHexDigits } from '../hex';
@@ -68,6 +69,16 @@ export const mysqlDialect: Dialect = {
 
     return {
       sql: `SELECT * FROM ${qualify(database, table)} WHERE ${where.sql} LIMIT 1`,
+      values: where.values,
+    };
+  },
+
+  countRows: ({ database, table, key }) => {
+    const where = primaryKeyClause(key, escapeIdentifier, 'key');
+
+    // MariaDB runs the executable comment (10.1.2+), MySQL skips it and reads the hint (5.7.8+)
+    return {
+      sql: `/*M!100102 SET STATEMENT max_statement_time=${COUNT_TIMEOUT_MS / 1000} FOR */ SELECT /*+ MAX_EXECUTION_TIME(${COUNT_TIMEOUT_MS}) */ COUNT(*) FROM ${qualify(database, table)} WHERE ${where.sql}`,
       values: where.values,
     };
   },

@@ -2,7 +2,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  type Mock,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { ConnectionFailure } from './connectionError';
 import { DatabaseEngine } from './engine';
 import { FieldKind } from './resultField';
@@ -329,6 +337,56 @@ describe('database-scoped queries', () => {
     });
   });
 
+  describe('counting the rows a key points at one row with', () => {
+    const request = {
+      database: 'tiana_dev',
+      table: 'article',
+      key: [{ column: 'auteur_id', value: 4 }],
+    };
+
+    test('sends one COUNT and answers its number', async () => {
+      query.mockResolvedValueOnce([[[4]], []]);
+
+      const { result } = await connectionStack.countRows(request);
+
+      expect(statementsSent()).toEqual([
+        '/*M!100102 SET STATEMENT max_statement_time=1 FOR */ ' +
+          'SELECT /*+ MAX_EXECUTION_TIME(1000) */ COUNT(*) FROM `tiana_dev`.`article` WHERE `auteur_id` = :key0',
+      ]);
+      // read by position: PostgreSQL names the column `count`, MySQL `COUNT(*)`
+      expect(query.mock.calls[0][0]).toMatchObject({ rowsAsArray: true });
+      expect(result).toBe(4);
+    });
+
+    // its text bounds it, which leaves the session as it was
+    test("shares the editor's connection", async () => {
+      query.mockResolvedValue([[[4]], []]);
+
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+      await connectionStack.countRows(request);
+
+      expect(mocks.createConnection).toHaveBeenCalledTimes(1);
+    });
+
+    // `pg` hands a `bigint` over as its text
+    test('reads a count answered as text', async () => {
+      query.mockResolvedValueOnce([[['9']], []]);
+
+      const { result } = await connectionStack.countRows(request);
+
+      expect(result).toBe(9);
+    });
+
+    // an empty key would count the whole table
+    test('a request naming no key is refused rather than sent', async () => {
+      await expect(
+        connectionStack.countRows({ ...request, key: [] })
+      ).rejects.toThrow();
+
+      expect(query).not.toHaveBeenCalled();
+    });
+  });
+
   describe('selecting the labels of the rows some keys point at', () => {
     const request = {
       database: 'tiana_dev',
@@ -539,6 +597,155 @@ describe('database-scoped queries on PostgreSQL', () => {
       })
     );
   });
+
+  // a statement PostgreSQL cuts aborts the transaction it runs in, the editor's on the connection it shares
+  describe('counting the rows a key points at one row with', () => {
+    const request = {
+      database: 'app',
+      table: 'orders',
+      key: [{ column: 'customer_id', value: 4 }],
+    };
+
+    /** each client opened, in order: its options, its socket, and how the server ends it */
+    let clients: Array<{
+      config: { statement_timeout?: number };
+      query: Mock;
+      end: Mock;
+      serverEnds: () => void;
+    }>;
+
+    /** what a client was sent, the driver's own statements as a string, the others as a config */
+    const sent = (client: (typeof clients)[number]): Array<string> =>
+      client.query.mock.calls.map(
+        ([statement]: Array<string | { text: string }>) =>
+          typeof statement === 'string' ? statement : statement.text
+      );
+
+    const counts = (client: (typeof clients)[number]) =>
+      sent(client).some((text) => text.includes('COUNT(*)'));
+
+    beforeEach(() => {
+      clients = [];
+      mocks.pgClient.mockImplementation(function (
+        config: (typeof clients)[number]['config']
+      ) {
+        const client = {
+          config,
+          connect: vi.fn().mockResolvedValue(undefined),
+          on: vi.fn((event: string, handler: () => void) => {
+            if (event === 'end') {
+              client.serverEnds = handler;
+            }
+          }),
+          end: vi.fn().mockResolvedValue(undefined),
+          query: vi.fn().mockResolvedValue({
+            // a computed column, of no table: `pg` asks the catalog nothing
+            fields: [{ name: 'count', tableID: 0, dataTypeID: 20 }],
+            rows: [['3']],
+            rowCount: 1,
+          }),
+          serverEnds: () => {},
+        };
+
+        clients.push(client);
+
+        return client;
+      });
+    });
+
+    test('runs on a connection of its own, in a transaction cut past 1 s', async () => {
+      await connectionStack.executeQueryAndRetry('BEGIN');
+      const { result } = await connectionStack.countRows(request);
+
+      expect(result).toBe(3);
+      expect(clients.map(counts)).toEqual([false, true]);
+      expect(sent(clients[1])).toEqual([
+        'BEGIN',
+        'SET LOCAL statement_timeout = 1000',
+        expect.stringContaining('COUNT(*)'),
+        'ROLLBACK',
+      ]);
+    });
+
+    // PgBouncer refuses a startup parameter it does not track, so the connection would never open
+    test('opens no connection with a statement timeout', async () => {
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+      await connectionStack.countRows(request);
+
+      expect(clients.map(({ config }) => config.statement_timeout)).toEqual([
+        undefined,
+        undefined,
+      ]);
+    });
+
+    test('a count the server cuts ends its transaction, and answers its error', async () => {
+      await connectionStack.countRows(request);
+      clients[0].query.mockImplementation(async (statement: unknown) => {
+        if (typeof statement !== 'string') {
+          throw new Error('canceling statement due to statement timeout');
+        }
+
+        return { fields: [], rows: [], rowCount: 0 };
+      });
+      const { error } = await connectionStack.countRows(request);
+
+      expect(error).toMatchObject({
+        message: 'canceling statement due to statement timeout',
+      });
+      expect(sent(clients[0]).at(-1)).toBe('ROLLBACK');
+    });
+
+    test('a connection through SSH counts on its one connection', async () => {
+      mocks.connections['my-postgres'] = {
+        ...(mocks.connections['my-postgres'] as object),
+        ssh: { host: 'bastion.example.org' },
+      };
+      mocks.forTunnel.mockResolvedValue({ env: {}, release: vi.fn() });
+      mocks.openTunnel.mockResolvedValue({
+        stream: { destroy: vi.fn() },
+        ended: new Promise(() => {}),
+      });
+
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+      await connectionStack.countRows(request);
+
+      expect(mocks.openTunnel).toHaveBeenCalledTimes(1);
+      expect(clients.map(counts)).toEqual([true]);
+      // no limit there: a count it cut would abort the editor's transaction
+      expect(sent(clients[0])).not.toContain('BEGIN');
+      expect(sent(clients[0])).not.toContain(
+        'SET LOCAL statement_timeout = 1000'
+      );
+    });
+
+    test('closing the connection closes the one its counts run on', async () => {
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+      await connectionStack.countRows(request);
+      await connectionStack.closeConnection('my-postgres');
+
+      expect(clients.map(({ end }) => end.mock.calls.length)).toEqual([1, 1]);
+    });
+
+    test('closing every connection closes the ones counts run on', async () => {
+      await connectionStack.countRows(request);
+      await connectionStack.closeAllConnections();
+
+      expect(
+        clients.map((client) => [counts(client), client.end.mock.calls.length])
+      ).toEqual([[true, 1]]);
+    });
+
+    test('a counting connection the server ended is opened again, alone', async () => {
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+      await connectionStack.countRows(request);
+      clients[1].serverEnds();
+      await connectionStack.countRows(request);
+      await connectionStack.executeQueryAndRetry('SELECT 1');
+
+      expect(clients).toHaveLength(3);
+      expect(counts(clients[2])).toBe(true);
+    });
+  });
 });
 
 describe('a connection to an SQLite file', () => {
@@ -591,6 +798,18 @@ describe('a connection to an SQLite file', () => {
     );
 
     expect(result?.[0]).toEqual([{ body: 'hello' }]);
+  });
+
+  test('counts the rows holding the value of a key', async () => {
+    const count = (body: string) =>
+      connectionStack.countRows({
+        database: 'main',
+        table: 'notes',
+        key: [{ column: 'body', value: body }],
+      });
+
+    expect(await count('hello')).toEqual({ result: 1, error: undefined });
+    expect(await count('absent')).toEqual({ result: 0, error: undefined });
   });
 
   test('a file that is gone is told by its path', async () => {

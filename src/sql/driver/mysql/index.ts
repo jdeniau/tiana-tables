@@ -146,6 +146,9 @@ export const mysqlDriver: Driver<ServerConnectionParams> = {
         error.message.includes('connection is in closed state'),
     };
   },
+
+  // the dialect bounds a count in its text, which leaves the session as it was
+  countsApart: false,
 };
 
 export const testables = {

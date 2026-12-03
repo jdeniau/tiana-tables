@@ -22,6 +22,16 @@ export function toDatabasePage(key: unknown): DatabasePage | undefined {
   return Object.values(DatabasePage).find((page) => page === key);
 }
 
+/** The page of a table filtered on `where`, as a foreign key link opens it. */
+export function filteredTableUrl(
+  connectionSlug: string,
+  databaseName: string,
+  tableName: string,
+  where: string
+): string {
+  return `/connections/${connectionSlug}/${databaseName}/tables/${tableName}?where=${encodeURIComponent(where)}`;
+}
+
 /** The URL of the table last opened in a database, if it has one. */
 export function lastTableUrl(
   configuration: Configuration,

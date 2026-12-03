@@ -9,6 +9,7 @@ import { AllColumnsContextProvider } from '../../contexts/AllColumnsContext';
 import { ConnectionContext } from '../../contexts/ConnectionContext';
 import { DatabaseContext } from '../../contexts/DatabaseContext';
 import { ForeignKeysContextProvider } from '../../contexts/ForeignKeysContext';
+import type { CountRowsRequest } from '../../sql/countRows';
 import type { ColumnDetail } from '../../sql/dialect/metadata';
 import { FieldKind, type ResultField } from '../../sql/resultField';
 import type { SelectLabelsRequest } from '../../sql/selectLabels';
@@ -512,6 +513,157 @@ function SelectableGrid(args: ComponentProps<typeof TableGrid<ResultRow>>) {
 
   return <TableGrid {...args} selectionAtom={selectionAtom} />;
 }
+
+/** the keys pointing at `items`: two at its `id`, one at its `name` */
+const TO_ITEMS = [
+  ['orders', 'item_id', 'id'],
+  ['reviews', 'item_id', 'id'],
+  ['labels', 'item_name', 'name'],
+].map(([table, column, referencedColumn]) => ({
+  constraintName: `fk_${table}_${column}`,
+  table,
+  column,
+  referencedDatabase: 'mocked-db',
+  referencedTable: 'items',
+  referencedColumn,
+}));
+
+/** the counts the story was asked, in their order */
+const askedCounts: Array<CountRowsRequest> = [];
+
+/**
+ * A cell other rows point at by its column draws arrows after its value, on every row:
+ * they open the list of those keys, one key as several, counted once it opens.
+ */
+export const WithReferencingKeys: Story = {
+  args: {
+    fields: makeFields(8),
+    result: makeRows(20, 8),
+    primaryKeys: ['id'],
+  },
+  decorators: [
+    (Story) => (
+      <ForeignKeysContextProvider foreignKeys={TO_ITEMS} database="mocked-db">
+        <Story />
+      </ForeignKeysContextProvider>
+    ),
+  ],
+  render: (args) => <SelectableGrid {...args} />,
+  beforeEach: () => {
+    askedCounts.length = 0;
+    window.sql = {
+      ...window.sql,
+      countRows: async (request: CountRowsRequest) => {
+        askedCounts.push(request);
+
+        if (request.table === 'labels') {
+          throw { name: 'Error', message: 'permission denied' };
+        }
+
+        return { orders: 2 }[request.table] ?? 0;
+      },
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const name = canvas.getByText('dolor-2');
+    const [list, single] = [
+      ...(name.closest('tr')?.querySelectorAll('.tg-in') ?? []),
+    ];
+    const menuOf = async (heading: string): Promise<HTMLElement> =>
+      (await page.findByText(heading)).closest('[role="menu"]') as HTMLElement;
+
+    // drawn on a row neither selected nor under the pointer, after the value
+    expect(getComputedStyle(list).visibility).toBe('visible');
+    expect(single.closest('td')?.lastElementChild).toBe(single);
+    expect(askedCounts).toEqual([]);
+
+    await userEvent.click(name);
+
+    // one key at `name`: listed too, so the arrow says where it leads
+    await userEvent.click(single);
+    const labels = await menuOf('Pointing at items dolor-2');
+    await waitFor(() =>
+      expect(within(labels).getByRole('menuitem').textContent).toBe(
+        'labels · item_name?'
+      )
+    );
+    // the pointer over a refused count reaches its message, not the item's link
+    const refused = within(labels).getByText('?');
+    // once antd has placed and shown the menu
+    await waitFor(() => {
+      const box = refused.getBoundingClientRect();
+
+      expect(
+        document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2
+        )
+      ).toBe(refused);
+    });
+    expect(refused.title).toBe('permission denied');
+    expect(
+      new URL(
+        within(labels).getByRole('link').getAttribute('href') ?? '',
+        'http://app'
+      ).searchParams.get('where')
+    ).toBe("`item_name` = 'dolor-2'");
+
+    // two at `id`
+    await userEvent.click(list);
+    const items = await menuOf('Pointing at items 3');
+    await waitFor(() =>
+      expect(
+        within(items)
+          .getAllByRole('menuitem')
+          .map(({ textContent }) => textContent)
+      ).toEqual(['orders · item_id2', 'reviews · item_id0'])
+    );
+    expect(
+      within(items).getByText('reviews').closest('[role="menuitem"]')
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      askedCounts.map(({ table, key }) => `${table} ${key[0].value}`)
+    ).toEqual(['labels dolor-2', 'orders 3', 'reviews 3']);
+    // the arrows select nothing: the cell clicked first stays the selected one
+    expect(name.closest('td')).toHaveAttribute('data-selected');
+    expect(list.closest('td')).not.toHaveAttribute('data-selected');
+  },
+};
+
+/** On a self-join, the arrows of each side count and open the rows pointing at its own row. */
+export const WithReferencingKeysOnSelfJoin: Story = {
+  args: {
+    // `SELECT p.id, c.id FROM items c JOIN items p ON p.id = c.parent_id`
+    fields: [
+      makeField('id', FieldKind.Number),
+      makeField('id', FieldKind.Number),
+    ],
+    result: [[1, 2]] as unknown as Array<ResultRow>,
+    rowsAsArray: true,
+  },
+  decorators: WithReferencingKeys.decorators,
+  render: (args) => <SelectableGrid {...args} />,
+  beforeEach: WithReferencingKeys.beforeEach,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const child = within(canvasElement).getByText('2').closest('td');
+
+    await userEvent.click(child?.querySelector('.tg-in') as HTMLElement);
+    const items = (await page.findByText('Pointing at items 2')).closest(
+      '[role="menu"]'
+    ) as HTMLElement;
+    const orders = await within(items).findByRole('link', { name: /orders/ });
+
+    expect(
+      new URL(orders.getAttribute('href') ?? '', 'http://app').searchParams.get(
+        'where'
+      )
+    ).toBe('`item_id` = 2');
+    expect(askedCounts.map(({ key }) => key[0].value)).toEqual([2, 2]);
+  },
+};
 
 /**
  * Click a cell, then the arrows move it, Shift+↑ and Shift+↓ select the rows

@@ -32,22 +32,31 @@ import {
   RegionHeader,
   RegionMeta,
   RegionName,
+  RegionTools,
 } from '../Style/Region';
+import { RegionSegmented } from '../Style/RegionSegmented';
 import type { TableGridHandle } from '../TableGrid';
 import type { RowCursor } from '../gridSelectionGesture';
 import { rowIdOf } from '../rowId';
 import type { LabelsByColumn } from '../useForeignKeyLabels';
 import { useLastCopy } from '../useLastCopy';
 import { Field, FieldRow } from './FieldRow';
+import { ReferencedBy } from './ReferencedBy';
 import {
   type RowDetailField,
   filterRowDetailFields,
   rowDetailFields,
   rowKeyText,
 } from './rowDetailFields';
+import { useReferencedFieldsOf } from './useReferencedFieldsOf';
 
 /** a selection of every row would otherwise mount a button per row */
 const MAX_CHIPS = 50;
+
+enum PanelView {
+  Fields = 'fields',
+  Referencing = 'referencing',
+}
 
 interface RowDetailPanelProps<Row extends ResultRow> {
   /** the rows of the grid, in its order */
@@ -145,14 +154,24 @@ function RowDetailPanel<Row extends ResultRow>({
 }: RowDetailPanelProps<Row> & { index: number }): ReactElement {
   const { t } = useTranslation();
   const dialect = useDialect();
+  const referencedOf = useReferencedFieldsOf();
   const [query, setQuery] = useState('');
+  const [view, setView] = useState<PanelView>(PanelView.Fields);
   const [lastCopy, onCopied] = useLastCopy<string>();
   const selection = useSelector(selectionAtom);
 
   const row = rows[index];
   const shownId = rowIdOf(row, index, primaryKeys);
-  const all = rowDetailFields(row, fields, primaryKeys, rowsAsArray, labels);
-  const shown = filterRowDetailFields(all, query);
+  const rowFields = rowDetailFields(
+    row,
+    fields,
+    primaryKeys,
+    rowsAsArray,
+    labels
+  );
+  const shown = filterRowDetailFields(rowFields, query);
+  const referenced = referencedOf(rowFields);
+  const shownView = referenced.length > 0 ? view : PanelView.Fields;
 
   const chips = rows.flatMap((one, rowIndex) => {
     const id = rowIdOf(one, rowIndex, primaryKeys);
@@ -176,10 +195,10 @@ function RowDetailPanel<Row extends ResultRow>({
       position: index + 1,
       count: rows.length,
     }),
-    shown.length < all.length &&
+    shown.length < rowFields.length &&
       t('table.rowDetail.fieldCount', {
         shown: shown.length,
-        count: all.length,
+        count: rowFields.length,
       }),
   ]
     .filter(Boolean)
@@ -197,14 +216,33 @@ function RowDetailPanel<Row extends ResultRow>({
           <RowMeta title={meta}>{meta}</RowMeta>
         </RegionGroup>
 
-        <Button
-          type="text"
-          size="small"
-          icon={<CloseOutlined />}
-          aria-label={t('table.rowDetail.close')}
-          title={t('table.rowDetail.close')}
-          onClick={() => panelOpenAtom.set(false)}
-        />
+        <RegionTools>
+          {/* no switch on the rows no key points at, the rows of most tables */}
+          {referenced.length > 0 && (
+            <RegionSegmented<PanelView>
+              value={shownView}
+              onChange={setView}
+              options={[
+                {
+                  label: t('table.rowDetail.view.fields'),
+                  value: PanelView.Fields,
+                },
+                {
+                  label: t('table.rowDetail.view.referencing'),
+                  value: PanelView.Referencing,
+                },
+              ]}
+            />
+          )}
+          <Button
+            type="text"
+            size="small"
+            icon={<CloseOutlined />}
+            aria-label={t('table.rowDetail.close')}
+            title={t('table.rowDetail.close')}
+            onClick={() => panelOpenAtom.set(false)}
+          />
+        </RegionTools>
       </RegionHeader>
 
       {chips.length > 1 && (
@@ -234,19 +272,24 @@ function RowDetailPanel<Row extends ResultRow>({
         </Band>
       )}
 
-      <Tools>
-        <Input
-          size="small"
-          allowClear
-          value={query}
-          placeholder={t('table.rowDetail.filter')}
-          aria-label={t('table.rowDetail.filter')}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </Tools>
+      {shownView === PanelView.Fields && (
+        <Tools>
+          <Input
+            size="small"
+            allowClear
+            value={query}
+            placeholder={t('table.rowDetail.filter')}
+            aria-label={t('table.rowDetail.filter')}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </Tools>
+      )}
 
       <RegionBody>
-        {shown.length === 0 ? (
+        {shownView === PanelView.Referencing ? (
+          // counted only while shown
+          <ReferencedBy referenced={referenced} rowId={shownId} />
+        ) : shown.length === 0 ? (
           <NoField>{t('table.rowDetail.noField')}</NoField>
         ) : (
           shown.map((entry) => (

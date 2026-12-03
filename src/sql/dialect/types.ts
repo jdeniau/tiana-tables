@@ -1,3 +1,4 @@
+import type { CountRowsRequest } from '../countRows';
 import type { DeleteRowsRequest } from '../deleteRows';
 import type { DatabaseEngine } from '../engine';
 import type { SelectLabelsRequest } from '../selectLabels';
@@ -63,6 +64,9 @@ export interface Dialect {
 
   /** The one row the key points at, every column of it. */
   selectRow(request: SelectRowRequest): BuiltQuery;
+
+  /** How many rows hold every value of the key, read as an array of one column. */
+  countRows(request: CountRowsRequest): BuiltQuery;
 
   /** The rows the keys point at: their key, then the start of their label. */
   selectLabels(request: SelectLabelsRequest): BuiltQuery;

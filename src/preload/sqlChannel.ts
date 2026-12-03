@@ -3,6 +3,7 @@ export enum SQL_CHANNEL {
   UPDATE_CELL = 'sql:updateCell',
   DELETE_ROWS = 'sql:deleteRows',
   SELECT_ROW = 'sql:selectRow',
+  COUNT_ROWS = 'sql:countRows',
   SELECT_LABELS = 'sql:selectLabels',
   LIST_DATABASES = 'sql:listDatabases',
   LIST_TABLES = 'sql:listTables',

@@ -7,6 +7,14 @@ export interface WholeForeignKey {
   columns: Array<{ column: string; referencedColumn: string }>;
 }
 
+/** A key of a table of the database, that table included, pointing at a table: every one of its columns. */
+export interface ReferencingKey {
+  /** the database of `table`, which is also that of the table it points at */
+  database: string;
+  table: string;
+  columns: Array<{ column: string; referencedColumn: string }>;
+}
+
 export class ForeignKeysHelper {
   // Can not use JS #private props because of an issue in storybook with react-docgen ¯\_(ツ)_/¯
   private _foreignKeys: Array<ForeignKey>;
@@ -14,9 +22,12 @@ export class ForeignKeysHelper {
   /** the keys to the tables of `database`, which a join can only name bare */
   private _localForeignKeys: Array<ForeignKey>;
 
+  private _database: string;
+
   /** `foreignKeys` are the keys of the tables of `database` */
   constructor(foreignKeys: Array<ForeignKey>, database: string) {
     this._foreignKeys = foreignKeys;
+    this._database = database;
     this._localForeignKeys = foreignKeys.filter(
       (r) => r.referencedDatabase === database
     );
@@ -74,6 +85,47 @@ export class ForeignKeysHelper {
     }
 
     return [...byConstraint.values()];
+  }
+
+  /** Every key of the database pointing at `tableName`, whole, by table then first column. */
+  getReferencingKeys(tableName: string): Array<ReferencingKey> {
+    const byConstraint = new Map<string, ReferencingKey>();
+
+    for (const row of this._localForeignKeys) {
+      if (row.referencedTable !== tableName) {
+        continue;
+      }
+
+      // by table and name: PostgreSQL lets two tables name a key alike
+      const id = JSON.stringify([row.table, row.constraintName]);
+      const key = byConstraint.get(id) ?? {
+        database: this._database,
+        table: row.table,
+        columns: [],
+      };
+
+      key.columns.push({
+        column: row.column,
+        referencedColumn: row.referencedColumn,
+      });
+      byConstraint.set(id, key);
+    }
+
+    return [...byConstraint.values()].sort(
+      (a, b) =>
+        a.table.localeCompare(b.table) ||
+        a.columns[0].column.localeCompare(b.columns[0].column)
+    );
+  }
+
+  /** The keys pointing at `tableName` by `columnName`, the first column they reference: the one their arrow is drawn at. */
+  getReferencingKeysAt(
+    tableName: string,
+    columnName: string
+  ): Array<ReferencingKey> {
+    return this.getReferencingKeys(tableName).filter(
+      ({ columns }) => columns[0].referencedColumn === columnName
+    );
   }
 
   getLinkBetweenTables(
