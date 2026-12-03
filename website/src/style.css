@@ -1334,6 +1334,34 @@ blockquote {
 }
 
 /* ---------- ssh ---------- */
+/* the bands of the connection form, a rule between two, and its server and network side by side */
+.form-bands > * + * {
+  border-top: 1px solid var(--rule);
+}
+.form-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.form-columns > .form {
+  align-content: start;
+}
+.form-columns > * + * {
+  border-left: 1px solid var(--rule);
+}
+@media (max-width: 560px) {
+  .form-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form-columns > * + * {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}
+.form-column-name {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
 .form {
   display: grid;
   gap: var(--s3);

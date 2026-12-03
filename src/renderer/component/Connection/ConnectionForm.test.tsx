@@ -329,7 +329,7 @@ describe('ConnectionForm', () => {
     await choose('SSH tunnel');
 
     expect(container.textContent).toContain(
-      'reached by the ssh command of this machine'
+      'Through the ssh command of this machine'
     );
 
     await act(async () => {
@@ -402,6 +402,90 @@ describe('ConnectionForm', () => {
 
     expect(await submit()).toMatchObject({
       ssh: { host: '127.0.0.1', port: 12222, user: 'dev' },
+    });
+  });
+
+  describe('from a URL', () => {
+    const urlInput = (container: HTMLElement) =>
+      container.querySelector<HTMLInputElement>(
+        'input[aria-label="Connection URL"]'
+      )!;
+
+    test('fills every field the URL holds, and names the connection after its host', async () => {
+      const { container, button, click, submit } = await renderForm();
+
+      await act(async () => {
+        type(
+          urlInput(container),
+          'postgres://lefil:s%40cret@db.lefil.internal:5433/le_fil?sslmode=require'
+        );
+      });
+      await click(button('Fill', container));
+
+      // the password does not stay in view
+      expect(urlInput(container).value).toBe('');
+      expect(container.textContent).toContain(
+        'Filled: PostgreSQL, Host, Port, User, Password, Database, SSL.'
+      );
+      expect(await submit()).toMatchObject({
+        name: 'db.lefil.internal',
+        engine: 'postgresql',
+        host: 'db.lefil.internal',
+        port: 5433,
+        user: 'lefil',
+        password: 's@cret',
+        database: 'le_fil',
+        ssl: 'require',
+      });
+    });
+
+    test('keeps the name typed, and the URL engine brings its defaults', async () => {
+      const { container, field, button, click, submit } = await renderForm();
+
+      await act(async () => {
+        type(field('name')!, 'le fil (dev)');
+        type(field('port')!, '13306');
+        type(urlInput(container), 'postgres://db.lefil.internal');
+      });
+      await click(button('Fill', container));
+
+      expect(await submit()).toMatchObject({
+        name: 'le fil (dev)',
+        engine: 'postgresql',
+        host: 'db.lefil.internal',
+        // a URL without a port means the engine's
+        port: 5432,
+        // still MySQL's default, so it follows the engine
+        user: 'postgres',
+      });
+    });
+
+    test('fills on Enter', async () => {
+      const { container, field } = await renderForm();
+
+      await act(async () => {
+        type(urlInput(container), 'mysql://root@db.lefil.internal');
+        urlInput(container).dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+        );
+      });
+
+      expect(field('host')?.value).toBe('db.lefil.internal');
+    });
+
+    test('says which URLs it reads, and fills nothing from another text', async () => {
+      const { container, field, button, click } = await renderForm();
+
+      await act(async () => {
+        type(urlInput(container), 'db.lefil.internal');
+      });
+      await click(button('Fill', container));
+
+      expect(container.textContent).toContain(
+        'Unrecognised URL: postgres://, postgresql://, mysql:// or mariadb://'
+      );
+      expect(field('host')?.value).toBe('localhost');
+      expect(urlInput(container).value).toBe('db.lefil.internal');
     });
   });
 

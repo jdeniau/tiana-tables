@@ -138,3 +138,8 @@ export const FramedRegion = styled(Region)`
     border-bottom: 1px solid ${commentForeground};
   }
 `;
+
+/** A framed region wide enough for two columns of fields: the connection form. */
+export const WideFramedRegion = styled(FramedRegion)`
+  width: 880px;
+`;
