@@ -126,7 +126,7 @@ const ptBr: SiteMessages = {
   'databases.supported': 'suportado',
   'databases.outOfScope': 'fora do escopo',
   'databases.text':
-    'Uma conexão PostgreSQL abre um banco de dados e lista os schemas dele onde um servidor MySQL lista os bancos de dados. Uma conexão SQLite abre um arquivo. Outro SGBD próximo o bastante do padrão SQL pode ser discutido em uma issue.',
+    'Uma conexão PostgreSQL abre um banco de dados e lista os schemas dele onde um servidor MySQL lista os bancos de dados. Uma conexão SQLite abre um arquivo. Sem nada a que se conectar, o aplicativo abre o pequeno site de notícias em SQLite que traz consigo. Outro SGBD próximo o bastante do padrão SQL pode ser discutido em uma issue.',
 
   'charts.title': 'Gráficos',
   'charts.meta': 'barras ou linhas, a partir de qualquer resultado',

@@ -127,7 +127,7 @@ const de: SiteMessages = {
   'databases.supported': 'unterstützt',
   'databases.outOfScope': 'nicht vorgesehen',
   'databases.text':
-    'Eine PostgreSQL-Verbindung öffnet eine Datenbank und listet deren Schemas dort auf, wo ein MySQL-Server seine Datenbanken auflistet. Eine SQLite-Verbindung öffnet eine Datei. Ein anderes Datenbanksystem, das dem SQL-Standard nahe genug ist, kann in einem Issue besprochen werden.',
+    'Eine PostgreSQL-Verbindung öffnet eine Datenbank und listet deren Schemas dort auf, wo ein MySQL-Server seine Datenbanken auflistet. Eine SQLite-Verbindung öffnet eine Datei. Ohne eine Datenbank zur Hand öffnet die App die kleine SQLite-Nachrichtenseite, die sie mitbringt. Ein anderes Datenbanksystem, das dem SQL-Standard nahe genug ist, kann in einem Issue besprochen werden.',
 
   'charts.title': 'Diagramme',
   'charts.meta': 'Balken oder Linien, aus jedem Ergebnis',
