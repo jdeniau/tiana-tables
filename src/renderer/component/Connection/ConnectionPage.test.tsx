@@ -47,6 +47,8 @@ const connections = {
   },
 };
 
+let router: ReturnType<typeof createMemoryRouter>;
+
 async function render(
   element: ReactElement,
   saved: Record<string, object> = connections
@@ -55,7 +57,10 @@ async function render(
   document.body.appendChild(container);
   const root = createRoot(container);
   unmount = () => root.unmount();
-  const router = createMemoryRouter([{ path: '/', element }]);
+  router = createMemoryRouter([
+    { path: '/', element },
+    { path: '*', element: <p>elsewhere</p> },
+  ]);
 
   await act(async () => {
     root.render(
@@ -110,7 +115,7 @@ describe('the engine of a connection', () => {
     });
 
     expect(
-      container.querySelector('[role="img"]')?.getAttribute('aria-label')
+      container.querySelector('[role="img"][title]')?.getAttribute('aria-label')
     ).toBe('SQLite');
     expect(container.textContent).toContain('/data/notes.db');
     expect(container.textContent).not.toContain('undefined');
@@ -155,12 +160,16 @@ describe('the groups of the connections', () => {
       },
       'pg-dev': connections['pg-dev'],
     });
-    // the title of each group, and the name of each row, from top to bottom
+    // the name of each group, and of each card, from top to bottom
     const lines = [
       ...container.querySelectorAll(
-        'div[role="presentation"][title], a[href^="/connections/"] > span:first-child'
+        'section[aria-label], [data-connection-card]'
       ),
-    ].map((element) => element.textContent);
+    ].map((element) =>
+      element.tagName === 'SECTION'
+        ? element.getAttribute('aria-label')
+        : element.textContent
+    );
 
     expect(lines).toEqual([
       'docker (dev)',
@@ -170,5 +179,179 @@ describe('the groups of the connections', () => {
       'Client B',
       'b prod',
     ]);
+  });
+});
+
+/** `count` connections named `c1 (dev)`, `c2 (dev)`… */
+function many(count: number): Record<string, object> {
+  return Object.fromEntries(
+    Array.from({ length: count }, (_, index) => [
+      `c${index + 1}`,
+      {
+        ...connections['docker-dev'],
+        name: `c${index + 1} (dev)`,
+        slug: `c${index + 1}`,
+      },
+    ])
+  );
+}
+
+function type(input: HTMLInputElement, value: string): void {
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value'
+    )?.set?.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+function press(target: Element, key: string): void {
+  act(() => {
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    );
+  });
+}
+
+const cardNames = (container: HTMLElement): Array<string | null> =>
+  [...container.querySelectorAll('[data-connection-card]')].map(
+    (card) => card.textContent
+  );
+
+describe('the cards', () => {
+  test('tell where the last session was left while there are four at most', async () => {
+    const container = await render(<ConnectionPage />, {
+      ...many(3),
+      'pg-dev': {
+        ...connections['pg-dev'],
+        appState: {
+          activeDatabase: 'shop',
+          configByDatabase: { shop: { openTables: ['orders'] } },
+        },
+      },
+    });
+
+    expect(
+      container.querySelector(
+        'a[href="/connections/pg-dev/shop/tables/orders"]'
+      )?.textContent
+    ).toBe('orders');
+    expect(
+      container.querySelector('a[href="/connections/pg-dev/shop/sql"]')
+    ).not.toBeNull();
+    expect(container.textContent).toContain('Never opened yet');
+  });
+
+  test('show the name and the address only from the fifth on', async () => {
+    const container = await render(<ConnectionPage />, many(5));
+
+    expect(cardNames(container)).toHaveLength(5);
+    expect(container.textContent).not.toContain('Never opened yet');
+  });
+
+  test('add a connection straight into a group', async () => {
+    const container = await render(<ConnectionPage />, {
+      'a-prod': { ...connections['pg-dev'], slug: 'a-prod', group: 'A & B' },
+    });
+
+    expect(
+      container
+        .querySelector('section[aria-label="A & B"] a[href^="/connect/create"]')
+        ?.getAttribute('href')
+    ).toBe('/connect/create?group=A%20%26%20B');
+  });
+});
+
+describe('the filter', () => {
+  test('keeps the cards holding every word, and says when none does', async () => {
+    const container = await render(<ConnectionPage />);
+    const input = container.querySelector('input') as HTMLInputElement;
+
+    type(input, 'shop');
+    expect(cardNames(container)).toEqual(['pg (dev)']);
+
+    type(input, 'nothing');
+    expect(cardNames(container)).toEqual([]);
+    expect(container.textContent).toContain('No connection matches “nothing”.');
+  });
+
+  test('is emptied by Escape', async () => {
+    const container = await render(<ConnectionPage />);
+    const input = container.querySelector('input') as HTMLInputElement;
+
+    type(input, 'shop');
+    press(input, 'Escape');
+
+    expect(cardNames(container)).toEqual(['docker (dev)', 'pg (dev)']);
+  });
+});
+
+describe('the keyboard', () => {
+  test('opens the card of a digit, numbered in the order shown', async () => {
+    const container = await render(<ConnectionPage />, {
+      'a-prod': { ...connections['pg-dev'], slug: 'a-prod', group: 'A' },
+      'docker-dev': connections['docker-dev'],
+    });
+
+    expect(
+      [...container.querySelectorAll('kbd')].map((key) => key.textContent)
+    ).toEqual(['1', '2']);
+
+    press(document.body, '2');
+
+    expect(router.state.location.pathname).toBe('/connections/a-prod');
+  });
+
+  test('numbers nine cards, no more', async () => {
+    const container = await render(<ConnectionPage />, many(10));
+
+    expect(container.querySelectorAll('kbd')).toHaveLength(9);
+  });
+
+  test('sends a letter typed anywhere to the filter', async () => {
+    const container = await render(<ConnectionPage />);
+
+    press(document.body, 'p');
+
+    expect(document.activeElement).toBe(container.querySelector('input'));
+  });
+
+  test('takes a digit typed after a letter as part of the filter', async () => {
+    const container = await render(<ConnectionPage />);
+    const input = container.querySelector('input') as HTMLInputElement;
+
+    type(input, 'c');
+    press(input, '1');
+
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  test('opens the first card left by the filter on Enter', async () => {
+    const container = await render(<ConnectionPage />);
+    const input = container.querySelector('input') as HTMLInputElement;
+
+    type(input, 'shop');
+    press(input, 'Enter');
+
+    expect(router.state.location.pathname).toBe('/connections/pg-dev');
+  });
+
+  test('moves from the filter to the cards and along them', async () => {
+    const container = await render(<ConnectionPage />);
+    const input = container.querySelector('input') as HTMLInputElement;
+    const [first, second] = container.querySelectorAll(
+      '[data-connection-card]'
+    );
+
+    input.focus();
+    press(input, 'ArrowDown');
+    expect(document.activeElement).toBe(first);
+
+    press(first, 'ArrowRight');
+    expect(document.activeElement).toBe(second);
+
+    press(second, 'ArrowLeft');
+    expect(document.activeElement).toBe(first);
   });
 });
