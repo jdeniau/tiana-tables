@@ -127,7 +127,7 @@ const ja: SiteMessages = {
   'databases.supported': '対応',
   'databases.outOfScope': '対象外',
   'databases.text':
-    'PostgreSQL の接続は 1 つのデータベースを開き、MySQL サーバーならデータベースが並ぶ場所に、そのスキーマを並べます。SQLite の接続はファイルを開きます。SQL 標準に十分近いほかのエンジンは、issue で相談できます。',
+    'PostgreSQL の接続は 1 つのデータベースを開き、MySQL サーバーならデータベースが並ぶ場所に、そのスキーマを並べます。SQLite の接続はファイルを開きます。接続先がまだなくても、アプリに同梱された小さなニュースサイトの SQLite データベースを開けます。SQL 標準に十分近いほかのエンジンは、issue で相談できます。',
 
   'charts.title': 'グラフ',
   'charts.meta': '棒グラフか折れ線グラフ、どんな結果からでも',

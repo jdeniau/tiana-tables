@@ -120,7 +120,7 @@ export default {
   'databases.supported': 'supported',
   'databases.outOfScope': 'out of scope',
   'databases.text':
-    'A PostgreSQL connection opens one database, and lists its schemas where a MySQL server lists its databases. A SQLite connection opens a file. Another engine that shares enough of the SQL standard can be discussed in an issue.',
+    'A PostgreSQL connection opens one database, and lists its schemas where a MySQL server lists its databases. A SQLite connection opens a file. With nothing to connect to yet, the app opens the small SQLite news site it ships with. Another engine that shares enough of the SQL standard can be discussed in an issue.',
 
   'charts.title': 'Charts',
   'charts.meta': 'bar or line, from any result',

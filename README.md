@@ -112,6 +112,8 @@ database list would be.
 
 A SQLite connection opens an existing database file.
 
+Nothing to connect to yet? The home page opens "Le Fil", a small news site in SQLite that ships with the app.
+
 A connection can be encrypted, with the modes libpq names: `Required` encrypts
 and takes the server certificate as it comes (the `sslmode=require` of a
 connection string, as Prisma Postgres hands one out), `Verified` also checks

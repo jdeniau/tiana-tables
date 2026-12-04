@@ -20,11 +20,13 @@ import {
   space,
   variableForeground,
 } from '../../theme';
+import { ActionButton } from '../Style/ActionButton';
 import { RegionMeta } from '../Style/Region';
 import { fill } from '../Style/fill';
 import EngineIcon from './EngineIcon';
 import PastedUrlCard from './PastedUrlCard';
 import { parseConnectionUrl } from './connectionUrl';
+import { useSampleDatabase } from './useSampleDatabase';
 
 /** the engines a first connection starts on, in the order offered */
 const ENGINES = [
@@ -172,6 +174,23 @@ const Arrow = styled.span`
   }
 `;
 
+const Sample = styled.section`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${space.md};
+  padding: ${space.md} ${space.lg};
+  border: 1px solid ${commentForeground};
+`;
+
+const SampleTitle = styled.h3`
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: ${emphasisForeground};
+`;
+
 const Invalid = styled.span`
   font-size: ${fontSize.sm};
   color: ${variableForeground};
@@ -182,6 +201,7 @@ export default function Welcome(): JSX.Element {
   const { t } = useTranslation();
   const [url, setUrl] = useState('');
   const pasted = parseConnectionUrl(url);
+  const sample = useSampleDatabase();
   const table = t('connection.welcome.table');
   const query = ['SELECT', '*', 'FROM', table, 'LIMIT', '1;'].join(' ');
 
@@ -202,6 +222,21 @@ export default function Welcome(): JSX.Element {
           </Engine>
         ))}
       </Engines>
+
+      <Sample aria-labelledby="sample-title">
+        <div>
+          <SampleTitle id="sample-title">
+            {t('connection.sample.title')}
+          </SampleTitle>
+          <RegionMeta>{t('connection.sample.description')}</RegionMeta>
+          {sample.failed && (
+            <Invalid role="alert">{t('connection.sample.failed')}</Invalid>
+          )}
+        </div>
+        <ActionButton loading={sample.pending} onClick={sample.open}>
+          {t('connection.sample.explore')}
+        </ActionButton>
+      </Sample>
     </>
   );
 

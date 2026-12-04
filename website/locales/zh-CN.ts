@@ -118,7 +118,7 @@ const zhCn: SiteMessages = {
   'databases.supported': '支持',
   'databases.outOfScope': '不在范围内',
   'databases.text':
-    'PostgreSQL 连接会打开一个数据库，并在 MySQL 服务器列出数据库的地方，列出它的模式（schema）。SQLite 连接会打开一个文件。其他与 SQL 标准足够接近的引擎，可以在 issue 中讨论。',
+    'PostgreSQL 连接会打开一个数据库，并在 MySQL 服务器列出数据库的地方，列出它的模式（schema）。SQLite 连接会打开一个文件。还没有可连接的数据库时，可以打开应用自带的一个小型新闻网站 SQLite 数据库。其他与 SQL 标准足够接近的引擎，可以在 issue 中讨论。',
 
   'charts.title': '图表',
   'charts.meta': '柱状图或折线图，来自任意结果',

@@ -481,3 +481,64 @@ describe('the home page before any connection', () => {
     );
   });
 });
+
+describe('the sample database', () => {
+  const SAMPLE = '/home/me/.config/Tiana Tables/le-fil.sqlite';
+
+  function shipSample(copy: () => Promise<string>): void {
+    Object.assign(window, { sampleDatabase: { copy } });
+  }
+
+  async function click(container: HTMLElement, text: string): Promise<void> {
+    await act(async () => {
+      [...container.querySelectorAll('button')]
+        .find((button) => button.textContent === text)
+        ?.click();
+    });
+  }
+
+  test('is saved as a connection of its own, then opened', async () => {
+    shipSample(() => Promise.resolve(SAMPLE));
+    const container = await render(<ConnectionPage />);
+
+    await click(container, 'Open the sample database');
+
+    expect(addConnectionToConfig).toHaveBeenLastCalledWith({
+      name: 'Le Fil (sample)',
+      engine: DatabaseEngine.SQLite,
+      file: SAMPLE,
+    });
+    expect(router.state.location.pathname).toBe('/connections/le-fil-sample');
+  });
+
+  test('opens the connection already saved on it', async () => {
+    shipSample(() => Promise.resolve(SAMPLE));
+    addConnectionToConfig.mockClear();
+    const container = await render(<ConnectionPage />, {
+      ...connections,
+      mine: {
+        name: 'mine',
+        slug: 'mine',
+        engine: DatabaseEngine.SQLite,
+        file: SAMPLE,
+      },
+    });
+
+    await click(container, 'Open the sample database');
+
+    expect(addConnectionToConfig).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe('/connections/mine');
+  });
+
+  test('says when it could not be copied', async () => {
+    shipSample(() => Promise.reject(new Error('ENOENT')));
+    const container = await render(<ConnectionPage />, {});
+
+    await click(container, 'Explore');
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'The sample database could not be copied.'
+    );
+    expect(router.state.location.pathname).toBe('/');
+  });
+});
