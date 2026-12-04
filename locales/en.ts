@@ -201,6 +201,13 @@ export default {
   // ICU select on the `SshQuestionKind` enum
   'connection.ssh.question.title':
     '{kind, select, hostKey {{connection}: unknown SSH server} other {{connection}: ssh asks}}',
+  'connection.welcome.engine':
+    '{engine, select, sqlite {A file on this disk, nothing to install} other {A server, directly or through SSH}}',
+  'connection.welcome.engines': 'or choose an engine',
+  // a table name in the poster's query: lower case, words joined by `_`
+  'connection.welcome.table': 'your_databases',
+  'connection.welcome.title': 'First connection',
+  'connection.welcome.url': 'Paste a URL: postgres://user@host:5432/database',
   'dateDisplay.assumed':
     'Dates with no time zone (DATETIME, timestamp) are read as the server’s time ({zone}), then converted.',
   'dateDisplay.label': 'Dates',

@@ -200,6 +200,13 @@ const fr: Translation = {
     'ssh ne connaît pas ce serveur sous ce nom. Ne lui faites confiance que si cette empreinte est bien la sienne : ssh l’ajoute alors à votre known_hosts.',
   'connection.ssh.question.title':
     '{kind, select, hostKey {{connection} : serveur SSH inconnu} other {{connection} : ssh demande}}',
+  'connection.welcome.engine':
+    '{engine, select, sqlite {Un fichier sur ce disque, rien à installer} other {Un serveur, en direct ou par SSH}}',
+  'connection.welcome.engines': 'ou choisissez un moteur',
+  'connection.welcome.table': 'vos_bases',
+  'connection.welcome.title': 'Première connexion',
+  'connection.welcome.url':
+    'Coller une URL : postgres://utilisateur@hôte:5432/base',
   'dateDisplay.assumed':
     'Les dates sans fuseau (DATETIME, timestamp) sont lues comme l’heure du serveur ({zone}), puis converties.',
   'dateDisplay.label': 'Dates',

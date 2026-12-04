@@ -48,6 +48,8 @@ type Props = {
   group?: string;
   /** the URL a new connection starts from, when one was pasted on the home page */
   url?: ConnectionUrlFields;
+  /** the engine a new connection starts on, when one was picked on the home page */
+  engine?: DatabaseEngine;
 };
 
 function getSubmitButtonLabel(
@@ -160,11 +162,21 @@ function toConnection({
   };
 }
 
-function ConnectionForm({ connection, group, url }: Props) {
+function ConnectionForm({
+  connection,
+  group,
+  url,
+  engine: pickedEngine,
+}: Props) {
   const pasted = url && connectionFromUrl(url, { name: url.host });
-  const engine = connection?.engine ?? pasted?.engine ?? DatabaseEngine.MySQL;
+  const engine =
+    connection?.engine ??
+    pasted?.engine ??
+    pickedEngine ??
+    DatabaseEngine.MySQL;
   const server = connection && !opensFile(connection) ? connection : pasted;
-  const serverEngine = server?.engine ?? DatabaseEngine.MySQL;
+  const serverEngine =
+    server?.engine ?? (isFileEngine(engine) ? DatabaseEngine.MySQL : engine);
   const initialValues: FormValues = {
     name: connection?.name ?? pasted?.name ?? '',
     engine,
@@ -208,11 +220,6 @@ function ConnectionForm({ connection, group, url }: Props) {
       ...(previous.some((d) => d.user === user) && { user: next.user }),
     });
   };
-
-  // on a first launch there is nowhere to go back to
-  const canCancel =
-    connection !== undefined ||
-    Object.keys(configuration.connections).length > 0;
 
   const browseFile = async (): Promise<void> => {
     const file = await window.config.pickDatabaseFile(
@@ -511,19 +518,15 @@ function ConnectionForm({ connection, group, url }: Props) {
 
             <Band>
               <Flex align="center" justify="space-between">
-                {canCancel ? (
-                  <Button
-                    type="text"
-                    size="small"
-                    onClick={() => {
-                      navigate(-1);
-                    }}
-                  >
-                    {t('cancel')}
-                  </Button>
-                ) : (
-                  <span />
-                )}
+                <Button
+                  type="text"
+                  size="small"
+                  onClick={() => {
+                    navigate(-1);
+                  }}
+                >
+                  {t('cancel')}
+                </Button>
 
                 <Flex gap={space.sm}>
                   {connection && (

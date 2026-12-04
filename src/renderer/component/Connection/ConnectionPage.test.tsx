@@ -436,3 +436,48 @@ describe('a connection URL pasted in the filter', () => {
     });
   });
 });
+
+describe('the home page before any connection', () => {
+  test('offers each engine, the form opening on it', async () => {
+    const container = await render(<ConnectionPage />, {});
+
+    expect(
+      [...container.querySelectorAll('nav a')].map((link) =>
+        link.getAttribute('href')
+      )
+    ).toEqual([
+      '/connect/create?engine=mysql',
+      '/connect/create?engine=postgresql',
+      '/connect/create?engine=sqlite',
+    ]);
+  });
+
+  test('turns a pasted URL into a connection to name', async () => {
+    const container = await render(<ConnectionPage />, {});
+
+    type(
+      container.querySelector('input') as HTMLInputElement,
+      'mariadb://root@localhost:13306'
+    );
+
+    expect(container.querySelector('nav')).toBeNull();
+    expect(
+      container.querySelector(
+        'article[aria-label="New connection from this URL"]'
+      )?.textContent
+    ).toContain('root@localhost:13306');
+  });
+
+  test('says what it reads when the text is no URL', async () => {
+    const container = await render(<ConnectionPage />, {});
+
+    type(
+      container.querySelector('input') as HTMLInputElement,
+      'http://localhost'
+    );
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'Unrecognised URL: postgres://, postgresql://, mysql:// or mariadb://'
+    );
+  });
+});

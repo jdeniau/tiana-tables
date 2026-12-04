@@ -2,7 +2,7 @@ import { type JSX, useRef, useState } from 'react';
 import { SearchOutlined } from '@ant-design/icons';
 import { Input, type InputRef } from 'antd';
 import { matchPath, useNavigation } from 'react-router';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { styled } from 'styled-components';
 import { EncryptedConnectionObject } from '../../../configuration/type';
 import { useConfiguration } from '../../../contexts/ConfigurationContext';
@@ -21,6 +21,7 @@ import { RegionGroup, RegionMeta, RegionName } from '../Style/Region';
 import { fill } from '../Style/fill';
 import ConnectionCard, { CardSize } from './ConnectionCard';
 import PastedUrlCard from './PastedUrlCard';
+import Welcome from './Welcome';
 import { filterConnections } from './connectionFilter';
 import { groupConnections } from './connectionGroups';
 import { parseConnectionUrl } from './connectionUrl';
@@ -169,7 +170,7 @@ function ConnectionPage(): JSX.Element {
   });
 
   if (connections.length === 0) {
-    return <Navigate replace to="/connect/create" />;
+    return <Welcome />;
   }
 
   const cards = (members: Array<EncryptedConnectionObject>) => (
