@@ -20,8 +20,10 @@ import {
 import { RegionGroup, RegionMeta, RegionName } from '../Style/Region';
 import { fill } from '../Style/fill';
 import ConnectionCard, { CardSize } from './ConnectionCard';
+import PastedUrlCard from './PastedUrlCard';
 import { filterConnections } from './connectionFilter';
 import { groupConnections } from './connectionGroups';
+import { parseConnectionUrl } from './connectionUrl';
 import {
   SHORTCUT_COUNT,
   useConnectionShortcuts,
@@ -149,6 +151,7 @@ function ConnectionPage(): JSX.Element {
   );
   const cardSize =
     connections.length <= LARGE_CARDS_UP_TO ? CardSize.Large : CardSize.Compact;
+  const pasted = parseConnectionUrl(query);
   const { ungrouped, groups } = groupConnections(
     filterConnections(connections, query, (engine) =>
       t('connection.engine.name', { engine })
@@ -229,8 +232,13 @@ function ConnectionPage(): JSX.Element {
           </Group>
         ))}
 
-        {shown.length === 0 && (
-          <RegionMeta>{t('connection.list.noMatch', { query })}</RegionMeta>
+        {pasted ? (
+          // a URL pasted again starts the card afresh
+          <PastedUrlCard key={query} url={query} fields={pasted} />
+        ) : (
+          shown.length === 0 && (
+            <RegionMeta>{t('connection.list.noMatch', { query })}</RegionMeta>
+          )
         )}
 
         {cardSize === CardSize.Large && (

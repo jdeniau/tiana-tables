@@ -184,11 +184,14 @@ const fr: Translation = {
   'connection.list.count':
     '{count, plural, one {# enregistrée} other {# enregistrées}}',
   'connection.list.filter':
-    'Filtrer {count, plural, one {la connexion} other {les # connexions}}…',
+    'Filtrer {count, plural, one {la connexion} other {les # connexions}}, ou coller une URL…',
   'connection.list.keys':
     '1–9 pour ouvrir · flèches pour se déplacer · tapez pour filtrer',
   'connection.list.noMatch': 'Aucune connexion ne correspond à « {query} ».',
   'connection.list.title': 'Connexions',
+  'connection.pasted.complete': 'Compléter le formulaire',
+  'connection.pasted.passwordMissing': "Absent de l'URL",
+  'connection.pasted.title': 'Nouvelle connexion depuis cette URL',
   'connection.ssh.question.answer':
     '{kind, select, hostKey {Faire confiance} secret {Envoyer} confirm {Autoriser} other {OK}}',
   'connection.ssh.question.cancel':

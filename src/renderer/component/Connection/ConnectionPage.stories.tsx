@@ -262,3 +262,22 @@ export const Filtered: Story = {
     expect(canvasElement.querySelector('kbd')?.textContent).toBe('1');
   },
 };
+
+/** A connection URL pasted in the filter becomes a connection to name; the password asked when it holds none. */
+export const PastedUrl: Story = {
+  decorators: [withConnections([SHOP, NOTES, ...client('Client A', 5)])],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(await canvas.findByRole('textbox'));
+    await userEvent.paste('postgres://app@db.lefil.example:5433/lefil');
+
+    const card = await canvas.findByRole('article', {
+      name: 'New connection from this URL',
+    });
+
+    expect(card).toHaveTextContent('app@db.lefil.example:5433/lefil');
+    expect(within(card).getByLabelText('Name')).toHaveValue('db.lefil.example');
+    expect(within(card).getByLabelText('Password')).toHaveValue('');
+  },
+};
