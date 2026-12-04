@@ -85,6 +85,10 @@ const fr: Translation = {
     " noNumericColumn {Il faut une colonne numérique à tracer en face d'une autre colonne.}" +
     ' other {Ce résultat ne peut pas être tracé.}}',
   'connect.new': 'Nouvelle connexion',
+  'connection.card.neverOpened': 'Jamais ouverte',
+  'connection.card.open': 'Ouvrir',
+  'connection.card.resume': 'Reprendre dans',
+  'connection.card.sql': 'Éditeur SQL',
   'connection.close': 'Fermer la connexion',
   'connection.connecting': 'Connexion…',
   'connection.delete.confirm': 'Supprimer',
@@ -176,8 +180,14 @@ const fr: Translation = {
   'connection.form.url.placeholder':
     'Remplir depuis une URL : postgres://utilisateur:mot de passe@hôte:5432/base',
   'connection.form.user.label': 'Utilisateur',
+  'connection.list.addToGroup': 'Ajouter à {group}',
   'connection.list.count':
     '{count, plural, one {# enregistrée} other {# enregistrées}}',
+  'connection.list.filter':
+    'Filtrer {count, plural, one {la connexion} other {les # connexions}}…',
+  'connection.list.keys':
+    '1–9 pour ouvrir · flèches pour se déplacer · tapez pour filtrer',
+  'connection.list.noMatch': 'Aucune connexion ne correspond à « {query} ».',
   'connection.list.title': 'Connexions',
   'connection.ssh.question.answer':
     '{kind, select, hostKey {Faire confiance} secret {Envoyer} confirm {Autoriser} other {OK}}',

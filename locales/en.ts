@@ -82,6 +82,10 @@ export default {
     ' noNumericColumn {Plotting needs a numeric column to chart against another column.}' +
     ' other {This result cannot be plotted.}}',
   'connect.new': 'New connection',
+  'connection.card.neverOpened': 'Never opened yet',
+  'connection.card.open': 'Open',
+  'connection.card.resume': 'Resume in',
+  'connection.card.sql': 'SQL editor',
   'connection.close': 'Close connection',
   'connection.connecting': 'Connecting…',
   'connection.delete.confirm': 'Delete',
@@ -176,7 +180,12 @@ export default {
   'connection.form.url.placeholder':
     'Fill from a URL: postgres://user:password@host:5432/database',
   'connection.form.user.label': 'User',
+  'connection.list.addToGroup': 'Add to {group}',
   'connection.list.count': '{count, plural, one {# saved} other {# saved}}',
+  'connection.list.filter':
+    'Filter {count, plural, one {the connection} other {the # connections}}…',
+  'connection.list.keys': '1–9 to open · arrows to move · type to filter',
+  'connection.list.noMatch': 'No connection matches “{query}”.',
   'connection.list.title': 'Connections',
   // ICU select on the `SshQuestionKind` enum
   'connection.ssh.question.answer':
