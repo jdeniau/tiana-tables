@@ -331,6 +331,45 @@ describe('ConnectionForm', () => {
     });
   });
 
+  test('starts on the engine picked on the home page', async () => {
+    const { field, submit } = await renderForm({
+      url: '/connect/create?engine=postgresql',
+    });
+
+    await act(async () => {
+      type(field('name')!, 'docker (dev)');
+    });
+
+    expect(await submit()).toMatchObject({
+      engine: DatabaseEngine.PostgreSQL,
+      port: 5432,
+      user: 'postgres',
+      database: 'postgres',
+    });
+  });
+
+  test('ignores an engine it does not know', async () => {
+    const { field, submit } = await renderForm({
+      url: '/connect/create?engine=oracle',
+    });
+
+    await act(async () => {
+      type(field('name')!, 'docker (dev)');
+    });
+
+    expect(await submit()).toMatchObject({
+      engine: DatabaseEngine.MySQL,
+      port: 3306,
+    });
+  });
+
+  // the home page is behind it, even before any connection is saved
+  test('can always be cancelled', async () => {
+    const { button } = await renderForm();
+
+    expect(button('Cancel')).toBeDefined();
+  });
+
   test('a blank group is no group', async () => {
     const { field, submit } = await renderForm();
 
