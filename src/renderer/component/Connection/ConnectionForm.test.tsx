@@ -45,9 +45,12 @@ async function renderForm({
   connections = {},
   openSlugs = [],
   url = '/connect/create',
+  state,
 }: {
   connection?: EncryptedConnectionObject;
   url?: string;
+  /** the location's state, as a link of the home page leaves it */
+  state?: object;
   connections?: Record<string, object>;
   /** the connections open in the title bar */
   openSlugs?: Array<string>;
@@ -63,7 +66,15 @@ async function renderForm({
 
   await act(async () => {
     root.render(
-      <MemoryRouter initialEntries={[url]}>
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: url.split('?')[0],
+            search: url.split('?')[1] ?? '',
+            state,
+          },
+        ]}
+      >
         <ThemeProvider theme={DEFAULT_THEME}>
           <ConfigurationContext
             value={
@@ -302,6 +313,22 @@ describe('ConnectionForm', () => {
     });
 
     expect(await submit()).toMatchObject({ group: 'A & B' });
+  });
+
+  test('starts from the URL pasted on the home page', async () => {
+    const { submit } = await renderForm({
+      state: { url: 'postgres://app:s3cret@db.example:5433/shop' },
+    });
+
+    expect(await submit()).toMatchObject({
+      name: 'db.example',
+      engine: DatabaseEngine.PostgreSQL,
+      host: 'db.example',
+      port: 5433,
+      user: 'app',
+      password: 's3cret',
+      database: 'shop',
+    });
   });
 
   test('a blank group is no group', async () => {
