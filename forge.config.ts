@@ -6,10 +6,14 @@ import { MakerRpm } from '@electron-forge/maker-rpm';
 // import { MakerDMG } from '@electron-forge/maker-dmg';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import invariant from 'tiny-invariant';
+import { execFileSync } from 'node:child_process';
 
 const isStartScript = process.argv[1].includes('electron-forge-start');
 const willSign = !isStartScript;
 const isMac = process.platform === 'darwin';
+
+/** The sample database the app offers to explore, read by `src/main-process/sampleDatabase.ts`. */
+const SAMPLE_DATABASE = 'build/sample/le-fil.sqlite';
 
 function requireAppleEnvSignString(
   value: string | undefined,
@@ -34,6 +38,7 @@ function requireAppleEnvSignString(
 const config: ForgeConfig = {
   packagerConfig: {
     executableName: 'tiana-tables',
+    extraResource: [SAMPLE_DATABASE],
     icon: 'images/icons/icon',
     quiet: false,
     osxSign: {
@@ -57,6 +62,19 @@ const config: ForgeConfig = {
     },
   },
   rebuildConfig: {},
+  hooks: {
+    // built from the development fixtures, without their verification tables: a third of a second
+    generateAssets: async () => {
+      execFileSync(
+        process.execPath,
+        ['dev/fixtures/sqlite/load.mjs', '--sample'],
+        {
+          env: { ...process.env, TIANA_DEV_FILE: SAMPLE_DATABASE },
+          stdio: 'inherit',
+        }
+      );
+    },
+  },
   makers: [
     new MakerSquirrel({
       setupIcon: 'images/icons/icon.ico',

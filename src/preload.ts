@@ -12,6 +12,7 @@ import { config } from './preload/config';
 import { editMenu } from './preload/editMenu';
 import { navigationListener } from './preload/navigationListener';
 import { queryHistory } from './preload/queryHistory';
+import { sampleDatabase } from './preload/sampleDatabase';
 import { sql } from './preload/sql';
 import { sqlFileStorage } from './preload/sqlFileStorage';
 import { sshQuestion } from './preload/sshQuestion';
@@ -32,6 +33,7 @@ contextBridge.exposeInMainWorld('update', update);
 contextBridge.exposeInMainWorld('titleBar', titleBar);
 contextBridge.exposeInMainWorld('editMenu', editMenu);
 contextBridge.exposeInMainWorld('sshQuestion', sshQuestion);
+contextBridge.exposeInMainWorld('sampleDatabase', sampleDatabase);
 
 ipcRenderer.invoke(APP_CHANNEL.GET_IS_DEV).then((isDev) => {
   contextBridge.exposeInMainWorld('isDev', isDev);
@@ -56,5 +58,6 @@ declare global {
     titleBar: typeof titleBar;
     editMenu: typeof editMenu;
     sshQuestion: typeof sshQuestion;
+    sampleDatabase: typeof sampleDatabase;
   }
 }

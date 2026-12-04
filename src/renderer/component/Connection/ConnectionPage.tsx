@@ -16,6 +16,7 @@ import {
   foreground,
   selection,
   space,
+  variableForeground,
 } from '../../theme';
 import { RegionGroup, RegionMeta, RegionName } from '../Style/Region';
 import { fill } from '../Style/fill';
@@ -29,6 +30,7 @@ import {
   SHORTCUT_COUNT,
   useConnectionShortcuts,
 } from './useConnectionShortcuts';
+import { useSampleDatabase } from './useSampleDatabase';
 
 /** Past this many connections, the cards drop what they tell about the last session. */
 const LARGE_CARDS_UP_TO = 4;
@@ -99,6 +101,24 @@ const QuietLink = styled(Link)`
   }
 `;
 
+const QuietButton = styled.button`
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: ${fontSize.sm};
+  color: ${commentForeground};
+  cursor: pointer;
+
+  &:hover {
+    color: ${foreground};
+  }
+
+  &:disabled {
+    cursor: progress;
+  }
+`;
+
 const AddTile = styled(QuietLink)`
   display: flex;
   align-items: center;
@@ -118,6 +138,18 @@ const Foot = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: ${space.lg};
+`;
+
+const FootLinks = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${space.lg};
+`;
+
+const Failed = styled.span`
+  font-size: ${fontSize.sm};
+  color: ${variableForeground};
 `;
 
 /**
@@ -147,6 +179,7 @@ function ConnectionPage(): JSX.Element {
   const [query, setQuery] = useState('');
   const page = useRef<HTMLDivElement>(null);
   const filter = useRef<InputRef>(null);
+  const sample = useSampleDatabase();
   const connections: Array<EncryptedConnectionObject> = Object.values(
     useConfiguration().configuration.connections
   );
@@ -247,11 +280,21 @@ function ConnectionPage(): JSX.Element {
         )}
 
         <Foot>
-          {cardSize === CardSize.Compact ? (
-            <QuietLink to="/connect/create">+ {t('connect.new')}</QuietLink>
-          ) : (
-            <span />
-          )}
+          <FootLinks>
+            {cardSize === CardSize.Compact && (
+              <QuietLink to="/connect/create">+ {t('connect.new')}</QuietLink>
+            )}
+            <QuietButton
+              type="button"
+              disabled={sample.pending}
+              onClick={sample.open}
+            >
+              {t('connection.sample.open')}
+            </QuietButton>
+            {sample.failed && (
+              <Failed role="alert">{t('connection.sample.failed')}</Failed>
+            )}
+          </FootLinks>
           <RegionMeta>{t('connection.list.keys')}</RegionMeta>
         </Foot>
       </Column>

@@ -192,6 +192,13 @@ const fr: Translation = {
   'connection.pasted.complete': 'Compléter le formulaire',
   'connection.pasted.passwordMissing': "Absent de l'URL",
   'connection.pasted.title': 'Nouvelle connexion depuis cette URL',
+  'connection.sample.description':
+    "Un petit site d'actualité en SQLite : ses articles, ses lecteurs et ses abonnements.",
+  'connection.sample.explore': 'Explorer',
+  'connection.sample.failed': "La base d'exemple n'a pas pu être copiée.",
+  'connection.sample.name': 'Le Fil (exemple)',
+  'connection.sample.open': "Ouvrir la base d'exemple",
+  'connection.sample.title': 'Juste pour voir ?',
   'connection.ssh.question.answer':
     '{kind, select, hostKey {Faire confiance} secret {Envoyer} confirm {Autoriser} other {OK}}',
   'connection.ssh.question.cancel':
