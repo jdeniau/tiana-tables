@@ -1,6 +1,6 @@
 import { type JSX, useState } from 'react';
 import { LinkOutlined } from '@ant-design/icons';
-import { Input } from 'antd';
+import { Flex, Input, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import { keyframes, styled } from 'styled-components';
 import { useTranslation } from '../../../i18n';
@@ -18,7 +18,6 @@ import {
   keywordForeground,
   selection,
   space,
-  variableForeground,
 } from '../../theme';
 import { RegionMeta } from '../Style/Region';
 import { fill } from '../Style/fill';
@@ -26,12 +25,7 @@ import EngineIcon from './EngineIcon';
 import PastedUrlCard from './PastedUrlCard';
 import { parseConnectionUrl } from './connectionUrl';
 
-/** the engines a first connection starts on, in the order offered */
-const ENGINES = [
-  DatabaseEngine.MySQL,
-  DatabaseEngine.PostgreSQL,
-  DatabaseEngine.SQLite,
-] as const;
+const ENGINES = Object.values(DatabaseEngine);
 
 /** below it, the poster gives its room to the first connection */
 const POSTER_FROM = '720px';
@@ -130,11 +124,6 @@ const Title = styled.h2`
   color: ${emphasisForeground};
 `;
 
-const Engines = styled.nav`
-  display: flex;
-  flex-direction: column;
-`;
-
 const Engine = styled(Link)`
   display: grid;
   grid-template-columns: ${space.xl} 1fr auto;
@@ -172,11 +161,6 @@ const Arrow = styled.span`
   }
 `;
 
-const Invalid = styled.span`
-  font-size: ${fontSize.sm};
-  color: ${variableForeground};
-`;
-
 /** The home page before any connection: the poster, and the three ways to a first one. */
 export default function Welcome(): JSX.Element {
   const { t } = useTranslation();
@@ -188,7 +172,7 @@ export default function Welcome(): JSX.Element {
   const choices = (
     <>
       <RegionMeta>{t('connection.welcome.engines')}</RegionMeta>
-      <Engines>
+      <Flex vertical component="nav">
         {ENGINES.map((engine) => (
           <Engine key={engine} to={`/connect/create?engine=${engine}`}>
             <EngineIcon engine={engine} />
@@ -201,7 +185,7 @@ export default function Welcome(): JSX.Element {
             <Arrow>→</Arrow>
           </Engine>
         ))}
-      </Engines>
+      </Flex>
     </>
   );
 
@@ -243,7 +227,9 @@ export default function Welcome(): JSX.Element {
         ) : url.trim() === '' ? (
           choices
         ) : (
-          <Invalid role="alert">{t('connection.form.url.invalid')}</Invalid>
+          <Typography.Text type="danger" role="alert">
+            {t('connection.form.url.invalid')}
+          </Typography.Text>
         )}
       </Start>
     </Page>
