@@ -8,6 +8,7 @@ import type {
   TableStructureRow,
 } from '../sql/dialect/metadata';
 import { decodeError } from '../sql/errorSerializer';
+import type { InsertRowRequest, InsertedRow } from '../sql/insertRow';
 import type { SelectLabelsRequest, SelectedLabels } from '../sql/selectLabels';
 import type { SelectRowRequest, SelectedRow } from '../sql/selectRow';
 import type { QueryResult, QueryReturnType } from '../sql/types';
@@ -26,6 +27,8 @@ interface Sql {
    * text: they travel as bound parameters.
    */
   updateCell(request: UpdateCellRequest): Promise<UpdateCellOutcome>;
+  /** Insert one row, its values bound; answers it as the server stored it, when its key tells it. */
+  insertRow(request: InsertRowRequest): Promise<InsertedRow>;
   /** Delete rows by their primary key, in one statement; answers how many the server deleted. */
   deleteRows(request: DeleteRowsRequest): Promise<number>;
   /** The row a key points at, its value bound rather than written into the SQL text. */
@@ -86,6 +89,8 @@ export const sql: Sql = {
 
   updateCell: async (request) =>
     doInvokeQuery(SQL_CHANNEL.UPDATE_CELL, request),
+
+  insertRow: async (request) => doInvokeQuery(SQL_CHANNEL.INSERT_ROW, request),
 
   deleteRows: async (request) =>
     doInvokeQuery(SQL_CHANNEL.DELETE_ROWS, request),

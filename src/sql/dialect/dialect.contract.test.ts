@@ -85,6 +85,28 @@ function statements(dialect: Dialect): Array<[string, BuiltQuery]> {
       }),
     ],
     [
+      'an insert',
+      dialect.insertRow({
+        database: DATABASE,
+        table: TABLE,
+        values: [
+          { column: 'label', value: 'inserted label' },
+          { column: 'note', value: null },
+        ],
+        primaryKey: ['id'],
+      }).write,
+    ],
+    [
+      'an insert of defaults alone',
+      dialect.insertRow({
+        database: DATABASE,
+        table: TABLE,
+        values: [],
+        primaryKey: ['id'],
+      }).write,
+    ],
+    ...readBackOf(dialect),
+    [
       'selectLabels',
       dialect.selectLabels({
         database: DATABASE,
@@ -125,6 +147,20 @@ function statements(dialect: Dialect): Array<[string, BuiltQuery]> {
       }),
     ],
   ];
+}
+
+/** the read-back of an insert, where the engine needs one */
+function readBackOf(dialect: Dialect): Array<[string, BuiltQuery]> {
+  const readBack = dialect
+    .insertRow({
+      database: DATABASE,
+      table: TABLE,
+      values: [{ column: 'label', value: 'inserted label' }],
+      primaryKey: ['id'],
+    })
+    .readBack?.({ affectedRows: 1, insertId: 42 });
+
+  return readBack ? [['the read-back of an insert', readBack]] : [];
 }
 
 describe.each(DIALECTS)('the %s dialect', (_engine, dialect) => {

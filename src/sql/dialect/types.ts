@@ -1,11 +1,12 @@
 import type { CountRowsRequest } from '../countRows';
 import type { DeleteRowsRequest } from '../deleteRows';
 import type { DatabaseEngine } from '../engine';
+import type { InsertRowRequest } from '../insertRow';
 import type { SelectLabelsRequest } from '../selectLabels';
 import type { SelectRowRequest } from '../selectRow';
-import type { QueryReturnType } from '../types';
+import type { QueryReturnType, WriteResult } from '../types';
 import type { UpdateCellOutcome, UpdateCellRequest } from '../updateCell';
-import type { DialectMetadata } from './metadata';
+import type { DescribedColumn, DialectMetadata } from './metadata';
 import type { BuiltQuery, ReadQuery } from './readQuery';
 
 /**
@@ -22,6 +23,17 @@ export interface GuardedUpdate<Read = unknown> {
   readBack: ReadQuery<Read>;
 
   outcomeOfReadBack(written: QueryReturnType, read: Read): UpdateCellOutcome;
+}
+
+/** Inserting one row, and reading it back as the server stored it. */
+export interface RowInsert {
+  write: BuiltQuery;
+
+  /**
+   * The statement reading the inserted row, `null` when nothing identifies it;
+   * absent where `write` answers the row itself.
+   */
+  readBack?(written: WriteResult): BuiltQuery | null;
 }
 
 /**
@@ -58,6 +70,12 @@ export interface Dialect {
   metadata: DialectMetadata;
 
   guardedUpdate(request: UpdateCellRequest): GuardedUpdate;
+
+  /** One statement inserting one row, the columns it does not name left to the server. */
+  insertRow(request: InsertRowRequest): RowInsert;
+
+  /** The columns the server numbers itself when an INSERT names none. */
+  autoIncrementColumns(columns: ReadonlyArray<DescribedColumn>): Array<string>;
 
   /** One statement deleting every row named, and nothing else. */
   deleteRows(request: DeleteRowsRequest): BuiltQuery;
