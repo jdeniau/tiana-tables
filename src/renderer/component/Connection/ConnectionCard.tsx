@@ -7,10 +7,12 @@ import type { EncryptedConnectionObject } from '../../../configuration/type';
 import { useConfiguration } from '../../../contexts/ConfigurationContext';
 import { useTranslation } from '../../../i18n';
 import {
+  accent,
   commentForeground,
   display,
   displayWeight,
   emphasisForeground,
+  foreground,
   space,
 } from '../../theme';
 import { resolveConnectionTint } from '../../theme/connectionTint';
@@ -33,10 +35,59 @@ const CardLink = styled(Link)`
   font-weight: ${displayWeight};
   color: ${emphasisForeground};
 
+  &:hover {
+    color: ${emphasisForeground};
+  }
+
   &::before {
     content: '';
     position: absolute;
     inset: 0;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+`;
+
+/** The focus of its link is drawn on the whole card, as an input draws its own. */
+const ConnectionCardBox = styled(Card)`
+  &&:hover {
+    border-color: ${foreground};
+  }
+
+  &&:has(${CardLink}:focus-visible) {
+    border-color: ${accent};
+    box-shadow: 0 0 0 1px ${accent};
+  }
+`;
+
+/** antd's padding of a card's body, which the large card gives its sections instead */
+const Section = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${space.sm};
+  padding: ${space.xl};
+`;
+
+/** at the bottom of the card, whatever the height its row gives it */
+const Foot = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${space.lg};
+  margin-top: auto;
+  padding: ${space.sm} ${space.xl};
+  border-top: 1px solid ${commentForeground};
+`;
+
+/** Not a link: a click on it reaches the card's own. In the accent while the card is the one about to open. */
+const Open = styled.span`
+  margin-left: auto;
+  color: ${commentForeground};
+
+  ${ConnectionCardBox}:hover &,
+  ${ConnectionCardBox}:has(${CardLink}:focus-visible) & {
+    color: ${accent};
   }
 `;
 
@@ -55,6 +106,14 @@ const Address = styled(RegionMeta)`
 /** A link inside the card, raised over the card's own. */
 const InnerLink = styled(Link)`
   position: relative;
+`;
+
+const FootLink = styled(InnerLink)`
+  color: ${commentForeground};
+
+  &:hover {
+    color: ${foreground};
+  }
 `;
 
 interface Props {
@@ -125,18 +184,28 @@ export default function ConnectionCard({
   const editUrl = `/connect/edit/${connection.slug}`;
   const band = resolveConnectionTint(connection.color, theme)?.background;
 
+  const addressLine = (
+    <Address title={address}>
+      {/* left to right inside the right-to-left box, or a path's leading `/` would end it */}
+      <bdi>{address}</bdi>
+    </Address>
+  );
+
   return (
-    <Card
+    <ConnectionCardBox
       size={size === CardSize.Large ? 'default' : 'small'}
       // the band on top takes the connection's colour, as the title bar does once it is open,
-      // and the actions keep to the bottom of a card stretched by its row
+      // and the foot keeps to the bottom of a card stretched by its row
       styles={{
         root: {
           display: 'flex',
           flexDirection: 'column',
           borderTop: `${space.xs} solid ${band ?? commentForeground({ theme })}`,
         },
-        body: { flex: 1 },
+        body:
+          size === CardSize.Large
+            ? { display: 'flex', flexDirection: 'column', flex: 1, padding: 0 }
+            : undefined,
       }}
       title={
         <>
@@ -172,36 +241,29 @@ export default function ConnectionCard({
           )}
         </RegionGroup>
       }
-      actions={
-        size === CardSize.Large
-          ? [
-              databaseName && (
-                <Link
-                  key="sql"
-                  to={`/connections/${connection.slug}/${databaseName}/sql`}
-                >
-                  {t('connection.card.sql')}
-                </Link>
-              ),
-              <Link key="edit" to={editUrl} aria-label={t('edit')}>
-                {t('edit')}
-              </Link>,
-              // the card's own link already takes the keyboard there
-              <Link key="open" to={connectionUrl} tabIndex={-1}>
-                {t('connection.card.open')} →
-              </Link>,
-            ].filter(Boolean)
-          : undefined
-      }
     >
-      <Flex vertical gap="small">
-        <Address title={address}>
-          {/* left to right inside the right-to-left box, or a path's leading `/` would end it */}
-          <bdi>{address}</bdi>
-        </Address>
+      {size === CardSize.Large ? (
+        <>
+          <Section>
+            {addressLine}
+            <Resume connection={connection} />
+          </Section>
 
-        {size === CardSize.Large && <Resume connection={connection} />}
-      </Flex>
-    </Card>
+          <Foot>
+            {databaseName && (
+              <FootLink
+                to={`/connections/${connection.slug}/${databaseName}/sql`}
+              >
+                {t('connection.card.sql')}
+              </FootLink>
+            )}
+            <FootLink to={editUrl}>{t('edit')}</FootLink>
+            <Open>{t('connection.card.open')} →</Open>
+          </Foot>
+        </>
+      ) : (
+        addressLine
+      )}
+    </ConnectionCardBox>
   );
 }

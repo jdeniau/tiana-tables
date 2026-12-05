@@ -121,9 +121,10 @@ describe('the engine of a connection', () => {
     expect(container.textContent).not.toContain('undefined');
   });
 
+  // the icon of a compact card: a large one spells the word out
   test('is edited from an icon that names what it does', async () => {
-    const container = await render(<ConnectionPage />);
-    const edit = container.querySelector('a[href$="/connect/edit/pg-dev"]');
+    const container = await render(<ConnectionPage />, many(5));
+    const edit = container.querySelector('a[href$="/connect/edit/c1"]');
 
     expect(edit?.getAttribute('aria-label')).toBe('Edit');
   });
