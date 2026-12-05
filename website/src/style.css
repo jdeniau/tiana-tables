@@ -732,6 +732,14 @@ h1 .title-dot {
   font-size: 11px;
   color: var(--rule);
 }
+.panel-insert {
+  font-size: 12px;
+  color: var(--text);
+}
+.panel-insert kbd {
+  font: 11px var(--mono);
+  opacity: 0.75;
+}
 .panel-tools {
   margin-left: auto;
   display: flex;

@@ -101,6 +101,7 @@ const de: SiteMessages = {
   'keyboard.delete': 'Auf NULL setzen oder die Zeilen löschen',
   'keyboard.copy': 'Zellen oder Zeilen kopieren',
   'keyboard.goToId': 'Zu einer Zeile per id springen',
+  'keyboard.insert': 'Eine neue Zeile einfügen',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': 'Auswahl aufheben',
   'keyboard.connection': 'Nächste Verbindung',

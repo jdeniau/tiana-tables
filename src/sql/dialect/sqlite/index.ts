@@ -1,6 +1,7 @@
 import { DatabaseEngine } from '../../engine';
 import { MAX_LABEL_LENGTH } from '../../selectLabels';
 import { toHexDigits } from '../hex';
+import { insertClause } from '../insertClause';
 import {
   keysInClause,
   primaryKeyClause,
@@ -36,6 +37,28 @@ export const sqliteDialect: Dialect = {
   metadata: sqliteMetadata,
 
   guardedUpdate: sqliteGuardedUpdate,
+
+  // `RETURNING` since SQLite 3.35, which every Node bundling `node:sqlite` ships
+  insertRow: ({ database, table, values }) => {
+    const clause = insertClause(values, escapeIdentifier, 'DEFAULT VALUES');
+
+    return {
+      write: {
+        sql: `INSERT INTO ${qualify(database, table)} ${clause.sql} RETURNING *`,
+        values: clause.values,
+      },
+    };
+  },
+
+  // a lone `INTEGER PRIMARY KEY` is the rowid, numbered when left out; spelled `INT`, it is not
+  autoIncrementColumns: (columns) => {
+    const keys = columns.filter(({ Key }) => Key === 'PRI');
+    const [key] = keys;
+
+    return keys.length === 1 && key.Type.toUpperCase() === 'INTEGER'
+      ? [key.Column]
+      : [];
+  },
 
   // no `LIMIT` on a `DELETE`: SQLite reads one only when compiled for it, and Node's is not
   deleteRows: ({ database, table, rows }) => {

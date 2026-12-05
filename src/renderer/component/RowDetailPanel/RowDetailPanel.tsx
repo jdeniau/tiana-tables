@@ -87,7 +87,12 @@ export function WithRowDetailPanel<Row extends ResultRow>({
   panelOpenAtom,
   labels,
   gridRef,
-}: RowDetailPanelProps<Row> & { children: ReactNode }): ReactElement {
+  insertPanel,
+}: RowDetailPanelProps<Row> & {
+  children: ReactNode;
+  /** the new row being written, which takes the panel's place */
+  insertPanel?: ReactNode;
+}): ReactElement {
   // one width for every page: it is the shape of the window, not of the data
   const { panelProps, onResizeEnd } = usePanelSize(
     PANEL.ROW_DETAIL,
@@ -127,13 +132,13 @@ export function WithRowDetailPanel<Row extends ResultRow>({
       onResizeEnd={onResizeEnd}
     >
       <Splitter.Panel>{children}</Splitter.Panel>
-      {index >= 0 && (
+      {(insertPanel || index >= 0) && (
         <Splitter.Panel
           size={draggedSize ?? panelProps.defaultSize}
           min={panelProps.min}
           max={panelProps.max}
         >
-          {detailPanel}
+          {insertPanel || detailPanel}
         </Splitter.Panel>
       )}
     </Splitter>
@@ -273,7 +278,7 @@ function RowDetailPanel<Row extends ResultRow>({
       )}
 
       {shownView === PanelView.Fields && (
-        <Tools>
+        <PanelTools>
           <Input
             size="small"
             allowClear
@@ -282,7 +287,7 @@ function RowDetailPanel<Row extends ResultRow>({
             aria-label={t('table.rowDetail.filter')}
             onChange={(event) => setQuery(event.target.value)}
           />
-        </Tools>
+        </PanelTools>
       )}
 
       <RegionBody>
@@ -411,7 +416,8 @@ const Chip = styled.button`
   }
 `;
 
-const Tools = styled.div`
+/** the band under a side panel's header, holding its filter */
+export const PanelTools = styled.div`
   flex: none;
   padding: 0 ${space.md} ${space.sm};
   border-bottom: 1px solid ${commentForeground};
@@ -441,7 +447,8 @@ const CopyButton = styled.button`
   }
 `;
 
-const NoField = styled.div`
+/** what a side panel says when its filter matches no column */
+export const NoField = styled.div`
   padding: ${space.lg} ${space.md};
   font-size: ${fontSize.sm};
   color: ${commentForeground};
