@@ -173,6 +173,16 @@ export const Few: Story = {
     expect(
       document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
     ).toBe(table);
+
+    // the word in the foot is no link of its own: a click there opens the card
+    const open = within(canvasElement).getAllByText('Open →')[0];
+    const word = open.getBoundingClientRect();
+
+    expect(
+      document
+        .elementFromPoint(word.x + word.width / 2, word.y + word.height / 2)
+        ?.getAttribute('href')
+    ).toBe('/connections/shop');
   },
 };
 
@@ -202,6 +212,12 @@ export const Many: Story = {
     await userEvent.tab();
 
     expect(document.activeElement).toBe(cards[0]);
+    // and the whole card shows where it is, not the name alone
+    const ring = (card: Element): string =>
+      getComputedStyle(card.closest('.ant-card')!).boxShadow;
+
+    await waitFor(() => expect(ring(cards[0])).not.toBe('none'));
+    expect(ring(cards[1])).toBe('none');
   },
 };
 
