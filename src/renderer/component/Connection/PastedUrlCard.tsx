@@ -1,23 +1,14 @@
 import type { JSX } from 'react';
-import { AutoComplete, Flex, Form, Input } from 'antd';
-import { Link } from 'react-router-dom';
-import { styled } from 'styled-components';
+import { AutoComplete, Card, Flex, Form, Input } from 'antd';
+import { styled, useTheme } from 'styled-components';
 import { useConfiguration } from '../../../contexts/ConfigurationContext';
 import { useTranslation } from '../../../i18n';
-import {
-  accent,
-  commentForeground,
-  display,
-  displayWeight,
-  emphasisForeground,
-  fontSize,
-  foreground,
-  space,
-} from '../../theme';
+import { accent, space } from '../../theme';
+import { addressOfConnection } from '../../utils/connection';
+import ButtonLink from '../ButtonLink';
 import { ActionButton } from '../Style/ActionButton';
 import { RegionMeta } from '../Style/Region';
 import EngineIcon from './EngineIcon';
-import { addressOf } from './addressOf';
 import { groupNames } from './connectionGroups';
 import { type ConnectionUrlFields, connectionFromUrl } from './connectionUrl';
 import { useAddConnection } from './useAddConnection';
@@ -27,26 +18,6 @@ export interface PastedUrlState {
   url: string;
 }
 
-const Card = styled.article`
-  display: flex;
-  flex-direction: column;
-  gap: ${space.md};
-  padding: ${space.lg};
-  border: 1px solid ${commentForeground};
-  border-top: ${space.xs} solid ${accent};
-`;
-
-const Title = styled.h2`
-  display: flex;
-  align-items: center;
-  gap: ${space.sm};
-  margin: 0;
-  font-family: ${display};
-  font-weight: ${displayWeight};
-  font-size: ${fontSize.lg};
-  color: ${emphasisForeground};
-`;
-
 /** the grid spaces the fields, which drop their own margin */
 const ITEM = { marginBottom: 0 } as const;
 
@@ -54,17 +25,7 @@ const Fields = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: ${space.md};
-  margin-bottom: ${space.lg};
-`;
-
-const FormLink = styled(Link)`
-  color: ${commentForeground};
-  text-decoration: none;
-
-  &:hover {
-    color: ${foreground};
-    text-decoration: none;
-  }
+  margin: ${space.md} 0 ${space.lg};
 `;
 
 interface Props {
@@ -82,6 +43,7 @@ interface Values {
 /** A connection URL pasted in the filter: named, then saved and opened in one go. */
 export default function PastedUrlCard({ url, fields }: Props): JSX.Element {
   const { t } = useTranslation();
+  const theme = useTheme();
   const { configuration } = useConfiguration();
   const addConnection = useAddConnection();
   const state: PastedUrlState = { url };
@@ -96,13 +58,20 @@ export default function PastedUrlCard({ url, fields }: Props): JSX.Element {
   };
 
   return (
-    <Card aria-label={t('connection.pasted.title')}>
-      <Title>
-        <EngineIcon engine={fields.engine} />
-        {t('connection.pasted.title')}
-      </Title>
+    <Card
+      role="article"
+      aria-label={t('connection.pasted.title')}
+      title={
+        <Flex align="center" gap="small">
+          <EngineIcon engine={fields.engine} />
+          {t('connection.pasted.title')}
+        </Flex>
+      }
+      // the band of a saved card, in the accent: this one is not saved yet
+      styles={{ root: { borderTop: `${space.xs} solid ${accent({ theme })}` } }}
+    >
       <RegionMeta>
-        {addressOf(connectionFromUrl(fields, { name: '' }))}
+        {addressOfConnection(connectionFromUrl(fields, { name: '' }))}
       </RegionMeta>
 
       <Form<Values>
@@ -149,9 +118,14 @@ export default function PastedUrlCard({ url, fields }: Props): JSX.Element {
         </Fields>
 
         <Flex justify="space-between" align="center" gap={space.md} wrap>
-          <FormLink to="/connect/create" state={state}>
+          <ButtonLink
+            type="text"
+            size="small"
+            to="/connect/create"
+            state={state}
+          >
             {t('connection.pasted.complete')}
-          </FormLink>
+          </ButtonLink>
           <ActionButton htmlType="submit">
             {t('connection.form.action.saveAndConnect')}
           </ActionButton>

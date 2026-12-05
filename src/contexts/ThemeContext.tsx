@@ -257,6 +257,8 @@ export function ThemeContextProvider({
       Tabs: {
         horizontalItemPadding: '0 14px',
       },
+      // a card is ruled by the hairlines of every other region
+      Card: { colorBorderSecondary: colorRule },
       // The bar between two regions is the rule between them. antd paints
       // the line with the item hover colour and the 20px handle with
       // `colorFill`: the line takes the rule colour, the handle the text
