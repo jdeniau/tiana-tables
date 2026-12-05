@@ -96,6 +96,7 @@ const Open = styled.span`
  * Positioned for its `title`, over the stretched link.
  */
 const Address = styled(RegionMeta)`
+  display: block;
   position: relative;
   overflow: hidden;
   text-overflow: ellipsis;
