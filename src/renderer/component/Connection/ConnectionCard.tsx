@@ -91,13 +91,9 @@ const Open = styled.span`
   }
 `;
 
-/**
- * Cut at its start when the card is too narrow, since a file's name and a server's database come last.
- * Positioned for its `title`, over the stretched link.
- */
+/** Cut at its start when the card is too narrow, since a file's name and a server's database come last. */
 const Address = styled(RegionMeta)`
   display: block;
-  position: relative;
   overflow: hidden;
   text-overflow: ellipsis;
   direction: rtl;
@@ -186,7 +182,7 @@ export default function ConnectionCard({
   const band = resolveConnectionTint(connection.color, theme)?.background;
 
   const addressLine = (
-    <Address title={address}>
+    <Address>
       {/* left to right inside the right-to-left box, or a path's leading `/` would end it */}
       <bdi>{address}</bdi>
     </Address>
@@ -213,7 +209,7 @@ export default function ConnectionCard({
           {shortcut !== undefined && (
             <KeyboardShortcut pressedKey={String(shortcut)} />
           )}{' '}
-          <CardLink to={connectionUrl} aria-busy={pending}>
+          <CardLink to={connectionUrl} title={address} aria-busy={pending}>
             {connection.name}
           </CardLink>
         </>
