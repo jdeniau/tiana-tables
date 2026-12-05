@@ -14,6 +14,8 @@ node dev/fixtures/sqlite/load.mjs
 
 writes `dev/tiana_dev.sqlite` (ignored by git), with verification tables of its own; open it as a connection `Le Fil (dev)` of the SQLite engine.
 
+The build runs it with `--sample`, which leaves the verification tables out, to write `build/sample/le-fil.sqlite`: the sample database the app ships and offers to explore (`forge.config.ts`).
+
 | Server        | Container            | Address           | User / password            | Database    |
 | ------------- | -------------------- | ----------------- | -------------------------- | ----------- |
 | MariaDB 11    | `tiana-dev-mysql`    | `127.0.0.1:13306` | `root` / `devpassword`     | `tiana_dev` |

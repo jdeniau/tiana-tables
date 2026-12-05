@@ -1,11 +1,12 @@
 import { type JSX, useRef, useState } from 'react';
 import { SearchOutlined } from '@ant-design/icons';
-import { Divider, Flex, Input, type InputRef } from 'antd';
+import { Button, Divider, Flex, Input, type InputRef, Typography } from 'antd';
 import { matchPath, useNavigation } from 'react-router';
 import { styled } from 'styled-components';
 import { EncryptedConnectionObject } from '../../../configuration/type';
 import { useConfiguration } from '../../../contexts/ConfigurationContext';
 import { useTranslation } from '../../../i18n';
+import { opensFile } from '../../../sql/engine';
 import {
   background,
   brand,
@@ -27,6 +28,7 @@ import {
   SHORTCUT_COUNT,
   useConnectionShortcuts,
 } from './useConnectionShortcuts';
+import { useSampleDatabase } from './useSampleDatabase';
 
 /** Past this many connections, the cards drop what they tell about the last session. */
 const LARGE_CARDS_UP_TO = 4;
@@ -95,9 +97,10 @@ function ConnectionPage(): JSX.Element {
   const [query, setQuery] = useState('');
   const page = useRef<HTMLDivElement>(null);
   const filter = useRef<InputRef>(null);
+  const sample = useSampleDatabase();
   const connections: Array<EncryptedConnectionObject> = Object.values(
     useConfiguration().configuration.connections
-  );
+  ).filter((connection) => !(opensFile(connection) && connection.sample));
   const cardSize =
     connections.length <= LARGE_CARDS_UP_TO ? CardSize.Large : CardSize.Compact;
   const pasted = parseConnectionUrl(query);
@@ -208,13 +211,26 @@ function ConnectionPage(): JSX.Element {
         )}
 
         <Flex justify="space-between" align="center" wrap gap="large">
-          {cardSize === CardSize.Compact ? (
-            <ButtonLink type="text" size="small" to="/connect/create">
-              + {t('connect.new')}
-            </ButtonLink>
-          ) : (
-            <span />
-          )}
+          <Flex align="center" wrap gap="large">
+            {cardSize === CardSize.Compact && (
+              <ButtonLink type="text" size="small" to="/connect/create">
+                + {t('connect.new')}
+              </ButtonLink>
+            )}
+            <Button
+              type="text"
+              size="small"
+              loading={sample.pending}
+              onClick={sample.open}
+            >
+              {t('connection.sample.open')}
+            </Button>
+            {sample.failed && (
+              <Typography.Text type="danger" role="alert">
+                {t('connection.sample.failed')}
+              </Typography.Text>
+            )}
+          </Flex>
           <RegionMeta>{t('connection.list.keys')}</RegionMeta>
         </Flex>
       </Column>

@@ -21,6 +21,7 @@ import {
 } from './main-process/installReactDevToolsExtension';
 import { bindMenuListeners, createMenu } from './main-process/menu';
 import { bindIpcMainQueryHistory } from './main-process/queryHistory';
+import { bindIpcMainSampleDatabase } from './main-process/sampleDatabase';
 import { bindIpcMainSqlFileStorage } from './main-process/sqlFileStorage';
 import {
   bindIpcMainTitleBar,
@@ -208,6 +209,7 @@ app.whenReady().then(async () => {
   bindIpcMainSqlFileStorage(ipcMain);
   bindIpcMainQueryHistory(ipcMain);
   bindIpcMainClipboard(ipcMain);
+  bindIpcMainSampleDatabase(ipcMain);
   bindIpcMainTitleBar(ipcMain);
   bindIpcMainUpdate(ipcMain);
   connectionStackInstance.bindIpcMain(ipcMain);

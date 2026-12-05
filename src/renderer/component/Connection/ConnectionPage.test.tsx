@@ -464,3 +464,91 @@ describe('the home page before any connection', () => {
     );
   });
 });
+
+describe('the sample database', () => {
+  const SAMPLE = '/home/me/.config/Tiana Tables/le-fil.sqlite';
+
+  function shipSample(copy: () => Promise<string>): void {
+    Object.assign(window, { sampleDatabase: { copy } });
+  }
+
+  async function click(container: HTMLElement, text: string): Promise<void> {
+    await act(async () => {
+      [...container.querySelectorAll('button')]
+        .find((button) => button.textContent === text)
+        ?.click();
+    });
+  }
+
+  test('is saved as a connection of its own, then opened', async () => {
+    shipSample(() => Promise.resolve(SAMPLE));
+    const container = await render(<ConnectionPage />);
+
+    await click(container, 'Open the sample database');
+
+    expect(addConnectionToConfig).toHaveBeenLastCalledWith({
+      name: 'Le Fil (sample)',
+      engine: DatabaseEngine.SQLite,
+      file: SAMPLE,
+      sample: true,
+    });
+    expect(router.state.location.pathname).toBe('/connections/le-fil-sample');
+  });
+
+  const SAVED_SAMPLE = {
+    'le-fil-sample': {
+      name: 'Le Fil (sample)',
+      slug: 'le-fil-sample',
+      engine: DatabaseEngine.SQLite,
+      file: SAMPLE,
+      sample: true,
+    },
+  };
+
+  test('is left out of the list and its count once saved', async () => {
+    const container = await render(<ConnectionPage />, {
+      ...SAVED_SAMPLE,
+      ...connections,
+    });
+
+    expect(cardNames(container)).toEqual(['docker (dev)', 'pg (dev)']);
+    expect(container.textContent).toContain('2 saved');
+  });
+
+  test('leaves the page to the first launch when it is the only one saved', async () => {
+    const container = await render(<ConnectionPage />, SAVED_SAMPLE);
+
+    expect(container.textContent).toContain('First connection');
+  });
+
+  test('opens the connection already saved on it', async () => {
+    shipSample(() => Promise.resolve(SAMPLE));
+    addConnectionToConfig.mockClear();
+    const container = await render(<ConnectionPage />, {
+      ...connections,
+      mine: {
+        name: 'mine',
+        slug: 'mine',
+        engine: DatabaseEngine.SQLite,
+        file: SAMPLE,
+      },
+    });
+
+    await click(container, 'Open the sample database');
+
+    expect(addConnectionToConfig).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe('/connections/mine');
+  });
+
+  test('says when it could not be copied', async () => {
+    shipSample(() => Promise.reject(new Error('ENOENT')));
+    const container = await render(<ConnectionPage />, {});
+
+    await click(container, 'Explore');
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'The sample database could not be copied.'
+    );
+    expect(router.state.location.pathname).toBe('/');
+  });
+});

@@ -19,11 +19,13 @@ import {
   selection,
   space,
 } from '../../theme';
+import { ActionButton } from '../Style/ActionButton';
 import { RegionMeta } from '../Style/Region';
 import { fill } from '../Style/fill';
 import EngineIcon from './EngineIcon';
 import PastedUrlCard from './PastedUrlCard';
 import { parseConnectionUrl } from './connectionUrl';
+import { useSampleDatabase } from './useSampleDatabase';
 
 const ENGINES = Object.values(DatabaseEngine);
 
@@ -161,11 +163,29 @@ const Arrow = styled.span`
   }
 `;
 
+const Sample = styled.section`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${space.md};
+  padding: ${space.md} ${space.lg};
+  border: 1px solid ${commentForeground};
+`;
+
+const SampleTitle = styled.h3`
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: ${emphasisForeground};
+`;
+
 /** The home page before any connection: the poster, and the three ways to a first one. */
 export default function Welcome(): JSX.Element {
   const { t } = useTranslation();
   const [url, setUrl] = useState('');
   const pasted = parseConnectionUrl(url);
+  const sample = useSampleDatabase();
   const table = t('connection.welcome.table');
   const query = ['SELECT', '*', 'FROM', table, 'LIMIT', '1;'].join(' ');
 
@@ -186,6 +206,23 @@ export default function Welcome(): JSX.Element {
           </Engine>
         ))}
       </Flex>
+
+      <Sample aria-labelledby="sample-title">
+        <div>
+          <SampleTitle id="sample-title">
+            {t('connection.sample.title')}
+          </SampleTitle>
+          <RegionMeta>{t('connection.sample.description')}</RegionMeta>
+          {sample.failed && (
+            <Typography.Text type="danger" role="alert">
+              {t('connection.sample.failed')}
+            </Typography.Text>
+          )}
+        </div>
+        <ActionButton loading={sample.pending} onClick={sample.open}>
+          {t('connection.sample.explore')}
+        </ActionButton>
+      </Sample>
     </>
   );
 

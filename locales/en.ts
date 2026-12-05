@@ -191,6 +191,14 @@ export default {
   'connection.pasted.complete': 'Complete the form',
   'connection.pasted.passwordMissing': 'Not in the URL',
   'connection.pasted.title': 'New connection from this URL',
+  'connection.sample.description':
+    'A small news site in SQLite: its articles, readers and subscriptions.',
+  'connection.sample.explore': 'Explore',
+  'connection.sample.failed': 'The sample database could not be copied.',
+  // the connection the sample database is saved as
+  'connection.sample.name': 'Le Fil (sample)',
+  'connection.sample.open': 'Open the sample database',
+  'connection.sample.title': 'Just to see?',
   'connection.ssh.question.answer':
     '{kind, select, hostKey {Trust} secret {Send} confirm {Allow} other {OK}}',
   // ICU select on the `SshQuestionKind` enum

@@ -1,7 +1,8 @@
 // Builds the "Le Fil" dataset and the verification tables into a new SQLite development file,
 // which replaces the previous one: `node dev/fixtures/sqlite/load.mjs`.
+// `--sample` leaves the verification tables out: the sample database the app ships (forge.config.ts).
 import { execFileSync } from 'node:child_process';
-import { readFileSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +20,7 @@ const rows = execFileSync(
   { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
 );
 
+mkdirSync(dirname(file), { recursive: true });
 rmSync(building, { force: true });
 
 const database = new DatabaseSync(building, {
@@ -27,7 +29,11 @@ const database = new DatabaseSync(building, {
 
 database.exec(readFileSync(join(here, 'schema.sql'), 'utf8'));
 database.exec(rows);
-database.exec(readFileSync(join(here, 'verification.sql'), 'utf8'));
+
+if (!process.argv.includes('--sample')) {
+  database.exec(readFileSync(join(here, 'verification.sql'), 'utf8'));
+}
+
 database.close();
 renameSync(building, file);
 console.log(`✓ ${file} rebuilt`);

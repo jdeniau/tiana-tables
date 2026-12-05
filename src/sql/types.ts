@@ -59,6 +59,8 @@ export interface ServerConnection extends ConnectionIdentity {
 export interface FileConnection extends ConnectionIdentity {
   engine: FileEngine;
   file: string;
+  /** the user's copy of the sample database, left out of the home page's list */
+  sample?: boolean;
 }
 
 /** A connection as the configuration file stores it, and as it is opened. */
