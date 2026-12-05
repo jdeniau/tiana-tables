@@ -218,6 +218,14 @@ export const Many: Story = {
 
     await waitFor(() => expect(ring(cards[0])).not.toBe('none'));
     expect(ring(cards[1])).toBe('none');
+
+    // a compact card cuts a long address inside its frame
+    const notes = cards[1].closest('.ant-card')!;
+    const address = notes.querySelector('[title$="notes.db"]')!;
+
+    expect(address.getBoundingClientRect().right).toBeLessThanOrEqual(
+      notes.getBoundingClientRect().right
+    );
   },
 };
 
