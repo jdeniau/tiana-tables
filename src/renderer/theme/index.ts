@@ -142,8 +142,6 @@ export const fontScale = {
   sm: BASE_FONT_SIZE - 2,
   /** region names */
   lg: BASE_FONT_SIZE + 2,
-  /** a name read from across the screen: a connection on its large card */
-  xl: BASE_FONT_SIZE + 9,
   /** the title of the home page, the one screen with no data */
   xxl: BASE_FONT_SIZE + 17,
   /** the brand on the first launch's poster, the one screen with nothing in it yet */
@@ -155,7 +153,6 @@ export const fontSize = {
   base: `${fontScale.base}px`,
   sm: `${fontScale.sm}px`,
   lg: `${fontScale.lg}px`,
-  xl: `${fontScale.xl}px`,
   xxl: `${fontScale.xxl}px`,
   poster: `${fontScale.poster}px`,
 } as const;
