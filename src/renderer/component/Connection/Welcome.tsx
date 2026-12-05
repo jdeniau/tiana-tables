@@ -197,7 +197,7 @@ export default function Welcome(): JSX.Element {
           <br />
           Tables
         </Brand>
-        <Query $length={query.length} aria-label={query}>
+        <Query $length={query.length}>
           <Keyword>SELECT</Keyword> * <Keyword>FROM</Keyword> {table}{' '}
           <Keyword>LIMIT</Keyword> <Constant>1</Constant>;
         </Query>
@@ -224,13 +224,15 @@ export default function Welcome(): JSX.Element {
         {pasted ? (
           // a URL pasted again starts the card afresh
           <PastedUrlCard key={url} url={url} fields={pasted} />
-        ) : url.trim() === '' ? (
-          choices
         ) : (
-          <Typography.Text type="danger" role="alert">
-            {t('connection.form.url.invalid')}
-          </Typography.Text>
+          url.trim() !== '' && (
+            <Typography.Text type="danger" role="alert">
+              {t('connection.form.url.invalid')}
+            </Typography.Text>
+          )
         )}
+
+        {choices}
       </Start>
     </Page>
   );
