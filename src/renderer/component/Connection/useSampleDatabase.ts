@@ -6,7 +6,7 @@ import { DatabaseEngine, opensFile } from '../../../sql/engine';
 import { useAddConnection } from './useAddConnection';
 
 export interface SampleDatabase {
-  /** copies the sample database for the user if need be, then opens its connection, saved on the first call */
+  /** copies the sample database for the user if need be, then opens its connection, saved unlisted on the first call */
   open: () => Promise<void>;
   /** the copy is under way */
   pending: boolean;
@@ -14,7 +14,7 @@ export interface SampleDatabase {
   failed: boolean;
 }
 
-/** The sample database the app ships, opened as a connection of its own. */
+/** The sample database the app ships, opened as a connection of its own that the home page does not list. */
 export function useSampleDatabase(): SampleDatabase {
   const { t } = useTranslation();
   const { configuration } = useConfiguration();
@@ -50,6 +50,7 @@ export function useSampleDatabase(): SampleDatabase {
         name: t('connection.sample.name'),
         engine: DatabaseEngine.SQLite,
         file,
+        sample: true,
       });
     }
   };

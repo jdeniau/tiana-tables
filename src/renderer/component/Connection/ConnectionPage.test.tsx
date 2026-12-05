@@ -490,8 +490,35 @@ describe('the sample database', () => {
       name: 'Le Fil (sample)',
       engine: DatabaseEngine.SQLite,
       file: SAMPLE,
+      sample: true,
     });
     expect(router.state.location.pathname).toBe('/connections/le-fil-sample');
+  });
+
+  const SAVED_SAMPLE = {
+    'le-fil-sample': {
+      name: 'Le Fil (sample)',
+      slug: 'le-fil-sample',
+      engine: DatabaseEngine.SQLite,
+      file: SAMPLE,
+      sample: true,
+    },
+  };
+
+  test('is left out of the list and its count once saved', async () => {
+    const container = await render(<ConnectionPage />, {
+      ...SAVED_SAMPLE,
+      ...connections,
+    });
+
+    expect(cardNames(container)).toEqual(['docker (dev)', 'pg (dev)']);
+    expect(container.textContent).toContain('2 saved');
+  });
+
+  test('leaves the page to the first launch when it is the only one saved', async () => {
+    const container = await render(<ConnectionPage />, SAVED_SAMPLE);
+
+    expect(container.textContent).toContain('First connection');
   });
 
   test('opens the connection already saved on it', async () => {

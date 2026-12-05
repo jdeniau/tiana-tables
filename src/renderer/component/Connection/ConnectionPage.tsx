@@ -6,6 +6,7 @@ import { styled } from 'styled-components';
 import { EncryptedConnectionObject } from '../../../configuration/type';
 import { useConfiguration } from '../../../contexts/ConfigurationContext';
 import { useTranslation } from '../../../i18n';
+import { opensFile } from '../../../sql/engine';
 import {
   background,
   brand,
@@ -99,7 +100,7 @@ function ConnectionPage(): JSX.Element {
   const sample = useSampleDatabase();
   const connections: Array<EncryptedConnectionObject> = Object.values(
     useConfiguration().configuration.connections
-  );
+  ).filter((connection) => !(opensFile(connection) && connection.sample));
   const cardSize =
     connections.length <= LARGE_CARDS_UP_TO ? CardSize.Large : CardSize.Compact;
   const pasted = parseConnectionUrl(query);

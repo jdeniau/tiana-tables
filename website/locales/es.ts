@@ -127,7 +127,7 @@ const es: SiteMessages = {
   'databases.supported': 'compatible',
   'databases.outOfScope': 'fuera de alcance',
   'databases.text':
-    'Una conexión PostgreSQL abre una base de datos y lista sus esquemas donde un servidor MySQL lista sus bases de datos. Una conexión SQLite abre un archivo. Sin nada a lo que conectarse, la aplicación abre el pequeño sitio de noticias en SQLite que trae consigo. Otro motor que comparta lo suficiente del estándar SQL se puede discutir en un issue.',
+    'Una conexión PostgreSQL abre una base de datos y lista sus esquemas donde un servidor MySQL lista sus bases de datos. Una conexión SQLite abre un archivo. Otro motor que comparta lo suficiente del estándar SQL se puede discutir en un issue.',
 
   'charts.title': 'Gráficos',
   'charts.meta': 'barras o líneas, desde cualquier resultado',
