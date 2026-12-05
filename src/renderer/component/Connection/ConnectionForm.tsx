@@ -46,7 +46,11 @@ import { groupNames } from './connectionGroups';
 import type { ConnectionUrlFields } from './connectionUrl';
 import { useConnectionDeletion } from './useConnectionDeletion';
 
-type Props = { connection?: EncryptedConnectionObject };
+type Props = {
+  connection?: EncryptedConnectionObject;
+  /** the group a new connection starts in, when it was added from that group */
+  group?: string;
+};
 
 function getSubmitButtonLabel(
   t: TFunction,
@@ -167,7 +171,7 @@ function toConnection({
   };
 }
 
-function ConnectionForm({ connection }: Props) {
+function ConnectionForm({ connection, group }: Props) {
   const engine = connection?.engine ?? DatabaseEngine.MySQL;
   const server = connection && !opensFile(connection) ? connection : undefined;
   const serverEngine = server?.engine ?? DatabaseEngine.MySQL;
@@ -180,7 +184,7 @@ function ConnectionForm({ connection }: Props) {
     database: server?.database ?? DEFAULT_POSTGRES_DATABASE,
     ssl: server?.ssl ?? SslMode.Disable,
     color: connection?.color,
-    group: connection?.group,
+    group: connection?.group ?? group,
     ssh: server?.ssh,
     // the stored password is a ciphertext the renderer never sees in clear: left empty, it is kept as it is
     password: '',

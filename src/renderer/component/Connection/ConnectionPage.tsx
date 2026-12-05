@@ -1,104 +1,77 @@
-import type { JSX } from 'react';
-import { EditOutlined } from '@ant-design/icons';
-import { Menu, MenuProps, Spin } from 'antd';
+import { type JSX, useRef, useState } from 'react';
+import { SearchOutlined } from '@ant-design/icons';
+import { Divider, Flex, Input, type InputRef } from 'antd';
 import { matchPath, useNavigation } from 'react-router';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { styled } from 'styled-components';
 import { EncryptedConnectionObject } from '../../../configuration/type';
 import { useConfiguration } from '../../../contexts/ConfigurationContext';
 import { useTranslation } from '../../../i18n';
-import { opensFile } from '../../../sql/engine';
-import { foreground, size, space } from '../../theme';
-import ButtonLink from '../ButtonLink';
 import {
-  FramedRegion,
-  RegionBody,
-  RegionFoot,
-  RegionGroup,
-  RegionHeader,
-  RegionMeta,
-  RegionName,
-} from '../Style/Region';
-import EngineIcon from './EngineIcon';
+  background,
+  brand,
+  emphasisForeground,
+  fontSize,
+  selection,
+  space,
+} from '../../theme';
+import ButtonLink from '../ButtonLink';
+import { RegionGroup, RegionMeta, RegionName } from '../Style/Region';
+import { fill } from '../Style/fill';
+import ConnectionCard, { CardSize } from './ConnectionCard';
+import { filterConnections } from './connectionFilter';
 import { groupConnections } from './connectionGroups';
+import {
+  SHORTCUT_COUNT,
+  useConnectionShortcuts,
+} from './useConnectionShortcuts';
 
-type MenuItem = Required<MenuProps>['items'][number];
+/** Past this many connections, the cards drop what they tell about the last session. */
+const LARGE_CARDS_UP_TO = 4;
 
-/**
- * The label fills the row, as the tables of the sidebar do: the name, and
- * where the connection goes, on one 24px line that is a link.
- */
-const Open = styled(Link)`
+const Scroller = styled.div`
+  ${fill}
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: ${selection} ${background};
+`;
+
+const Column = styled.div`
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${space.md};
-  min-width: 0;
-  padding: 0 ${space.md};
-  line-height: ${size.control};
-  color: ${foreground};
-
-  &:hover {
-    color: ${foreground};
-  }
+  flex-direction: column;
+  gap: ${space.lg};
+  max-width: 920px;
+  margin: 0 auto;
+  padding: ${space.xl};
 `;
 
-/** shown on the row it belongs to — the Menu's `li` — and to the keyboard */
-const Edit = styled(ButtonLink)`
-  visibility: hidden;
-
-  li:hover &,
-  &:focus-visible {
-    visibility: visible;
-  }
+const Title = styled.h1`
+  margin: 0;
+  font-family: ${brand};
+  font-size: ${fontSize.xxl};
+  font-weight: normal;
+  line-height: 1;
+  color: ${emphasisForeground};
 `;
 
-/**
- * Cut at its start when the row is too narrow, since a file's name and a server's database come last.
- * Positioned for its `title`, under the `a::before` antd stretches over the row.
- */
-const Address = styled(RegionMeta)`
-  position: relative;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  /* puts the ellipsis at the start: text-align leaves a line too long for its box start-aligned */
-  direction: rtl;
-`;
-
-/** Where the connection leads: its file, or the account, server and database it opens. */
-function addressOf(connection: EncryptedConnectionObject): string {
-  if (opensFile(connection)) {
-    return connection.file;
-  }
-
-  const { user, host, port, database } = connection;
-
-  return `${user}@${host}:${port}${database ? `/${database}` : ''}`;
-}
-
-function ConnectionAddress({
-  connection,
-}: {
-  connection: EncryptedConnectionObject;
-}) {
-  const address = addressOf(connection);
-
-  return (
-    <Address title={address}>
-      {/* left to right inside the right-to-left box, or a path's leading `/` would end it */}
-      <bdi>{address}</bdi>
-    </Address>
+const Grid = styled.div<{ $size: CardSize }>`
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      ${({ $size }) => ($size === CardSize.Large ? '320px' : '200px')},
+      1fr
+    )
   );
-}
+  gap: ${({ $size }) => ($size === CardSize.Large ? space.lg : space.md)};
+`;
 
 /**
  * The connection the router is on its way to, if any.
  *
- * Read-only: the rows stay plain `Link`s, and the state clears itself when the
+ * Read-only: the cards stay plain `Link`s, and the state clears itself when the
  * navigation ends — whether it lands, fails on a timeout, or is replaced by a
- * click on another row.
+ * click on another card.
  */
 function usePendingConnectionSlug(): string | undefined {
   const navigation = useNavigation();
@@ -113,86 +86,131 @@ function usePendingConnectionSlug(): string | undefined {
   )?.params.connectionSlug;
 }
 
-/** The saved connections, one row each; the form has its own page. */
+/** The saved connections as cards, grouped, each opened in one click or one key; the form has its own page. */
 function ConnectionPage(): JSX.Element {
   const { t } = useTranslation();
   const pendingConnectionSlug = usePendingConnectionSlug();
+  const [query, setQuery] = useState('');
+  const page = useRef<HTMLDivElement>(null);
+  const filter = useRef<InputRef>(null);
   const connections: Array<EncryptedConnectionObject> = Object.values(
     useConfiguration().configuration.connections
   );
+  const cardSize =
+    connections.length <= LARGE_CARDS_UP_TO ? CardSize.Large : CardSize.Compact;
+  const { ungrouped, groups } = groupConnections(
+    filterConnections(connections, query, (engine) =>
+      t('connection.engine.name', { engine })
+    )
+  );
+  const shown = [...ungrouped, ...groups.flatMap((group) => group.connections)];
+
+  useConnectionShortcuts({
+    page,
+    filter,
+    cardUrls: shown
+      .slice(0, SHORTCUT_COUNT)
+      .map(({ slug }) => `/connections/${slug}`),
+    clearFilter: () => setQuery(''),
+  });
 
   if (connections.length === 0) {
     return <Navigate replace to="/connect/create" />;
   }
 
-  // the same Menu as the sidebar's tables, so the rows are the same rows
-  const connectionItem = (connection: EncryptedConnectionObject): MenuItem => ({
-    key: connection.slug,
-    label: (
-      <Open
-        to={`/connections/${connection.slug}`}
-        aria-busy={connection.slug === pendingConnectionSlug}
-      >
-        <span>{connection.name}</span>
-        {connection.slug === pendingConnectionSlug ? (
-          <RegionGroup>
-            <Spin size="small" />
-            <RegionMeta>{t('connection.connecting')}</RegionMeta>
-          </RegionGroup>
-        ) : (
-          <RegionGroup>
-            <ConnectionAddress connection={connection} />
-            <RegionMeta>
-              <EngineIcon engine={connection.engine} />
-            </RegionMeta>
-          </RegionGroup>
-        )}
-      </Open>
-    ),
-    extra: (
-      <Edit
-        type="text"
-        size="small"
-        icon={<EditOutlined />}
-        aria-label={t('edit')}
-        title={t('edit')}
-        to={`/connect/edit/${connection.slug}`}
-      />
-    ),
-  });
+  const cards = (members: Array<EncryptedConnectionObject>) => (
+    <Grid $size={cardSize}>
+      {members.map((connection) => {
+        const position = shown.indexOf(connection) + 1;
 
-  const { ungrouped, groups } = groupConnections(connections);
-  const items: Array<MenuItem> = [
-    ...ungrouped.map(connectionItem),
-    ...groups.map(({ name, connections: members }): MenuItem => ({
-      type: 'group',
-      key: `group:${name}`,
-      label: name,
-      children: members.map(connectionItem),
-    })),
-  ];
+        return (
+          <ConnectionCard
+            key={connection.slug}
+            connection={connection}
+            size={cardSize}
+            shortcut={position <= SHORTCUT_COUNT ? position : undefined}
+            pending={connection.slug === pendingConnectionSlug}
+          />
+        );
+      })}
+    </Grid>
+  );
 
   return (
-    <FramedRegion>
-      <RegionHeader>
+    <Scroller ref={page}>
+      <Column>
         <RegionGroup>
-          <RegionName>{t('connection.list.title')}</RegionName>
+          <Title>{t('connection.list.title')}</Title>
           <RegionMeta>
             {t('connection.list.count', { count: connections.length })}
           </RegionMeta>
         </RegionGroup>
-      </RegionHeader>
 
-      <RegionBody>
-        <Menu items={items} selectable={false} />
-      </RegionBody>
+        <Input
+          ref={filter}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          prefix={<SearchOutlined />}
+          placeholder={t('connection.list.filter', {
+            count: connections.length,
+          })}
+          aria-label={t('connection.list.filter', {
+            count: connections.length,
+          })}
+          allowClear
+        />
 
-      <RegionFoot>
-        <ButtonLink type="text" size="small" to="/connect/create">
-          + {t('connect.new')}
-        </ButtonLink>
-      </RegionFoot>
-    </FramedRegion>
+        {ungrouped.length > 0 && cards(ungrouped)}
+
+        {groups.map(({ name, connections: members }) => (
+          <Flex
+            key={name}
+            vertical
+            gap="small"
+            component="section"
+            aria-label={name}
+          >
+            <Divider titlePlacement="start">
+              <RegionGroup>
+                <RegionName>{name}</RegionName>
+                <RegionMeta>{members.length}</RegionMeta>
+              </RegionGroup>
+            </Divider>
+            {cards(members)}
+            <Flex>
+              <ButtonLink
+                type="text"
+                size="small"
+                to={`/connect/create?group=${encodeURIComponent(name)}`}
+              >
+                + {t('connection.list.addToGroup', { group: name })}
+              </ButtonLink>
+            </Flex>
+          </Flex>
+        ))}
+
+        {shown.length === 0 && (
+          <RegionMeta>{t('connection.list.noMatch', { query })}</RegionMeta>
+        )}
+
+        {cardSize === CardSize.Large && (
+          <ButtonLink type="dashed" block to="/connect/create">
+            + {t('connect.new')}
+          </ButtonLink>
+        )}
+
+        <Flex justify="space-between" align="center" wrap gap="large">
+          {cardSize === CardSize.Compact ? (
+            <ButtonLink type="text" size="small" to="/connect/create">
+              + {t('connect.new')}
+            </ButtonLink>
+          ) : (
+            <span />
+          )}
+          <RegionMeta>{t('connection.list.keys')}</RegionMeta>
+        </Flex>
+      </Column>
+    </Scroller>
   );
 }
 
