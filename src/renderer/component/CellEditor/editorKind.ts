@@ -26,7 +26,7 @@ export enum EditorKind {
  * than to no editor at all.
  */
 export function resolveEditorKind(
-  column: ColumnDetail,
+  column: Pick<ColumnDetail, 'allowedValues' | 'multiValued'>,
   fieldKind: FieldKind
 ): EditorKind {
   if (column.allowedValues.length > 0) {

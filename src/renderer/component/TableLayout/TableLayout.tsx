@@ -1,4 +1,11 @@
-import { ReactElement, useEffect, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  ReactElement,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { PlusOutlined } from '@ant-design/icons';
 import { useCreateAtom, useSelector } from '@tanstack/react-store';
 import type { RowSelectionState, SortingState } from '@tanstack/react-table';
 import { Button, Splitter } from 'antd';
@@ -14,14 +21,17 @@ import type {
 } from '../../../configuration/type';
 import { useAllColumnsContext } from '../../../contexts/AllColumnsContext';
 import { useTranslation } from '../../../i18n';
+import type { InsertedValue } from '../../../sql/insertRow';
 import { FieldKind } from '../../../sql/resultField';
 import { useDialect } from '../../hooks/useDialect';
 import { usePanelSize } from '../../hooks/usePanelSize';
 import GoToIdModal from '../CellContextMenu/GoToIdModal';
 import DateDisplaySwitch from '../DateDisplaySwitch';
+import { KeyboardShortcut, ShortcutModifier } from '../KeyboardShortcut';
 import SqlErrorComponent from '../Query/SqlErrorComponent';
 import WhereFilter from '../Query/WhereFilter';
 import { WithRowDetailPanel } from '../RowDetailPanel/RowDetailPanel';
+import { InsertRowPanel } from '../RowInsert/InsertRowPanel';
 import {
   Region,
   RegionBody,
@@ -43,6 +53,9 @@ import { hasOrderByToken } from './tableQuery';
 import { tableSearch } from './tableSearch';
 import { useGoToIdKey } from './useGoToIdKey';
 import { useTableRows } from './useTableRows';
+
+/** pressed with Ctrl (⌘ on macOS) in the grid, the key that opens a new row */
+const INSERT_KEY = 'i';
 
 interface TableNameProps {
   connectionSlug: string;
@@ -88,6 +101,7 @@ export function TableLayout({
   const gridRef = useRef<TableGridHandle>(null);
   const [lastCopy, onCopied] = useLastCopy();
   const [goToIdOpen, setGoToIdOpen] = useState(false);
+  const [insertOpen, setInsertOpen] = useState(false);
   // a row without a primary key has no id to go to
   const canGoToId = primaryKeys.length > 0;
   const openGoToId = () => setGoToIdOpen(true);
@@ -105,6 +119,17 @@ export function TableLayout({
     return () => sorts.unsubscribe();
   }, [sortingAtom, navigate, where]);
 
+  // the row panel and the new row share one place: opening a row closes the new one
+  useEffect(() => {
+    const opens = panelOpenAtom.subscribe((open) => {
+      if (open) {
+        setInsertOpen(false);
+      }
+    });
+
+    return () => opens.unsubscribe();
+  }, [panelOpenAtom]);
+
   const allColumns = useAllColumnsContext();
   const {
     result,
@@ -115,6 +140,8 @@ export function TableLayout({
     loadMore,
     updateValue,
     deleteRows,
+    insertRow,
+    pinnedCount,
   } = useTableRows(connectionSlug, {
     database,
     tableName,
@@ -169,6 +196,44 @@ export function TableLayout({
   // a filter's own `ORDER BY` wins, so the headers have nothing to sort
   const sortable = !hasOrderByToken(dialect, where);
 
+  // the rows inserted from the grid are counted apart from the query's
+  const pinnedOutside =
+    pinnedCount > 0 &&
+    ` · ${t('table.insert.outsideFilter', { count: pinnedCount })}`;
+
+  const openInsert = () => {
+    panelOpenAtom.set(false);
+    setInsertOpen(true);
+  };
+
+  const handleRegionKeyDown = (event: KeyboardEvent): void => {
+    if (
+      // a modal or a menu of the grid bubbles here through React, out of the region's DOM
+      event.target instanceof Node &&
+      event.currentTarget.contains(event.target) &&
+      event.key.toLowerCase() === INSERT_KEY &&
+      (window.isMac ? event.metaKey : event.ctrlKey) &&
+      !event.altKey &&
+      !event.shiftKey
+    ) {
+      event.preventDefault();
+      openInsert();
+    }
+  };
+
+  // a rejection is the server's answer, which the panel shows over the values kept
+  const handleInsert = async (values: Array<InsertedValue>) => {
+    const rowId = await insertRow(values);
+
+    setInsertOpen(false);
+
+    if (rowId !== null) {
+      selectionAtom.set({ [rowId]: true });
+      cursorAtom.set({ anchorId: rowId, leadId: rowId, leadColumnId: null });
+      gridRef.current?.showInsertedRow(rowId);
+    }
+  };
+
   // the filter built by the grid's context menu replaces the current one, and
   // takes the same route as the filter form: the loader reads `?where`, saves it
   // and remounts this layout, so the editor reopens on the clause
@@ -199,8 +264,20 @@ export function TableLayout({
           panelOpenAtom={panelOpenAtom}
           labels={labels}
           gridRef={gridRef}
+          insertPanel={
+            insertOpen && (
+              <InsertRowPanel
+                database={database}
+                tableName={tableName}
+                fields={orderedFields}
+                displayAfterByTable={displayAfterByTable}
+                onInsert={handleInsert}
+                onClose={() => setInsertOpen(false)}
+              />
+            )
+          }
         >
-          <Region>
+          <Region onKeyDown={handleRegionKeyDown}>
             <RegionHeader>
               <RegionGroup>
                 <RegionName>{tableName}</RegionName>
@@ -214,15 +291,31 @@ export function TableLayout({
                     <SelectionRegionMeta>
                       {t('table.rows.selected', {
                         selected: selectedCount,
-                        count: result.length,
+                        count: result.length - pinnedCount,
                       })}
+                      {pinnedOutside}
                     </SelectionRegionMeta>
                   ) : (
                     <RegionMeta>
-                      {t('table.rows.count', { count: result.length })}
+                      {t('table.rows.count', {
+                        count: result.length - pinnedCount,
+                      })}
+                      {pinnedOutside}
                     </RegionMeta>
                   ))
                 )}
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<PlusOutlined />}
+                  onClick={openInsert}
+                >
+                  {t('table.insert.button')}
+                  <KeyboardShortcut
+                    modifier={ShortcutModifier.CmdOrCtrl}
+                    pressedKey={INSERT_KEY}
+                  />
+                </Button>
               </RegionGroup>
 
               <RegionTools>
@@ -253,6 +346,7 @@ export function TableLayout({
                 onDeleteRows={deleteRows}
                 cursorAtom={cursorAtom}
                 panelOpenAtom={panelOpenAtom}
+                pinnedRowCount={pinnedCount}
                 ref={gridRef}
               />
             </RegionBody>
