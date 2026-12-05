@@ -145,10 +145,12 @@ export const Few: Story = {
   decorators: [withConnections([SHOP, NOTES])],
   // a path too long for its card is cut at its start: the file name stays in view
   play: async ({ canvasElement }) => {
-    const address = await waitFor(() =>
+    // the card's link holds the whole path, shown wherever the mouse is on the card
+    const link = await waitFor(() =>
       within(canvasElement).getByTitle(LONG_PATH)
     );
-    const text = address.querySelector('bdi');
+    const text = link.closest('.ant-card')!.querySelector('bdi');
+    const address = text!.parentElement!;
 
     expect(text?.getBoundingClientRect().left).toBeLessThan(
       address.getBoundingClientRect().left
@@ -157,14 +159,12 @@ export const Few: Story = {
       address.getBoundingClientRect().right
     );
 
-    // the mouse reaches the whole path, though the card's link is stretched over the card
+    // a click on the address opens the card, as anywhere else on it
     const { x, y, width, height } = address.getBoundingClientRect();
 
     expect(
-      document
-        .elementFromPoint(x + width / 2, y + height / 2)
-        ?.closest('[title]')
-    ).toBe(address);
+      document.elementFromPoint(x + width / 2, y + height / 2)?.closest('a')
+    ).toBe(link);
 
     // and a table kept open is a link of its own, over the card's
     const table = within(canvasElement).getByText('orders');
@@ -221,7 +221,7 @@ export const Many: Story = {
 
     // a compact card cuts a long address inside its frame
     const notes = cards[1].closest('.ant-card')!;
-    const address = notes.querySelector('[title$="notes.db"]')!;
+    const address = notes.querySelector('bdi')!.parentElement!;
 
     expect(address.getBoundingClientRect().right).toBeLessThanOrEqual(
       notes.getBoundingClientRect().right
