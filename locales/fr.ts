@@ -185,8 +185,7 @@ const fr: Translation = {
     '{count, plural, one {# enregistrée} other {# enregistrées}}',
   'connection.list.filter':
     'Filtrer {count, plural, one {la connexion} other {les # connexions}}, ou coller une URL…',
-  'connection.list.keys':
-    '1–9 pour ouvrir · flèches pour se déplacer · tapez pour filtrer',
+  'connection.list.keys': '1–9 pour ouvrir · tapez pour filtrer',
   'connection.list.noMatch': 'Aucune connexion ne correspond à « {query} ».',
   'connection.list.title': 'Connexions',
   'connection.pasted.complete': 'Compléter le formulaire',

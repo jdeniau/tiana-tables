@@ -187,42 +187,21 @@ export const Many: Story = {
       ...client('Tiana dev', 2),
     ]),
   ],
-  // up and down move between rows by geometry, even across two groups, and come back where they left
+  // the keyboard goes from the filter to the cards with Tab
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const cards = await waitFor(() => {
-      const found = canvasElement.querySelectorAll<HTMLElement>(
-        '[data-connection-card]'
-      );
+      const found = canvasElement.querySelectorAll('a[aria-busy]');
 
       expect(found).toHaveLength(13);
 
       return [...found];
     });
-    const filter = canvas.getByRole('textbox');
 
-    filter.focus();
-    await userEvent.keyboard('{ArrowDown}');
+    canvas.getByRole('textbox').focus();
+    await userEvent.tab();
+
     expect(document.activeElement).toBe(cards[0]);
-
-    await userEvent.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(cards[1]);
-
-    await userEvent.keyboard('{ArrowDown}');
-    const below = document.activeElement as HTMLElement;
-
-    expect(below.getBoundingClientRect().top).toBeGreaterThan(
-      cards[1].getBoundingClientRect().bottom
-    );
-    expect(below.getBoundingClientRect().left).toBe(
-      cards[1].getBoundingClientRect().left
-    );
-
-    await userEvent.keyboard('{ArrowUp}');
-    expect(document.activeElement).toBe(cards[1]);
-
-    await userEvent.keyboard('{ArrowUp}');
-    expect(document.activeElement).toBe(filter);
   },
 };
 
@@ -237,10 +216,10 @@ export const Pending: Story = {
 
     await waitFor(() =>
       expect(
-        canvasElement.querySelector('[aria-busy="true"]')?.closest('article')
-          ?.textContent
-      ).toContain('Connecting…')
+        canvasElement.querySelector('[aria-busy="true"]')?.textContent
+      ).toBe('notes')
     );
+    expect(canvas.getByText('Connecting…')).toBeVisible();
   },
 };
 
@@ -255,7 +234,7 @@ export const Filtered: Story = {
 
     expect(canvas.getByRole('textbox')).toHaveValue('stag');
     expect(
-      [...canvasElement.querySelectorAll('[data-connection-card]')].map(
+      [...canvasElement.querySelectorAll('a[aria-busy]')].map(
         (card) => card.textContent
       )
     ).toEqual(['Client A staging']);

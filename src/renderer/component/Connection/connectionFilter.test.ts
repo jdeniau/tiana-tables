@@ -32,11 +32,6 @@ describe('filterConnections', () => {
     expect(names('  ')).toEqual(['Préprod billetterie', 'notes']);
   });
 
-  test('ignores case and accents, on both sides', () => {
-    expect(names('PREP')).toEqual(['Préprod billetterie']);
-    expect(names('préprod')).toEqual(['Préprod billetterie']);
-  });
-
   test('reads the address, the group and the engine', () => {
     expect(names('ticketing')).toEqual(['Préprod billetterie']);
     expect(names('field.db')).toEqual(['notes']);

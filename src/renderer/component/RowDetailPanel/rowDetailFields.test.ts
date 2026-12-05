@@ -114,6 +114,11 @@ describe('filterRowDetailFields', () => {
     expect(names('tram')).toEqual(['title']);
   });
 
+  test('ignores the accents, and takes the words in any order', () => {
+    expect(names('trâm')).toEqual(['title']);
+    expect(names('tramway title')).toEqual(['title']);
+  });
+
   test('keeps the fields whose label holds the query', () => {
     const labelled = rowDetailFields(
       { ...ROW, author_id: 4 },

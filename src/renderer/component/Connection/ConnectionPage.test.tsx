@@ -169,9 +169,7 @@ describe('the groups of the connections', () => {
     });
     // the name of each group, and of each card, from top to bottom
     const lines = [
-      ...container.querySelectorAll(
-        'section[aria-label], [data-connection-card]'
-      ),
+      ...container.querySelectorAll('section[aria-label], a[aria-busy]'),
     ].map((element) =>
       element.tagName === 'SECTION'
         ? element.getAttribute('aria-label')
@@ -222,7 +220,7 @@ function press(target: Element, key: string): void {
 }
 
 const cardNames = (container: HTMLElement): Array<string | null> =>
-  [...container.querySelectorAll('[data-connection-card]')].map(
+  [...container.querySelectorAll('a[aria-busy]')].map(
     (card) => card.textContent
   );
 
@@ -343,24 +341,6 @@ describe('the keyboard', () => {
 
     expect(router.state.location.pathname).toBe('/connections/pg-dev');
   });
-
-  test('moves from the filter to the cards and along them', async () => {
-    const container = await render(<ConnectionPage />);
-    const input = container.querySelector('input') as HTMLInputElement;
-    const [first, second] = container.querySelectorAll(
-      '[data-connection-card]'
-    );
-
-    input.focus();
-    press(input, 'ArrowDown');
-    expect(document.activeElement).toBe(first);
-
-    press(first, 'ArrowRight');
-    expect(document.activeElement).toBe(second);
-
-    press(second, 'ArrowLeft');
-    expect(document.activeElement).toBe(first);
-  });
 });
 
 describe('a connection URL pasted in the filter', () => {
@@ -375,7 +355,7 @@ describe('a connection URL pasted in the filter', () => {
     expect(container.textContent).not.toContain('No connection matches');
 
     const card = container.querySelector(
-      'article[aria-label="New connection from this URL"]'
+      '[role="article"][aria-label="New connection from this URL"]'
     ) as HTMLElement;
     const field = (id: string) =>
       card.querySelector<HTMLInputElement>(`#${id}`) as HTMLInputElement;
@@ -463,7 +443,7 @@ describe('the home page before any connection', () => {
     expect(container.querySelector('nav')).toBeNull();
     expect(
       container.querySelector(
-        'article[aria-label="New connection from this URL"]'
+        '[role="article"][aria-label="New connection from this URL"]'
       )?.textContent
     ).toContain('root@localhost:13306');
   });

@@ -1,8 +1,7 @@
 import { type JSX, useRef, useState } from 'react';
 import { SearchOutlined } from '@ant-design/icons';
-import { Input, type InputRef } from 'antd';
+import { Button, Divider, Flex, Input, type InputRef, Typography } from 'antd';
 import { matchPath, useNavigation } from 'react-router';
-import { Link } from 'react-router-dom';
 import { styled } from 'styled-components';
 import { EncryptedConnectionObject } from '../../../configuration/type';
 import { useConfiguration } from '../../../contexts/ConfigurationContext';
@@ -10,14 +9,12 @@ import { useTranslation } from '../../../i18n';
 import {
   background,
   brand,
-  commentForeground,
   emphasisForeground,
   fontSize,
-  foreground,
   selection,
   space,
-  variableForeground,
 } from '../../theme';
+import ButtonLink from '../ButtonLink';
 import { RegionGroup, RegionMeta, RegionName } from '../Style/Region';
 import { fill } from '../Style/fill';
 import ConnectionCard, { CardSize } from './ConnectionCard';
@@ -70,86 +67,6 @@ const Grid = styled.div<{ $size: CardSize }>`
     )
   );
   gap: ${({ $size }) => ($size === CardSize.Large ? space.lg : space.md)};
-`;
-
-const Group = styled.section`
-  display: flex;
-  flex-direction: column;
-  gap: ${space.sm};
-`;
-
-const GroupHeader = styled.div`
-  display: flex;
-  align-items: center;
-  gap: ${space.sm};
-`;
-
-/** runs from a group's name to its own "add" link */
-const Rule = styled.span`
-  flex: 1;
-  border-bottom: 1px solid ${commentForeground};
-`;
-
-const QuietLink = styled(Link)`
-  font-size: ${fontSize.sm};
-  color: ${commentForeground};
-  text-decoration: none;
-
-  &:hover {
-    color: ${foreground};
-    text-decoration: none;
-  }
-`;
-
-const QuietButton = styled.button`
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: ${fontSize.sm};
-  color: ${commentForeground};
-  cursor: pointer;
-
-  &:hover {
-    color: ${foreground};
-  }
-
-  &:disabled {
-    cursor: progress;
-  }
-`;
-
-const AddTile = styled(QuietLink)`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: ${space.md};
-  border: 1px dashed ${commentForeground};
-  font-size: ${fontSize.base};
-
-  &:hover {
-    border-color: ${foreground};
-  }
-`;
-
-const Foot = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${space.lg};
-`;
-
-const FootLinks = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: ${space.lg};
-`;
-
-const Failed = styled.span`
-  font-size: ${fontSize.sm};
-  color: ${variableForeground};
 `;
 
 /**
@@ -251,19 +168,30 @@ function ConnectionPage(): JSX.Element {
         {ungrouped.length > 0 && cards(ungrouped)}
 
         {groups.map(({ name, connections: members }) => (
-          <Group key={name} aria-label={name}>
-            <GroupHeader>
-              <RegionName>{name}</RegionName>
-              <RegionMeta>{members.length}</RegionMeta>
-              <Rule />
-              <QuietLink
+          <Flex
+            key={name}
+            vertical
+            gap="small"
+            component="section"
+            aria-label={name}
+          >
+            <Divider titlePlacement="start">
+              <RegionGroup>
+                <RegionName>{name}</RegionName>
+                <RegionMeta>{members.length}</RegionMeta>
+              </RegionGroup>
+            </Divider>
+            {cards(members)}
+            <Flex>
+              <ButtonLink
+                type="text"
+                size="small"
                 to={`/connect/create?group=${encodeURIComponent(name)}`}
               >
                 + {t('connection.list.addToGroup', { group: name })}
-              </QuietLink>
-            </GroupHeader>
-            {cards(members)}
-          </Group>
+              </ButtonLink>
+            </Flex>
+          </Flex>
         ))}
 
         {pasted ? (
@@ -276,27 +204,34 @@ function ConnectionPage(): JSX.Element {
         )}
 
         {cardSize === CardSize.Large && (
-          <AddTile to="/connect/create">+ {t('connect.new')}</AddTile>
+          <ButtonLink type="dashed" block to="/connect/create">
+            + {t('connect.new')}
+          </ButtonLink>
         )}
 
-        <Foot>
-          <FootLinks>
+        <Flex justify="space-between" align="center" wrap gap="large">
+          <Flex align="center" wrap gap="large">
             {cardSize === CardSize.Compact && (
-              <QuietLink to="/connect/create">+ {t('connect.new')}</QuietLink>
+              <ButtonLink type="text" size="small" to="/connect/create">
+                + {t('connect.new')}
+              </ButtonLink>
             )}
-            <QuietButton
-              type="button"
-              disabled={sample.pending}
+            <Button
+              type="text"
+              size="small"
+              loading={sample.pending}
               onClick={sample.open}
             >
               {t('connection.sample.open')}
-            </QuietButton>
+            </Button>
             {sample.failed && (
-              <Failed role="alert">{t('connection.sample.failed')}</Failed>
+              <Typography.Text type="danger" role="alert">
+                {t('connection.sample.failed')}
+              </Typography.Text>
             )}
-          </FootLinks>
+          </Flex>
           <RegionMeta>{t('connection.list.keys')}</RegionMeta>
-        </Foot>
+        </Flex>
       </Column>
     </Scroller>
   );
