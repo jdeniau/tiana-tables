@@ -1,6 +1,7 @@
 export enum SQL_CHANNEL {
   EXECUTE_QUERY = 'sql:executeQuery',
   UPDATE_CELL = 'sql:updateCell',
+  INSERT_ROW = 'sql:insertRow',
   DELETE_ROWS = 'sql:deleteRows',
   SELECT_ROW = 'sql:selectRow',
   COUNT_ROWS = 'sql:countRows',

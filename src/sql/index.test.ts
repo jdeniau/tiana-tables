@@ -261,6 +261,56 @@ describe('database-scoped queries', () => {
     });
   });
 
+  describe('inserting a row', () => {
+    const request = {
+      database: 'shop',
+      table: 'orders',
+      values: [{ column: 'label', value: 'first' }],
+      primaryKey: ['id'],
+    };
+    // as mysql2 describes an `INT` column
+    const fields = [{ name: 'id', orgTable: 'orders', type: 3 }];
+
+    test('reads the row back by the key AUTO_INCREMENT gave it', async () => {
+      query
+        .mockResolvedValueOnce([{ affectedRows: 1, insertId: 7 }, []])
+        .mockResolvedValueOnce([[{ id: 7, label: 'first' }], fields]);
+
+      const { result } = await connectionStack.insertRow(request);
+
+      expect(statementsSent()).toEqual([
+        'INSERT INTO `shop`.`orders` (`label`) VALUES (:value0)',
+        'SELECT * FROM `shop`.`orders` WHERE `id` = :key0 LIMIT 1',
+      ]);
+      expect(query.mock.calls[1][0].values).toEqual({ key0: 7 });
+      expect(result).toEqual({
+        fields: [{ name: 'id', table: 'orders', kind: FieldKind.Number }],
+        row: { id: 7, label: 'first' },
+      });
+    });
+
+    test('a table without a key answers no row, and reads nothing back', async () => {
+      query.mockResolvedValueOnce([{ affectedRows: 1, insertId: 0 }, []]);
+
+      const { result } = await connectionStack.insertRow({
+        ...request,
+        primaryKey: [],
+      });
+
+      expect(query).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ fields: [], row: null });
+    });
+
+    test('a refused INSERT is encoded', async () => {
+      query.mockRejectedValueOnce(new Error('ER_NO_DEFAULT_FOR_FIELD'));
+
+      const { error } = await connectionStack.insertRow(request);
+
+      expect(error).toMatchObject({ message: 'ER_NO_DEFAULT_FOR_FIELD' });
+      expect(query).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('deleting rows', () => {
     test('sends one DELETE and answers how many rows it deleted', async () => {
       query.mockResolvedValueOnce([{ affectedRows: 1, insertId: 0 }, []]);
@@ -598,6 +648,30 @@ describe('database-scoped queries on PostgreSQL', () => {
     );
   });
 
+  // `RETURNING` hands the row back: nothing is read after the INSERT
+  test('an inserted row comes back in the one statement', async () => {
+    query.mockResolvedValueOnce({
+      fields: [{ name: 'id', dataTypeID: 23 }],
+      rows: [{ id: 7 }],
+      rowCount: 1,
+    });
+
+    const { result } = await connectionStack.insertRow({
+      database: 'app',
+      table: 'orders',
+      values: [],
+      primaryKey: ['id'],
+    });
+
+    // the other call names the table of the row's fields, from its OID
+    expect(
+      query.mock.calls
+        .map(([statement]) => statement.text)
+        .filter((text) => !text.includes('pg_class'))
+    ).toEqual(['INSERT INTO "app"."orders" DEFAULT VALUES RETURNING *']);
+    expect(result?.row).toEqual({ id: 7 });
+  });
+
   // a statement PostgreSQL cuts aborts the transaction it runs in, the editor's on the connection it shares
   describe('counting the rows a key points at one row with', () => {
     const request = {
@@ -810,6 +884,28 @@ describe('a connection to an SQLite file', () => {
 
     expect(await count('hello')).toEqual({ result: 1, error: undefined });
     expect(await count('absent')).toEqual({ result: 0, error: undefined });
+  });
+
+  test('inserts a row and answers it as stored, its rowid numbered', async () => {
+    const { result } = await connectionStack.insertRow({
+      database: 'main',
+      table: 'notes',
+      values: [{ column: 'body', value: 'second' }],
+      primaryKey: ['id'],
+    });
+
+    expect(result?.row).toEqual({ id: 2, body: 'second' });
+  });
+
+  test('inserts a row of defaults alone', async () => {
+    const { result } = await connectionStack.insertRow({
+      database: 'main',
+      table: 'notes',
+      values: [],
+      primaryKey: ['id'],
+    });
+
+    expect(result?.row).toEqual({ id: 2, body: null });
   });
 
   test('a file that is gone is told by its path', async () => {
