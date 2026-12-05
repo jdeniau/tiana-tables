@@ -3,11 +3,12 @@ import { type ReactElement, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_THEME } from '../../../configuration/themes';
 import { testables } from '../../../contexts/ConfigurationContext';
 import { ConnectionContext } from '../../../contexts/ConnectionContext';
 import { DatabaseEngine } from '../../../sql/engine';
+import { SslMode } from '../../../sql/sslMode';
 import ConnectionPage from './ConnectionPage';
 import Nav from './Nav';
 
@@ -20,9 +21,11 @@ const { ConfigurationContext } = testables;
 
 let unmount: () => void = () => {};
 
-afterEach(() => {
+afterEach(async () => {
   act(() => unmount());
   document.body.innerHTML = '';
+  // antd sets a field's error list 10 ms after it mounts: past the environment's teardown, it throws on `window`
+  await new Promise((resolve) => setTimeout(resolve, 20));
 });
 
 const connections = {
@@ -48,6 +51,7 @@ const connections = {
 };
 
 let router: ReturnType<typeof createMemoryRouter>;
+const addConnectionToConfig = vi.fn();
 
 async function render(
   element: ReactElement,
@@ -66,7 +70,12 @@ async function render(
     root.render(
       <ThemeProvider theme={DEFAULT_THEME}>
         <ConfigurationContext
-          value={{ configuration: { connections: saved } } as never}
+          value={
+            {
+              configuration: { connections: saved },
+              addConnectionToConfig,
+            } as never
+          }
         >
           <ConnectionContext
             value={
@@ -334,5 +343,79 @@ describe('the keyboard', () => {
     press(input, 'Enter');
 
     expect(router.state.location.pathname).toBe('/connections/pg-dev');
+  });
+});
+
+describe('a connection URL pasted in the filter', () => {
+  test('is saved under the name and group given, then opened', async () => {
+    const container = await render(<ConnectionPage />);
+    const filter = container.querySelector('input') as HTMLInputElement;
+
+    type(filter, ' postgres://app@db.example/shop?sslmode=require ');
+
+    // the URL matches no saved connection, and is no filter
+    expect(cardNames(container)).toEqual([]);
+    expect(container.textContent).not.toContain('No connection matches');
+
+    const card = container.querySelector(
+      '[role="article"][aria-label="New connection from this URL"]'
+    ) as HTMLElement;
+    const field = (id: string) =>
+      card.querySelector<HTMLInputElement>(`#${id}`) as HTMLInputElement;
+
+    expect(card.textContent).toContain('app@db.example:5432/shop');
+    expect(field('name').value).toBe('db.example');
+
+    type(field('name'), 'shop (dev)');
+    type(field('group'), ' Client A ');
+    type(field('password'), 's3cret');
+    await act(async () => {
+      card.querySelector('form')?.requestSubmit();
+    });
+
+    await vi.waitFor(() =>
+      expect(addConnectionToConfig).toHaveBeenLastCalledWith({
+        name: 'shop (dev)',
+        group: 'Client A',
+        engine: DatabaseEngine.PostgreSQL,
+        host: 'db.example',
+        port: 5432,
+        user: 'app',
+        password: 's3cret',
+        database: 'shop',
+        ssl: SslMode.Require,
+      })
+    );
+    expect(router.state.location.pathname).toBe('/connections/shop-dev');
+  });
+
+  test('asks for no password when it holds one', async () => {
+    const container = await render(<ConnectionPage />);
+
+    type(
+      container.querySelector('input') as HTMLInputElement,
+      'mysql://root:pw@localhost'
+    );
+
+    expect(container.querySelector('#name')).not.toBeNull();
+    expect(container.querySelector('#password')).toBeNull();
+  });
+
+  test('hands the URL to the form, in the state rather than the address', async () => {
+    const container = await render(<ConnectionPage />);
+    const url = 'mysql://root:pw@localhost';
+
+    type(container.querySelector('input') as HTMLInputElement, url);
+    act(() => {
+      [...container.querySelectorAll('a')]
+        .find((link) => link.textContent === 'Complete the form')
+        ?.click();
+    });
+
+    expect(router.state.location).toMatchObject({
+      pathname: '/connect/create',
+      search: '',
+      state: { url },
+    });
   });
 });

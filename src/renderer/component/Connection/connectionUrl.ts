@@ -1,5 +1,7 @@
 import { DatabaseEngine, type ServerEngine } from '../../../sql/engine';
 import { SslMode } from '../../../sql/sslMode';
+import type { ServerConnection } from '../../../sql/types';
+import { DEFAULT_POSTGRES_DATABASE, SERVER_DEFAULTS } from './serverDefaults';
 
 /** What a connection URL fills in the form: a field it leaves out keeps its value. */
 export interface ConnectionUrlFields {
@@ -92,4 +94,23 @@ export function parseConnectionUrl(text: string): ConnectionUrlFields | null {
     // a `%` not followed by two hex digits
     return null;
   }
+}
+
+/** The connection a URL describes, what it leaves out taken from the engine's defaults, as the form would. */
+export function connectionFromUrl(
+  { engine, host, port, user, password, database, ssl }: ConnectionUrlFields,
+  identity: Pick<ServerConnection, 'name' | 'group'>
+): Omit<ServerConnection, 'slug'> {
+  return {
+    ...identity,
+    engine,
+    host,
+    port: port ?? SERVER_DEFAULTS[engine].port,
+    user: user ?? SERVER_DEFAULTS[engine].user,
+    password: password ?? '',
+    ...(URL_FORMAT[engine].readsDatabase && {
+      database: database ?? DEFAULT_POSTGRES_DATABASE,
+    }),
+    ssl: ssl ?? SslMode.Disable,
+  };
 }

@@ -183,11 +183,14 @@ export default {
   'connection.list.addToGroup': 'Add to {group}',
   'connection.list.count': '{count, plural, one {# saved} other {# saved}}',
   'connection.list.filter':
-    'Filter {count, plural, one {the connection} other {the # connections}}…',
+    'Filter {count, plural, one {the connection} other {the # connections}}, or paste a URL…',
   'connection.list.keys': '1–9 to open · type to filter',
   'connection.list.noMatch': 'No connection matches “{query}”.',
   'connection.list.title': 'Connections',
   // ICU select on the `SshQuestionKind` enum
+  'connection.pasted.complete': 'Complete the form',
+  'connection.pasted.passwordMissing': 'Not in the URL',
+  'connection.pasted.title': 'New connection from this URL',
   'connection.ssh.question.answer':
     '{kind, select, hostKey {Trust} secret {Send} confirm {Allow} other {OK}}',
   // ICU select on the `SshQuestionKind` enum

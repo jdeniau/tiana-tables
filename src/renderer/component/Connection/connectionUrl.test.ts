@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { DatabaseEngine } from '../../../sql/engine';
 import { SslMode } from '../../../sql/sslMode';
-import { parseConnectionUrl } from './connectionUrl';
+import { connectionFromUrl, parseConnectionUrl } from './connectionUrl';
 
 describe('parseConnectionUrl', () => {
   test('reads every field of a PostgreSQL URL, decoded', () => {
@@ -79,5 +79,69 @@ describe('parseConnectionUrl', () => {
     'postgres://lefil:100%@db.lefil.internal',
   ])('recognises no connection in %j', (text) => {
     expect(parseConnectionUrl(text)).toBeNull();
+  });
+});
+
+describe('connectionFromUrl', () => {
+  test('keeps what the URL holds', () => {
+    expect(
+      connectionFromUrl(
+        {
+          engine: DatabaseEngine.PostgreSQL,
+          host: 'db.example',
+          port: 5433,
+          user: 'app',
+          password: 's@cret',
+          database: 'shop',
+          ssl: SslMode.Require,
+        },
+        { name: 'shop', group: 'Client A' }
+      )
+    ).toEqual({
+      name: 'shop',
+      group: 'Client A',
+      engine: DatabaseEngine.PostgreSQL,
+      host: 'db.example',
+      port: 5433,
+      user: 'app',
+      password: 's@cret',
+      database: 'shop',
+      ssl: SslMode.Require,
+    });
+  });
+
+  test('takes what it leaves out from the engine, in the clear', () => {
+    expect(
+      connectionFromUrl(
+        { engine: DatabaseEngine.PostgreSQL, host: 'localhost' },
+        { name: 'local' }
+      )
+    ).toEqual({
+      name: 'local',
+      engine: DatabaseEngine.PostgreSQL,
+      host: 'localhost',
+      port: 5432,
+      user: 'postgres',
+      password: '',
+      database: 'postgres',
+      ssl: SslMode.Disable,
+    });
+  });
+
+  test('names no database on MySQL', () => {
+    expect(
+      connectionFromUrl(
+        { engine: DatabaseEngine.MySQL, host: 'localhost' },
+        { name: 'local' }
+      )
+    ).toEqual({
+      name: 'local',
+      engine: DatabaseEngine.MySQL,
+      host: 'localhost',
+      port: 3306,
+      user: 'root',
+      password: '',
+      ssl: SslMode.Disable,
+    });
   });
 });
