@@ -21,9 +21,11 @@ const { ConfigurationContext } = testables;
 
 let unmount: () => void = () => {};
 
-afterEach(() => {
+afterEach(async () => {
   act(() => unmount());
   document.body.innerHTML = '';
+  // antd sets a field's error list 10 ms after it mounts: past the environment's teardown, it throws on `window`
+  await new Promise((resolve) => setTimeout(resolve, 20));
 });
 
 const connections = {
