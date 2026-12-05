@@ -443,12 +443,13 @@ describe('the home page before any connection', () => {
       'mariadb://root@localhost:13306'
     );
 
-    expect(container.querySelector('nav')).toBeNull();
     expect(
       container.querySelector(
         '[role="article"][aria-label="New connection from this URL"]'
       )?.textContent
     ).toContain('root@localhost:13306');
+    // the engines stay offered under the card
+    expect(container.querySelector('nav')).not.toBeNull();
   });
 
   test('says what it reads when the text is no URL', async () => {
@@ -462,6 +463,7 @@ describe('the home page before any connection', () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       'Unrecognised URL: postgres://, postgresql://, mysql:// or mariadb://'
     );
+    expect(container.querySelector('nav')).not.toBeNull();
   });
 });
 
