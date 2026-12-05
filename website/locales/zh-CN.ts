@@ -97,6 +97,7 @@ const zhCn: SiteMessages = {
   'keyboard.delete': '设为 NULL，或删除行',
   'keyboard.copy': '复制单元格或行',
   'keyboard.goToId': '按 id 跳转到行',
+  'keyboard.insert': '插入新行',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': '清除选区',
   'keyboard.connection': '下一个连接',

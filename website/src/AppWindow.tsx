@@ -251,6 +251,9 @@ export function AppWindow(): ReactElement {
               <span className="panel-meta">
                 {app('table.rows.count', { count: 100 })}
               </span>
+              <span className="panel-insert">
+                + {app('table.insert.button')} <kbd>{cmdOrCtrl}I</kbd>
+              </span>
               <span className="panel-tools">
                 <span className="segmented-label hide-sm">
                   {app('dateDisplay.label')}
