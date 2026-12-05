@@ -284,3 +284,15 @@ export const PastedUrl: Story = {
     expect(within(card).getByLabelText('Password')).toHaveValue('');
   },
 };
+
+/** The first launch: the poster, and the three ways to a first connection. */
+export const FirstLaunch: Story = {
+  decorators: [withConnections([])],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // the field takes a URL at once: nothing else on the page wants the keyboard
+    expect(await canvas.findByLabelText('Connection URL')).toHaveFocus();
+    expect(canvas.getAllByRole('link')).toHaveLength(3);
+  },
+};

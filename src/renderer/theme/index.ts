@@ -146,6 +146,8 @@ export const fontScale = {
   xl: BASE_FONT_SIZE + 9,
   /** the title of the home page, the one screen with no data */
   xxl: BASE_FONT_SIZE + 17,
+  /** the brand on the first launch's poster, the one screen with nothing in it yet */
+  poster: BASE_FONT_SIZE * 6,
 } as const;
 
 /** The type scale, for styled-components. */
@@ -155,6 +157,7 @@ export const fontSize = {
   lg: `${fontScale.lg}px`,
   xl: `${fontScale.xl}px`,
   xxl: `${fontScale.xxl}px`,
+  poster: `${fontScale.poster}px`,
 } as const;
 
 /** Every text of the app but the region names */
