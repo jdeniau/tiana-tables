@@ -1,6 +1,7 @@
 import { keyColumnsFirst } from '../../../configuration/columnOrder';
 import type { ResultField } from '../../../sql/resultField';
 import type { ResultRow } from '../../../sql/types';
+import { matchesTextFilter } from '../../utils/textFilter';
 import cellValueToText from '../cellValueToText';
 import type { LabelsByColumn } from '../useForeignKeyLabels';
 import { columnId } from '../useGridColumns';
@@ -47,17 +48,13 @@ export function rowDetailFields(
   );
 }
 
-/** The fields whose name, value or label holds `query`, whatever the case. */
+/** The fields whose name, value and label hold every word of `query`, whatever the case and the accents. */
 export function filterRowDetailFields(
   fields: ReadonlyArray<RowDetailField>,
   query: string
 ): Array<RowDetailField> {
-  const needle = query.trim().toLowerCase();
-
   return fields.filter(({ field, text, label }) =>
-    [field.name, text, label ?? ''].some((searched) =>
-      searched.toLowerCase().includes(needle)
-    )
+    matchesTextFilter([field.name, text, label ?? ''], query)
   );
 }
 

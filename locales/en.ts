@@ -184,7 +184,7 @@ export default {
   'connection.list.count': '{count, plural, one {# saved} other {# saved}}',
   'connection.list.filter':
     'Filter {count, plural, one {the connection} other {the # connections}}…',
-  'connection.list.keys': '1–9 to open · arrows to move · type to filter',
+  'connection.list.keys': '1–9 to open · type to filter',
   'connection.list.noMatch': 'No connection matches “{query}”.',
   'connection.list.title': 'Connections',
   // ICU select on the `SshQuestionKind` enum

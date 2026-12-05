@@ -1,14 +1,7 @@
 import type { EncryptedConnectionObject } from '../../../configuration/type';
 import type { DatabaseEngine } from '../../../sql/engine';
-import { addressOf } from './addressOf';
-
-/** Lower case, accents dropped: `Préprod` is found by `prep`. */
-function folded(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-}
+import { addressOfConnection } from '../../utils/connection';
+import { matchesTextFilter } from '../../utils/textFilter';
 
 /** The connections whose name, address, group or engine holds every word of the query. */
 export function filterConnections(
@@ -16,18 +9,15 @@ export function filterConnections(
   query: string,
   engineName: (engine: DatabaseEngine) => string
 ): Array<EncryptedConnectionObject> {
-  const words = folded(query).split(/\s+/).filter(Boolean);
-
-  return connections.filter((connection) => {
-    const haystack = folded(
+  return connections.filter((connection) =>
+    matchesTextFilter(
       [
         connection.name,
-        addressOf(connection),
+        addressOfConnection(connection),
         connection.group ?? '',
         engineName(connection.engine),
-      ].join(' ')
-    );
-
-    return words.every((word) => haystack.includes(word));
-  });
+      ],
+      query
+    )
+  );
 }

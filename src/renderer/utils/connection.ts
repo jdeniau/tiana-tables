@@ -1,8 +1,10 @@
-import type { EncryptedConnectionObject } from '../../../configuration/type';
-import { opensFile } from '../../../sql/engine';
+import type { EncryptedConnectionObject } from '../../configuration/type';
+import { opensFile } from '../../sql/engine';
 
 /** Where the connection leads: its file, or the account, server and database it opens. */
-export function addressOf(connection: EncryptedConnectionObject): string {
+export function addressOfConnection(
+  connection: EncryptedConnectionObject
+): string {
   if (opensFile(connection)) {
     return connection.file;
   }
