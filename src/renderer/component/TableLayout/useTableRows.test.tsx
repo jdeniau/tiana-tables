@@ -117,3 +117,99 @@ describe('the counts of the rows pointing at a row, after a write', () => {
     expect(isInvalidated('media')).toBe(true);
   });
 });
+
+describe('a row inserted from the grid', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  /** the hook on `article`, whose first page holds 1 and 2, the next 9 and 3 */
+  async function articlePage(inserted: { id: number } | null) {
+    const executeQuery = vi
+      .fn()
+      .mockResolvedValueOnce([[{ id: 1 }, { id: 2 }], FIELDS])
+      .mockResolvedValue([[{ id: 9 }, { id: 3 }], FIELDS]);
+
+    window.sql = {
+      executeQuery,
+      insertRow: vi.fn().mockResolvedValue({ fields: FIELDS, row: inserted }),
+    } as unknown as typeof window.sql;
+
+    let rows: ReturnType<typeof useTableRows> | undefined;
+
+    function Probe() {
+      rows = useTableRows('dev', {
+        database: 'tiana_dev',
+        tableName: 'article',
+        primaryKeys: ['id'],
+        sorting: [],
+      });
+
+      return null;
+    }
+
+    await act(async () => {
+      createRoot(
+        document.body.appendChild(document.createElement('div'))
+      ).render(
+        <QueryClientProvider client={createQueryClient()}>
+          <Probe />
+        </QueryClientProvider>
+      );
+    });
+
+    return { rows: () => rows!, executeQuery };
+  }
+
+  test('leads the rows, and resolves with its id', async () => {
+    const { rows } = await articlePage({ id: 9 });
+
+    let rowId: string | null = null;
+    await act(async () => {
+      rowId = await rows().insertRow([{ column: 'titre', value: 'x' }]);
+    });
+
+    expect(rowId).toBe('9');
+    expect(rows().result).toEqual([{ id: 9 }, { id: 1 }, { id: 2 }]);
+    expect(rows().pinnedCount).toBe(1);
+
+    // written, it stays pinned
+    await act(async () => rows().updateValue(0, 'titre', 'y'));
+
+    expect(rows().result?.[0]).toEqual({ id: 9, titre: 'y' });
+    expect(rows().pinnedCount).toBe(1);
+  });
+
+  test('is shown once when a page loaded since holds it again, and a write still reaches the row it aims at', async () => {
+    const { rows } = await articlePage({ id: 9 });
+
+    await act(async () => {
+      await rows().insertRow([]);
+    });
+    await act(async () => rows().loadMore());
+
+    expect(rows().result).toEqual([{ id: 9 }, { id: 1 }, { id: 2 }, { id: 3 }]);
+
+    await act(async () => rows().updateValue(3, 'id', 30));
+
+    expect(rows().result).toEqual([
+      { id: 9 },
+      { id: 1 },
+      { id: 2 },
+      { id: 30 },
+    ]);
+  });
+
+  test('is fetched with the pages again when the server answers no row', async () => {
+    const { rows, executeQuery } = await articlePage(null);
+
+    let rowId: string | null = '';
+    await act(async () => {
+      rowId = await rows().insertRow([]);
+    });
+
+    expect(rowId).toBeNull();
+    expect(rows().pinnedCount).toBe(0);
+    expect(executeQuery).toHaveBeenCalledTimes(2);
+  });
+});
