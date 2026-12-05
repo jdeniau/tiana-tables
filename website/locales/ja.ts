@@ -101,6 +101,7 @@ const ja: SiteMessages = {
   'keyboard.delete': 'NULL にする、または行を削除',
   'keyboard.copy': 'セルや行をコピー',
   'keyboard.goToId': 'id で行に移動',
+  'keyboard.insert': '新しい行を挿入',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': '選択を解除',
   'keyboard.connection': '次の接続',
