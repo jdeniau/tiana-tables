@@ -178,7 +178,8 @@ export function TableLayout({
     result,
     orderedFields,
     false,
-    displayAfterByTable
+    displayAfterByTable,
+    pinnedCount
   );
 
   // written, then read back by the loader on the next visit, rather than
@@ -197,9 +198,8 @@ export function TableLayout({
   const sortable = !hasOrderByToken(dialect, where);
 
   // the rows inserted from the grid are counted apart from the query's
-  const pinnedOutside =
-    pinnedCount > 0 &&
-    ` · ${t('table.insert.outsideFilter', { count: pinnedCount })}`;
+  const insertedText =
+    pinnedCount > 0 && ` ${t('table.insert.inserted', { count: pinnedCount })}`;
 
   const openInsert = () => {
     panelOpenAtom.set(false);
@@ -293,14 +293,14 @@ export function TableLayout({
                         selected: selectedCount,
                         count: result.length - pinnedCount,
                       })}
-                      {pinnedOutside}
+                      {insertedText}
                     </SelectionRegionMeta>
                   ) : (
                     <RegionMeta>
                       {t('table.rows.count', {
                         count: result.length - pinnedCount,
                       })}
-                      {pinnedOutside}
+                      {insertedText}
                     </RegionMeta>
                   ))
                 )}
