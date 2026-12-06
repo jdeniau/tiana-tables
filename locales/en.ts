@@ -82,6 +82,10 @@ export default {
     ' noNumericColumn {Plotting needs a numeric column to chart against another column.}' +
     ' other {This result cannot be plotted.}}',
   'connect.new': 'New connection',
+  'connection.card.neverOpened': 'Never opened yet',
+  'connection.card.open': 'Open',
+  'connection.card.resume': 'Resume in',
+  'connection.card.sql': 'SQL editor',
   'connection.close': 'Close connection',
   'connection.connecting': 'Connecting…',
   'connection.delete.confirm': 'Delete',
@@ -176,9 +180,25 @@ export default {
   'connection.form.url.placeholder':
     'Fill from a URL: postgres://user:password@host:5432/database',
   'connection.form.user.label': 'User',
+  'connection.list.addToGroup': 'Add to {group}',
   'connection.list.count': '{count, plural, one {# saved} other {# saved}}',
+  'connection.list.filter':
+    'Filter {count, plural, one {the connection} other {the # connections}}, or paste a URL…',
+  'connection.list.keys': '1–9 to open · type to filter',
+  'connection.list.noMatch': 'No connection matches “{query}”.',
   'connection.list.title': 'Connections',
   // ICU select on the `SshQuestionKind` enum
+  'connection.pasted.complete': 'Complete the form',
+  'connection.pasted.passwordMissing': 'Not in the URL',
+  'connection.pasted.title': 'New connection from this URL',
+  'connection.sample.description':
+    'A small news site in SQLite: its articles, readers and subscriptions.',
+  'connection.sample.explore': 'Explore',
+  'connection.sample.failed': 'The sample database could not be copied.',
+  // the connection the sample database is saved as
+  'connection.sample.name': 'Le Fil (sample)',
+  'connection.sample.open': 'Open the sample database',
+  'connection.sample.title': 'Just to see?',
   'connection.ssh.question.answer':
     '{kind, select, hostKey {Trust} secret {Send} confirm {Allow} other {OK}}',
   // ICU select on the `SshQuestionKind` enum
@@ -189,6 +209,13 @@ export default {
   // ICU select on the `SshQuestionKind` enum
   'connection.ssh.question.title':
     '{kind, select, hostKey {{connection}: unknown SSH server} other {{connection}: ssh asks}}',
+  'connection.welcome.engine':
+    '{engine, select, sqlite {A file on this disk, nothing to install} other {A server, directly or through SSH}}',
+  'connection.welcome.engines': 'or choose an engine',
+  // a table name in the poster's query: lower case, words joined by `_`
+  'connection.welcome.table': 'your_databases',
+  'connection.welcome.title': 'First connection',
+  'connection.welcome.url': 'Paste a URL: postgres://user@host:5432/database',
   'dateDisplay.assumed':
     'Dates with no time zone (DATETIME, timestamp) are read as the server’s time ({zone}), then converted.',
   'dateDisplay.label': 'Dates',

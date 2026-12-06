@@ -9,6 +9,7 @@ import type { EncryptedConnectionObject } from '../../../configuration/type';
 import { testables } from '../../../contexts/ConfigurationContext';
 import { ConnectionContext } from '../../../contexts/ConnectionContext';
 import { DatabaseEngine } from '../../../sql/engine';
+import Create from '../../routes/connect/create';
 import ConnectionForm from './ConnectionForm';
 
 const { ConfigurationContext } = testables;
@@ -38,13 +39,18 @@ function type(input: HTMLInputElement, text: string): void {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-/** the form mounted as the new-connection page does, or the edit page with a `connection`, the save spied on */
+/** the new-connection page, or the edit page with a `connection`, the save spied on */
 async function renderForm({
   connection,
   connections = {},
   openSlugs = [],
+  url = '/connect/create',
+  state,
 }: {
   connection?: EncryptedConnectionObject;
+  url?: string;
+  /** the location's state, as a link of the home page leaves it */
+  state?: object;
   connections?: Record<string, object>;
   /** the connections open in the title bar */
   openSlugs?: Array<string>;
@@ -60,7 +66,15 @@ async function renderForm({
 
   await act(async () => {
     root.render(
-      <MemoryRouter initialEntries={['/connect/edit']}>
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: url.split('?')[0],
+            search: url.split('?')[1] ?? '',
+            state,
+          },
+        ]}
+      >
         <ThemeProvider theme={DEFAULT_THEME}>
           <ConfigurationContext
             value={
@@ -85,7 +99,13 @@ async function renderForm({
                 {/* a submit navigates away, and the form stays to be submitted again */}
                 <Route
                   path="*"
-                  element={<ConnectionForm connection={connection} />}
+                  element={
+                    connection ? (
+                      <ConnectionForm connection={connection} />
+                    ) : (
+                      <Create />
+                    )
+                  }
                 />
               </Routes>
             </ConnectionContext>
@@ -281,6 +301,73 @@ describe('ConnectionForm', () => {
     });
 
     expect(await submit()).toMatchObject({ group: 'Client A' });
+  });
+
+  test('starts in the group it was added from', async () => {
+    const { field, submit } = await renderForm({
+      url: '/connect/create?group=A%20%26%20B',
+    });
+
+    await act(async () => {
+      type(field('name')!, 'docker (dev)');
+    });
+
+    expect(await submit()).toMatchObject({ group: 'A & B' });
+  });
+
+  test('starts from the URL pasted on the home page', async () => {
+    const { submit } = await renderForm({
+      state: { url: 'postgres://app:s3cret@db.example:5433/shop' },
+    });
+
+    expect(await submit()).toMatchObject({
+      name: 'db.example',
+      engine: DatabaseEngine.PostgreSQL,
+      host: 'db.example',
+      port: 5433,
+      user: 'app',
+      password: 's3cret',
+      database: 'shop',
+    });
+  });
+
+  test('starts on the engine picked on the home page', async () => {
+    const { field, submit } = await renderForm({
+      url: '/connect/create?engine=postgresql',
+    });
+
+    await act(async () => {
+      type(field('name')!, 'docker (dev)');
+    });
+
+    expect(await submit()).toMatchObject({
+      engine: DatabaseEngine.PostgreSQL,
+      port: 5432,
+      user: 'postgres',
+      database: 'postgres',
+    });
+  });
+
+  test('ignores an engine it does not know', async () => {
+    const { field, submit } = await renderForm({
+      url: '/connect/create?engine=oracle',
+    });
+
+    await act(async () => {
+      type(field('name')!, 'docker (dev)');
+    });
+
+    expect(await submit()).toMatchObject({
+      engine: DatabaseEngine.MySQL,
+      port: 3306,
+    });
+  });
+
+  // the home page is behind it, even before any connection is saved
+  test('can always be cancelled', async () => {
+    const { button } = await renderForm();
+
+    expect(button('Cancel')).toBeDefined();
   });
 
   test('a blank group is no group', async () => {

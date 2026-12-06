@@ -85,6 +85,10 @@ const fr: Translation = {
     " noNumericColumn {Il faut une colonne numérique à tracer en face d'une autre colonne.}" +
     ' other {Ce résultat ne peut pas être tracé.}}',
   'connect.new': 'Nouvelle connexion',
+  'connection.card.neverOpened': 'Jamais ouverte',
+  'connection.card.open': 'Ouvrir',
+  'connection.card.resume': 'Reprendre dans',
+  'connection.card.sql': 'Éditeur SQL',
   'connection.close': 'Fermer la connexion',
   'connection.connecting': 'Connexion…',
   'connection.delete.confirm': 'Supprimer',
@@ -176,9 +180,24 @@ const fr: Translation = {
   'connection.form.url.placeholder':
     'Remplir depuis une URL : postgres://utilisateur:mot de passe@hôte:5432/base',
   'connection.form.user.label': 'Utilisateur',
+  'connection.list.addToGroup': 'Ajouter à {group}',
   'connection.list.count':
     '{count, plural, one {# enregistrée} other {# enregistrées}}',
+  'connection.list.filter':
+    'Filtrer {count, plural, one {la connexion} other {les # connexions}}, ou coller une URL…',
+  'connection.list.keys': '1–9 pour ouvrir · tapez pour filtrer',
+  'connection.list.noMatch': 'Aucune connexion ne correspond à « {query} ».',
   'connection.list.title': 'Connexions',
+  'connection.pasted.complete': 'Compléter le formulaire',
+  'connection.pasted.passwordMissing': "Absent de l'URL",
+  'connection.pasted.title': 'Nouvelle connexion depuis cette URL',
+  'connection.sample.description':
+    "Un petit site d'actualité en SQLite : ses articles, ses lecteurs et ses abonnements.",
+  'connection.sample.explore': 'Explorer',
+  'connection.sample.failed': "La base d'exemple n'a pas pu être copiée.",
+  'connection.sample.name': 'Le Fil (exemple)',
+  'connection.sample.open': "Ouvrir la base d'exemple",
+  'connection.sample.title': 'Juste pour voir ?',
   'connection.ssh.question.answer':
     '{kind, select, hostKey {Faire confiance} secret {Envoyer} confirm {Autoriser} other {OK}}',
   'connection.ssh.question.cancel':
@@ -187,6 +206,13 @@ const fr: Translation = {
     'ssh ne connaît pas ce serveur sous ce nom. Ne lui faites confiance que si cette empreinte est bien la sienne : ssh l’ajoute alors à votre known_hosts.',
   'connection.ssh.question.title':
     '{kind, select, hostKey {{connection} : serveur SSH inconnu} other {{connection} : ssh demande}}',
+  'connection.welcome.engine':
+    '{engine, select, sqlite {Un fichier sur ce disque, rien à installer} other {Un serveur, en direct ou par SSH}}',
+  'connection.welcome.engines': 'ou choisissez un moteur',
+  'connection.welcome.table': 'vos_bases',
+  'connection.welcome.title': 'Première connexion',
+  'connection.welcome.url':
+    'Coller une URL : postgres://utilisateur@hôte:5432/base',
   'dateDisplay.assumed':
     'Les dates sans fuseau (DATETIME, timestamp) sont lues comme l’heure du serveur ({zone}), puis converties.',
   'dateDisplay.label': 'Dates',

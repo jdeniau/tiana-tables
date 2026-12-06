@@ -15,15 +15,9 @@ import type { TFunction } from 'i18next';
 import { useNavigate } from 'react-router';
 import { styled } from 'styled-components';
 import type { EncryptedConnectionObject } from '../../../configuration/type';
-import { uniqueSlug } from '../../../configuration/utils';
 import { useConfiguration } from '../../../contexts/ConfigurationContext';
 import { useTranslation } from '../../../i18n';
-import {
-  DatabaseEngine,
-  type ServerEngine,
-  isFileEngine,
-  opensFile,
-} from '../../../sql/engine';
+import { DatabaseEngine, isFileEngine, opensFile } from '../../../sql/engine';
 import { SslMode } from '../../../sql/sslMode';
 import type {
   ConnectionObjectWithoutSlug,
@@ -43,10 +37,20 @@ import ConnectionColorField from './ConnectionColorField';
 import ConnectionUrlField from './ConnectionUrlField';
 import { EngineLogo } from './EngineIcon';
 import { groupNames } from './connectionGroups';
-import type { ConnectionUrlFields } from './connectionUrl';
+import { type ConnectionUrlFields, connectionFromUrl } from './connectionUrl';
+import { DEFAULT_POSTGRES_DATABASE, SERVER_DEFAULTS } from './serverDefaults';
+import { useAddConnection } from './useAddConnection';
 import { useConnectionDeletion } from './useConnectionDeletion';
 
-type Props = { connection?: EncryptedConnectionObject };
+type Props = {
+  connection?: EncryptedConnectionObject;
+  /** the group a new connection starts in, when it was added from that group */
+  group?: string;
+  /** the URL a new connection starts from, when one was pasted on the home page */
+  url?: ConnectionUrlFields;
+  /** the engine a new connection starts on, when one was picked on the home page */
+  engine?: DatabaseEngine;
+};
 
 function getSubmitButtonLabel(
   t: TFunction,
@@ -112,15 +116,6 @@ const ColumnName = styled.h3`
   color: ${foreground};
 `;
 
-/** What a new connection starts with on each server engine: its usual port and superuser. */
-const DEFAULTS: Record<ServerEngine, { port: number; user: string }> = {
-  [DatabaseEngine.MySQL]: { port: 3306, user: 'root' },
-  [DatabaseEngine.PostgreSQL]: { port: 5432, user: 'postgres' },
-};
-
-/** the database every PostgreSQL server is created with */
-const DEFAULT_POSTGRES_DATABASE = 'postgres';
-
 /** How the server is reached: the SSH fields are only mounted, and so only submitted, through a tunnel. */
 enum Route {
   Direct = 'direct',
@@ -167,29 +162,40 @@ function toConnection({
   };
 }
 
-function ConnectionForm({ connection }: Props) {
-  const engine = connection?.engine ?? DatabaseEngine.MySQL;
-  const server = connection && !opensFile(connection) ? connection : undefined;
-  const serverEngine = server?.engine ?? DatabaseEngine.MySQL;
+function ConnectionForm({
+  connection,
+  group,
+  url,
+  engine: pickedEngine,
+}: Props) {
+  const pasted = url && connectionFromUrl(url, { name: url.host });
+  const engine =
+    connection?.engine ??
+    pasted?.engine ??
+    pickedEngine ??
+    DatabaseEngine.MySQL;
+  const server = connection && !opensFile(connection) ? connection : pasted;
+  const serverEngine =
+    server?.engine ?? (isFileEngine(engine) ? DatabaseEngine.MySQL : engine);
   const initialValues: FormValues = {
-    name: connection?.name ?? '',
+    name: connection?.name ?? pasted?.name ?? '',
     engine,
     host: server?.host ?? 'localhost',
-    port: server?.port ?? DEFAULTS[serverEngine].port,
-    user: server?.user ?? DEFAULTS[serverEngine].user,
+    port: server?.port ?? SERVER_DEFAULTS[serverEngine].port,
+    user: server?.user ?? SERVER_DEFAULTS[serverEngine].user,
     database: server?.database ?? DEFAULT_POSTGRES_DATABASE,
     ssl: server?.ssl ?? SslMode.Disable,
     color: connection?.color,
-    group: connection?.group,
+    group: connection?.group ?? group,
     ssh: server?.ssh,
     // the stored password is a ciphertext the renderer never sees in clear: left empty, it is kept as it is
-    password: '',
+    password: pasted?.password ?? '',
     file: connection && opensFile(connection) ? connection.file : '',
   };
 
   const { t } = useTranslation();
-  const { configuration, addConnectionToConfig, editConnection } =
-    useConfiguration();
+  const { configuration, editConnection } = useConfiguration();
+  const addConnection = useAddConnection();
   const deletion = useConnectionDeletion();
   const navigate = useNavigate();
   const [form] = Form.useForm<FormValues>();
@@ -203,8 +209,8 @@ function ConnectionForm({ connection }: Props) {
       return;
     }
 
-    const next = DEFAULTS[changed.engine];
-    const previous = Object.values(DEFAULTS).filter((d) => d !== next);
+    const next = SERVER_DEFAULTS[changed.engine];
+    const previous = Object.values(SERVER_DEFAULTS).filter((d) => d !== next);
     // read from the store: the values handed to `onValuesChange` leave out the fields a file engine unmounted
     const port: unknown = form.getFieldValue('port');
     const user: unknown = form.getFieldValue('user');
@@ -214,11 +220,6 @@ function ConnectionForm({ connection }: Props) {
       ...(previous.some((d) => d.user === user) && { user: next.user }),
     });
   };
-
-  // on a first launch there is nowhere to go back to
-  const canCancel =
-    connection !== undefined ||
-    Object.keys(configuration.connections).length > 0;
 
   const browseFile = async (): Promise<void> => {
     const file = await window.config.pickDatabaseFile(
@@ -241,15 +242,7 @@ function ConnectionForm({ connection }: Props) {
       return;
     }
 
-    addConnectionToConfig(formData);
-
-    // the connection is saved under the slug of its name, and that is what the
-    // route reads: `docker (dev)` lives at `/connections/docker-dev`. The
-    // connections here are the ones of before the add, the same set the main
-    // process resolved the slug against.
-    navigate(
-      `/connections/${uniqueSlug(formData.name, Object.keys(configuration.connections))}`
-    );
+    addConnection(formData);
   };
 
   // the fields the URL holds replace the form's, a missing port taking the engine's
@@ -264,7 +257,7 @@ function ConnectionForm({ connection }: Props) {
 
     form.setFieldsValue({
       engine,
-      port: port ?? DEFAULTS[engine].port,
+      port: port ?? SERVER_DEFAULTS[engine].port,
       ...fields,
       ...((typeof name !== 'string' || name.trim() === '') && {
         name: fields.host,
@@ -525,19 +518,15 @@ function ConnectionForm({ connection }: Props) {
 
             <Band>
               <Flex align="center" justify="space-between">
-                {canCancel ? (
-                  <Button
-                    type="text"
-                    size="small"
-                    onClick={() => {
-                      navigate(-1);
-                    }}
-                  >
-                    {t('cancel')}
-                  </Button>
-                ) : (
-                  <span />
-                )}
+                <Button
+                  type="text"
+                  size="small"
+                  onClick={() => {
+                    navigate(-1);
+                  }}
+                >
+                  {t('cancel')}
+                </Button>
 
                 <Flex gap={space.sm}>
                   {connection && (
