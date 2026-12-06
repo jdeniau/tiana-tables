@@ -118,15 +118,18 @@ function answersOf(
 function labelsRequests(
   rows: ReadonlyArray<ResultRow> | null,
   keys: ReadonlyArray<LabelledKey>,
-  rowsAsArray: boolean
+  rowsAsArray: boolean,
+  pinnedCount: number
 ): {
   requests: Array<SelectLabelsRequest>;
   requestsOfKey: Array<Array<number>>;
 } {
-  const chunks: Array<ReadonlyArray<ResultRow>> = [];
+  // the rows inserted from the grid apart, so that the pages after them keep their questions
+  const chunks: Array<ReadonlyArray<ResultRow>> =
+    rows && pinnedCount > 0 ? [rows.slice(0, pinnedCount)] : [];
 
   for (
-    let start = 0;
+    let start = pinnedCount;
     rows && start < rows.length;
     start += TABLE_ROWS_PAGE_SIZE
   ) {
@@ -167,7 +170,9 @@ export function useForeignKeyLabels(
   rows: ReadonlyArray<ResultRow> | null,
   fields: ReadonlyArray<ResultField>,
   rowsAsArray: boolean,
-  displayAfterByTable: DisplayAfterByTable | undefined
+  displayAfterByTable: DisplayAfterByTable | undefined,
+  /** how many rows inserted from the grid lead `rows`, asked apart from the pages */
+  pinnedCount = 0
 ): LabelsByColumn {
   const foreignKeys = useForeignKeysContext();
   const allColumns = useAllColumnsContext();
@@ -197,10 +202,11 @@ export function useForeignKeyLabels(
 
     return {
       keys: labelled,
-      ...labelsRequests(rows, labelled, rowsAsArray),
+      ...labelsRequests(rows, labelled, rowsAsArray, pinnedCount),
     };
   }, [
     rows,
+    pinnedCount,
     fields,
     rowsAsArray,
     displayAfterByTable,

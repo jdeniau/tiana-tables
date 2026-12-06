@@ -70,6 +70,8 @@ the row was deleted, since you loaded it, you are asked whether to reload or
 overwrite instead of silently clobbering. Cells that cannot be written say why
 (no primary key, generated column, binary column).
 
+`Ctrl+I` (`⌘I` on macOS) writes a new row in the side panel, where each column shows what the server will put in it when left alone — its default, `NULL`, the next number — and an empty field is told apart from `NULL`. The inserted row is read back from the server and pinned at the top of the grid until the next reload, wherever the filter and the order would place it.
+
 ## Charts
 
 <img src="docs/screenshots/chart.png" alt="Line chart of a SQL result" width="700" />

@@ -9,6 +9,23 @@ function read(literal: string): unknown {
   return database.prepare(`SELECT ${literal} AS value`).get()?.value;
 }
 
+/** a column as `describeTable` reads it, only what the numbering looks at given */
+function described(
+  Column: string,
+  { Type = 'int', Key = '', Extra = null as string | null } = {}
+) {
+  return {
+    Column,
+    Type,
+    Null: 'NO',
+    Key,
+    Default: null,
+    Extra,
+    Collation: null,
+    Comment: '',
+  };
+}
+
 describe('sqliteDialect', () => {
   it('names a table by its database, each part quoted on its own', () => {
     expect(sqliteDialect.qualify('main', 'orders')).toBe('"main"."orders"');
@@ -108,5 +125,54 @@ describe('sqliteDialect', () => {
       sql: 'SELECT "shipped_at" FROM "main"."shipments" LIMIT 0',
       values: {},
     });
+  });
+
+  it('inserts a row returning it, its values bound', () => {
+    const { write, readBack } = sqliteDialect.insertRow({
+      database: 'main',
+      table: 'orders',
+      values: [
+        { column: 'label', value: 'first' },
+        { column: 'note', value: null },
+      ],
+      primaryKey: ['id'],
+    });
+
+    expect(write).toEqual({
+      sql: 'INSERT INTO "main"."orders" ("label", "note") VALUES (:value0, :value1) RETURNING *',
+      values: { value0: 'first', value1: null },
+    });
+    expect(readBack).toBeUndefined();
+  });
+
+  it('inserts a row of defaults alone', () => {
+    expect(
+      sqliteDialect.insertRow({
+        database: 'main',
+        table: 'orders',
+        values: [],
+        primaryKey: [],
+      }).write.sql
+    ).toBe('INSERT INTO "main"."orders" DEFAULT VALUES RETURNING *');
+  });
+
+  it('numbers a lone INTEGER key, the rowid, and no other', () => {
+    const { autoIncrementColumns } = sqliteDialect;
+
+    expect(
+      autoIncrementColumns([
+        described('id', { Type: 'integer', Key: 'PRI' }),
+        described('label', { Type: 'TEXT' }),
+      ])
+    ).toEqual(['id']);
+    expect(
+      autoIncrementColumns([described('id', { Type: 'INT', Key: 'PRI' })])
+    ).toEqual([]);
+    expect(
+      autoIncrementColumns([
+        described('order_id', { Type: 'INTEGER', Key: 'PRI' }),
+        described('line', { Type: 'INTEGER', Key: 'PRI' }),
+      ])
+    ).toEqual([]);
   });
 });

@@ -89,7 +89,7 @@ import {
   useGridSelection,
 } from './useGridSelection';
 import { useRowsDelete } from './useRowsDelete';
-import { writtenCellFlashStyle } from './writtenCellFlash';
+import { flashCell, writtenCellFlashStyle } from './writtenCellFlash';
 
 const features = tableFeatures({
   // columnOrderingFeature provides `getIsLastColumn`, used to draw the shadow
@@ -195,6 +195,9 @@ interface TableGridProps<R extends ResultRow> {
    */
   panelOpenAtom?: Atom<boolean>;
 
+  /** how many rows inserted from the grid lead `result`: a dashed rule sets them apart */
+  pinnedRowCount?: number;
+
   /** what the row panel asks of the grid on one of its fields */
   ref?: Ref<TableGridHandle>;
 }
@@ -205,6 +208,8 @@ export interface TableGridHandle {
   editCell(rowId: string, columnId: string): void;
   /** opens the context menu at that point, acting on the cell and its row alone */
   openCellMenu(rowId: string, columnId: string, x: number, y: number): void;
+  /** scrolls up to a row just inserted, focuses the grid and flashes the row's cells, as a written cell's */
+  showInsertedRow(rowId: string): void;
 }
 
 /**
@@ -255,6 +260,7 @@ function TableGrid<Row extends ResultRow>({
   onDeleteRows,
   cursorAtom,
   panelOpenAtom,
+  pinnedRowCount = 0,
   ref,
 }: TableGridProps<Row>): ReactElement {
   const { t } = useTranslation();
@@ -447,6 +453,15 @@ function TableGrid<Row extends ResultRow>({
         });
       }
     },
+    showInsertedRow: (rowId) => {
+      if (!scrollElement) {
+        return;
+      }
+
+      scrollElement.scrollTo({ top: 0 });
+      scrollElement.focus({ preventScroll: true });
+      flashRowOnceMounted(scrollElement, rowId);
+    },
   }));
 
   const { selectedRows, selectedValues, copyValues, copyRows, canCopyAs } =
@@ -604,6 +619,7 @@ function TableGrid<Row extends ResultRow>({
               cursorAtom={cursorAtom ?? ownCursorAtom}
               panelOpenAtom={panelOpenAtom ?? PANEL_CLOSED}
               onShowRow={showRow}
+              pinnedRowCount={pinnedRowCount}
             />
           )}
         </StyledTable>
@@ -784,6 +800,7 @@ interface TableBodyProps<Row extends ResultRow> {
   panelOpenAtom: Atom<boolean>;
   /** absent on a grid with no side panel, whose rows have no eye */
   onShowRow: ShowRow<Row> | undefined;
+  pinnedRowCount: number;
 }
 
 // keep the virtualizer in the lowest component possible: it re-renders on
@@ -801,6 +818,7 @@ function TableBody<Row extends ResultRow>({
   cursorAtom,
   panelOpenAtom,
   onShowRow,
+  pinnedRowCount,
 }: TableBodyProps<Row>): ReactElement {
   const { rows } = table.getRowModel();
   const selection = useSelector(table.atoms.rowSelection);
@@ -839,6 +857,16 @@ function TableBody<Row extends ResultRow>({
           />
         );
       })}
+      {pinnedRowCount > 0 && (
+        <tr
+          className="tg-pinned-rule"
+          aria-hidden
+          // over the bottom border of the last pinned row
+          style={{
+            transform: `translateY(${pinnedRowCount * ROW_HEIGHT - 1}px)`,
+          }}
+        />
+      )}
     </StyledTbody>
   );
 }
@@ -1118,6 +1146,15 @@ const ScrollContainer = styled.div`
     height: ${ROW_HEIGHT}px;
   }
 
+  /* later than the rows, so over their pinned cells */
+  .tg-pinned-rule {
+    position: absolute;
+    z-index: 1;
+    width: 100%;
+    border-top: 1px dashed ${commentForeground};
+    pointer-events: none;
+  }
+
   &:focus-visible {
     outline: 1px solid ${accent};
     outline-offset: -1px;
@@ -1334,6 +1371,28 @@ const ResizeHandle = styled.div`
     border-inline-end-color: ${accent};
   }
 `;
+
+/** how many frames a row just inserted may take to mount: the cache and the scroll render it */
+const MOUNT_FRAMES = 10;
+
+/** Flashes the cells of a row once the virtualizer has mounted it. */
+function flashRowOnceMounted(
+  scrollElement: HTMLElement,
+  rowId: string,
+  frames = MOUNT_FRAMES
+): void {
+  const row = scrollElement.querySelector(
+    `tr[data-row-id="${CSS.escape(rowId)}"]`
+  );
+
+  if (row) {
+    row.querySelectorAll<HTMLElement>('.tg-cell').forEach(flashCell);
+  } else if (frames > 0) {
+    requestAnimationFrame(() =>
+      flashRowOnceMounted(scrollElement, rowId, frames - 1)
+    );
+  }
+}
 
 const StyledTbody = styled.tbody`
   display: grid;

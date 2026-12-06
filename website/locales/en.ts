@@ -99,6 +99,7 @@ export default {
   'keyboard.delete': 'Set to NULL, or delete the rows',
   'keyboard.copy': 'Copy the cells or the rows',
   'keyboard.goToId': 'Go to a row by its id',
+  'keyboard.insert': 'Insert a new row',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': 'Clear the selection',
   'keyboard.connection': 'Next connection',

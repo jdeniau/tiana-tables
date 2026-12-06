@@ -20,6 +20,7 @@ export function KeyboardSection(): ReactElement {
     [app('table.contextMenu.delete.shortcut'), 'keyboard.delete'],
     [`${cmdOrCtrl}C`, 'keyboard.copy'],
     [`${ctrl}G`, 'keyboard.goToId'],
+    [`${cmdOrCtrl}I`, 'keyboard.insert'],
     [site('keyboard.escape.key'), 'keyboard.escape'],
     [`${ctrl}Tab`, 'keyboard.connection'],
     [`${alt}← ${alt}→`, 'keyboard.history'],
