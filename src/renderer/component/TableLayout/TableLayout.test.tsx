@@ -798,9 +798,7 @@ describe('inserting a row', () => {
       rows[0].querySelector('.tg-cell')?.hasAttribute('data-written')
     ).toBe(true);
     expect(container.querySelector('.tg-pinned-rule')).not.toBeNull();
-    expect(container.textContent).toContain(
-      '1 row / 1 row · +1 outside the filter'
-    );
+    expect(container.textContent).toContain('1 row / 1 row + 1 inserted row');
   });
 
   test('gives its place to a row opened from the grid', async () => {

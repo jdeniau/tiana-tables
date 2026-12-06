@@ -328,7 +328,8 @@ export default {
   'table.insert.default': 'Default',
   'table.insert.emptyString': 'empty string',
   'table.insert.hint': 'Esc cancels',
-  'table.insert.outsideFilter': '+{count, number} outside the filter',
+  'table.insert.inserted':
+    '+ {count, plural, one {# inserted row} other {# inserted rows}}',
   'table.insert.required': '{count, number} required',
   'table.insert.submit': 'Insert',
   'table.insert.title': 'New row',

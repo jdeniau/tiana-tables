@@ -328,7 +328,8 @@ const fr: Translation = {
   'table.insert.default': 'Défaut',
   'table.insert.emptyString': 'chaîne vide',
   'table.insert.hint': 'Échap annule',
-  'table.insert.outsideFilter': '+{count, number} hors filtre',
+  'table.insert.inserted':
+    '+ {count, plural, one {# ligne insérée} other {# lignes insérées}}',
   'table.insert.required': '{count, number} requis',
   'table.insert.submit': 'Insérer',
   'table.insert.title': 'Nouvelle ligne',
