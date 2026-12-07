@@ -7,11 +7,18 @@ import type { CellDetail } from './CellDetailModal';
 import { type CellWrite, useCellWrite } from './CellWrite';
 
 /** Whether the detail modal would save a NULL in the cell. */
-export function canBeSetNull({ column, rowKey }: CellDetail): boolean {
-  return (
-    getCellEditability(column.detail, rowKey !== null).editable &&
-    column.detail?.nullable === true
+export function canBeSetNull({
+  column,
+  rowKey,
+  isRawQueryResult,
+}: CellDetail): boolean {
+  const { editable } = getCellEditability(
+    column.detail,
+    rowKey !== null,
+    isRawQueryResult
   );
+
+  return editable && column.detail?.nullable === true;
 }
 
 /** The writes that set the cells to NULL, short of those that cannot be or already are. */

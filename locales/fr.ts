@@ -20,6 +20,7 @@ const fr: Translation = {
     ' binary {Lecture seule : une colonne binaire ne peut pas être modifiée comme du texte.}' +
     ' generated {Lecture seule : cette colonne est calculée par le serveur.}' +
     " noPrimaryKey {Lecture seule : aucune clé primaire n'identifie cette ligne.}" +
+    " rawQueryResult {Lecture seule : la modification d'un résultat de requête n'est pas encore prise en charge. Ouvrez la table pour modifier ses lignes.}" +
     " unknownColumn {Lecture seule : cette colonne n'appartient à aucune table de cette base.}" +
     ' other {Lecture seule.}}',
   'cell.detail.serverTime':

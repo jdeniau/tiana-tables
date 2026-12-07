@@ -331,8 +331,12 @@ function buildMenuItems({
   goToId,
   rowsDelete,
 }: MenuItemsParams): MenuProps['items'] {
-  const { column, rowKey } = target;
-  const editable = getCellEditability(column.detail, rowKey !== null).editable;
+  const { column, rowKey, isRawQueryResult } = target;
+  const editable = getCellEditability(
+    column.detail,
+    rowKey !== null,
+    isRawQueryResult
+  ).editable;
   const nullWrites = setNullWrites(cellsNull.details);
   const values = valuesCopy.lines.flat();
 
