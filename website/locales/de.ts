@@ -102,6 +102,7 @@ const de: SiteMessages = {
   'keyboard.copy': 'Zellen oder Zeilen kopieren',
   'keyboard.goToId': 'Zu einer Zeile per id springen',
   'keyboard.insert': 'Eine neue Zeile einfügen',
+  'keyboard.duplicate': 'Die Zeile duplizieren',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': 'Auswahl aufheben',
   'keyboard.connection': 'Nächste Verbindung',

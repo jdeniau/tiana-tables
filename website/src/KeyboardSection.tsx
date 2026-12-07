@@ -21,6 +21,7 @@ export function KeyboardSection(): ReactElement {
     [`${cmdOrCtrl}C`, 'keyboard.copy'],
     [`${ctrl}G`, 'keyboard.goToId'],
     [`${cmdOrCtrl}I`, 'keyboard.insert'],
+    [`${cmdOrCtrl}D`, 'keyboard.duplicate'],
     [site('keyboard.escape.key'), 'keyboard.escape'],
     [`${ctrl}Tab`, 'keyboard.connection'],
     [`${alt}← ${alt}→`, 'keyboard.history'],
