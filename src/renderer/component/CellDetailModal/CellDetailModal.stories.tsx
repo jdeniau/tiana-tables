@@ -70,6 +70,7 @@ function makeDetail(
     value,
     rowByColumn: { id: 1, [column.name]: value },
     rowKey,
+    isQueryResult: false,
     rowIndex: 0,
     rowId: '0',
   };
@@ -379,7 +380,7 @@ export const NullValue: Story = {
   },
 };
 
-// the row of a raw query result: nothing identifies it, so nothing can be written
+// a row of a table without a primary key: nothing identifies it, so nothing can be written
 export const ReadOnlyWithoutPrimaryKey: Story = {
   args: {
     detail: makeDetail(
@@ -387,6 +388,25 @@ export const ReadOnlyWithoutPrimaryKey: Story = {
       'read me',
       null
     ),
+  },
+};
+
+// a column of a table that has a primary key, selected in the SQL editor
+export const ReadOnlyQueryResult: Story = {
+  args: {
+    detail: {
+      ...makeDetail(
+        makeColumn('name', FieldKind.String, makeColumnDetail('name')),
+        'read me',
+        null
+      ),
+      isQueryResult: true,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await body.findByText(/editing a query result is not supported yet/);
   },
 };
 
