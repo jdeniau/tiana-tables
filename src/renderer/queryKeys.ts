@@ -15,6 +15,13 @@ export const queryKeys = {
   ) =>
     [connectionSlug, database, 'tableRows', tableName, firstPageSql] as const,
 
+  /** the columns of a table as the structure page lists them, read by the insert panel */
+  tableStructure: (
+    connectionSlug: string,
+    database: string,
+    tableName: string
+  ) => [connectionSlug, database, 'tableStructure', tableName] as const,
+
   /** the row a foreign key points at, previewed while its value is edited */
   linkedRow: (connectionSlug: string, request: SelectRowRequest | null) =>
     [connectionSlug, request?.database ?? '', 'linkedRow', request] as const,

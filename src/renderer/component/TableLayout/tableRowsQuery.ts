@@ -13,8 +13,13 @@ export const TABLE_ROWS_GC_TIME = 30 * 60 * 1000;
 /** the page does not fetch again the rows its loader fetched while slower loaders ran */
 export const TABLE_ROWS_STALE_TIME = 5 * 1000;
 
-/** one page as the server answered it: its rows and its columns */
-export type TableRowsPage = [Array<ResultRow>, Array<ResultField>];
+/** one page as the server answered it */
+export interface TableRowsPage {
+  rows: Array<ResultRow>;
+  fields: Array<ResultField>;
+  /** on the first page, the rows inserted from the grid since, which a fetch drops */
+  inserted?: Array<ResultRow>;
+}
 
 /** the rows of a table, one page per "load more": started by the route loader, read by `useTableRows` */
 export function tableRowsQuery(
@@ -32,8 +37,13 @@ export function tableRowsQuery(
       page.tableName,
       queryAt(0)
     ),
-    queryFn: ({ pageParam }): Promise<TableRowsPage> =>
-      window.sql.executeQuery<Array<ResultRow>>(queryAt(pageParam)),
+    queryFn: async ({ pageParam }): Promise<TableRowsPage> => {
+      const [rows, fields] = await window.sql.executeQuery<Array<ResultRow>>(
+        queryAt(pageParam)
+      );
+
+      return { rows, fields };
+    },
     initialPageParam: 0,
     getNextPageParam: (_lastPage, pages) => pages.length * TABLE_ROWS_PAGE_SIZE,
     gcTime: TABLE_ROWS_GC_TIME,

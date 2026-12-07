@@ -223,7 +223,10 @@ describe('load more', () => {
 
 describe('back on a table seen before', () => {
   test('shows the rows loaded at once, then fetches every page again behind them', async () => {
+    const secondPage = [[{ id: 3, name: 'c' }], FIELDS];
+
     await render();
+    executeQuery.mockResolvedValueOnce(secondPage);
     await clickLoadMore();
     act(() => unmount());
     container.remove();
@@ -231,11 +234,13 @@ describe('back on a table seen before', () => {
 
     executeQuery.mockClear();
     let answer: (value: unknown) => void = () => {};
-    executeQuery.mockReturnValueOnce(
-      new Promise((resolve) => {
-        answer = resolve;
-      })
-    );
+    executeQuery
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      )
+      .mockResolvedValueOnce(secondPage);
 
     await render();
 
@@ -696,5 +701,156 @@ describe('go to id', () => {
     expect(modalOpen()).toBe(false);
     expect(entries).toContain('Filter');
     expect(entries).not.toContainEqual(expect.stringMatching(/^Go to id/));
+  });
+});
+
+describe('inserting a row', () => {
+  mountRows();
+
+  const insertRow = vi.fn();
+
+  beforeEach(() => {
+    insertRow.mockReset();
+    insertRow.mockResolvedValue({ fields: FIELDS, row: { id: 7, name: 'z' } });
+    window.sql = {
+      executeQuery,
+      insertRow,
+      getTableStructure: async () => [
+        [
+          {
+            Column: 'id',
+            Type: 'int',
+            Null: 'NO',
+            Key: 'PRI',
+            Default: null,
+            Extra: 'auto_increment',
+            Collation: null,
+            Comment: '',
+            References: null,
+          },
+          {
+            Column: 'name',
+            Type: 'varchar(20)',
+            Null: 'NO',
+            Key: '',
+            Default: null,
+            Extra: '',
+            Collation: null,
+            Comment: '',
+            References: null,
+          },
+        ],
+        [],
+      ],
+    } as unknown as typeof window.sql;
+  });
+
+  const panel = (): Element | null =>
+    container.querySelector('aside[aria-label="New row"]');
+
+  const grid = (): Element =>
+    container.querySelector('[tabindex="0"]') as Element;
+
+  async function pressCtrl(key: string, target: Element): Promise<void> {
+    await act(async () => {
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key,
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    });
+  }
+
+  test('Ctrl+I in the grid opens the new row, and the row inserted leads the grid, selected', async () => {
+    await render();
+
+    await pressCtrl('i', grid());
+    const name = panel()?.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="name"]'
+    );
+
+    if (!name) {
+      throw new Error('No field for "name"');
+    }
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value'
+      )?.set?.call(name, 'z');
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await pressCtrl('Enter', name);
+
+    expect(insertRow).toHaveBeenCalledExactlyOnceWith({
+      database: 'shop',
+      table: 'items',
+      values: [{ column: 'name', value: 'z' }],
+      primaryKey: ['id'],
+    });
+    expect(panel()).toBeNull();
+
+    const rows = [...container.querySelectorAll('tr[data-row-id]')];
+    expect(rows.map((row) => row.getAttribute('data-row-id'))).toEqual([
+      '7',
+      '1',
+    ]);
+    expect(rows[0].hasAttribute('data-selected')).toBe(true);
+    expect(
+      rows[0].querySelector('.tg-cell')?.hasAttribute('data-written')
+    ).toBe(true);
+    expect(container.querySelector('.tg-pinned-rule')).not.toBeNull();
+    expect(container.textContent).toContain('1 row / 1 row + 1 inserted row');
+  });
+
+  test('gives its place to a row opened from the grid', async () => {
+    await render();
+    await pressCtrl('i', grid());
+
+    await click(
+      container.querySelector<HTMLElement>('tr button[aria-pressed]')
+    );
+
+    expect(panel()).toBeNull();
+    expect(container.querySelector('aside')).not.toBeNull();
+  });
+
+  test('is not opened by a key pressed in a menu of the grid', async () => {
+    window.clipboard = {
+      readText: async () => '',
+    } as unknown as typeof window.clipboard;
+    await render();
+
+    act(() => {
+      [...container.querySelectorAll('td')]
+        .find((td) => td.textContent === 'a')
+        ?.dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, clientX: 10 })
+        );
+    });
+    const menuItem = document.querySelector('[role="menuitem"]');
+
+    if (!menuItem) {
+      throw new Error('No context menu');
+    }
+
+    await pressCtrl('i', menuItem);
+
+    expect(panel()).toBeNull();
+  });
+
+  test('opens from the button beside the count', async () => {
+    await render();
+
+    await click(
+      [...container.querySelectorAll('button')].find((button) =>
+        button.textContent?.startsWith('Row')
+      )
+    );
+
+    expect(panel()).not.toBeNull();
   });
 });

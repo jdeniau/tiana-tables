@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { mysqlDialect } from '.';
 
+/** a column as `describeTable` reads it, only what the numbering looks at given */
+function described(
+  Column: string,
+  { Type = 'int', Key = '', Extra = null as string | null } = {}
+) {
+  return {
+    Column,
+    Type,
+    Null: 'NO',
+    Key,
+    Default: null,
+    Extra,
+    Collation: null,
+    Comment: '',
+  };
+}
+
 describe('mysqlDialect', () => {
   it('names a table by its database, each part quoted on its own', () => {
     expect(mysqlDialect.qualify('my-db', 'a.b')).toBe('`my-db`.`a.b`');
@@ -152,5 +169,17 @@ describe('mysqlDialect', () => {
       sql: 'SELECT `publie_le` FROM `tiana_dev`.`article` LIMIT 0',
       values: {},
     });
+  });
+
+  it('numbers the AUTO_INCREMENT column', () => {
+    expect(
+      mysqlDialect.autoIncrementColumns([
+        described('id', { Key: 'PRI', Extra: 'auto_increment' }),
+        described('modifie_le', {
+          Extra: 'on update current_timestamp()',
+        }),
+        described('label'),
+      ])
+    ).toEqual(['id']);
   });
 });

@@ -1,6 +1,7 @@
 import { DatabaseEngine } from '../../engine';
 import { MAX_LABEL_LENGTH } from '../../selectLabels';
 import { toHexDigits } from '../hex';
+import { insertClause } from '../insertClause';
 import {
   keysInClause,
   primaryKeyClause,
@@ -43,6 +44,24 @@ export const postgresDialect: Dialect = {
   metadata: postgresMetadata,
 
   guardedUpdate: postgresGuardedUpdate,
+
+  // the row comes back as stored, its defaults and its serial filled
+  insertRow: ({ database, table, values }) => {
+    const clause = insertClause(values, escapeIdentifier, 'DEFAULT VALUES');
+
+    return {
+      write: {
+        sql: `INSERT INTO ${qualify(database, table)} ${clause.sql} RETURNING *`,
+        values: clause.values,
+      },
+    };
+  },
+
+  // a `serial` is a default, `nextval(…)`: only an identity has none
+  autoIncrementColumns: (columns) =>
+    columns
+      .filter(({ Extra }) => Extra?.endsWith('AS IDENTITY'))
+      .map(({ Column }) => Column),
 
   // no `LIMIT` on a `DELETE` here: the primary key targets one row each
   deleteRows: ({ database, table, rows }) => {

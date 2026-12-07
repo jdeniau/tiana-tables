@@ -30,6 +30,7 @@ import {
   ResultOrError,
   encodeError,
 } from './errorSerializer';
+import { type InsertedRow, insertRowRequestSchema } from './insertRow';
 import { type SelectedLabels, selectLabelsRequestSchema } from './selectLabels';
 import { type SelectedRow, selectRowRequestSchema } from './selectRow';
 import { SslMode } from './sslMode';
@@ -104,6 +105,7 @@ class ConnectionStack {
     [SQL_CHANNEL.GET_TABLE_STRUCTURE]: this.getTableStructure,
     [SQL_CHANNEL.GET_SERVER_TIME_ZONE]: this.getServerTimeZone,
     [SQL_CHANNEL.UPDATE_CELL]: this.updateCell,
+    [SQL_CHANNEL.INSERT_ROW]: this.insertRow,
     [SQL_CHANNEL.DELETE_ROWS]: this.deleteRows,
     [SQL_CHANNEL.SELECT_ROW]: this.selectRow,
     [SQL_CHANNEL.COUNT_ROWS]: this.countRows,
@@ -299,6 +301,46 @@ class ConnectionStack {
         guarded.outcomeOfWrite(written) ??
         guarded.outcomeOfReadBack(written, await this.#answer(guarded.readBack))
       );
+    });
+  }
+
+  /**
+   * Insert one row, and answer it as the server stored it: its defaults, its
+   * generated key and its types filled, which the typed values do not tell.
+   */
+  async insertRow(request: unknown): ResultOrError<InsertedRow> {
+    // a malformed request is our bug, thrown rather than encoded as the server's answer
+    const parsed = insertRowRequestSchema.parse(request);
+
+    return this.#ask(async () => {
+      const insert = this.#dialect().insertRow(parsed);
+      const [written, fields] = await this.#send(
+        insert.write.sql,
+        false,
+        insert.write.values
+      );
+
+      if (!isWriteResult(written)) {
+        return { fields, row: written[0] ?? null };
+      }
+
+      invariant(insert.readBack, 'An INSERT answering no row is read back');
+
+      const readBack = insert.readBack(written);
+
+      if (!readBack) {
+        return { fields: [], row: null };
+      }
+
+      const [rows, readFields] = await this.#send(
+        readBack.sql,
+        false,
+        readBack.values
+      );
+
+      invariant(!isWriteResult(rows), 'A SELECT answers rows');
+
+      return { fields: readFields, row: rows[0] ?? null };
     });
   }
 

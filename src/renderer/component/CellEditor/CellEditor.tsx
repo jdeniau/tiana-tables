@@ -11,13 +11,18 @@ import { EditorKind, resolveEditorKind } from './editorKind';
 const JSON_EDITOR_HEIGHT = 320;
 
 interface CellEditorProps {
-  column: ColumnDetail;
+  column: Pick<ColumnDetail, 'name' | 'allowedValues' | 'multiValued'>;
   /** the type of the field, which decides the editor wherever it can */
   fieldKind: FieldKind;
   value: EditableValue;
   onChange: (value: EditableValue) => void;
   /** true while the cell is set to NULL, or while a save is in flight */
   disabled: boolean;
+  /** shown while the value is empty, where the editor can show one */
+  placeholder?: string;
+  autoFocus?: boolean;
+  /** one field among others: small, a short text box, JSON as text, and no note on the time zone */
+  compact?: boolean;
 }
 
 /**
@@ -33,10 +38,17 @@ export default function CellEditor({
   value,
   onChange,
   disabled,
+  placeholder,
+  autoFocus,
+  compact = false,
 }: CellEditorProps) {
   const { t } = useTranslation();
   const { serverZone } = useDateDisplay();
-  const kind = resolveEditorKind(column, fieldKind);
+  const resolved = resolveEditorKind(column, fieldKind);
+  // a Monaco editor per JSON column would stack 320 px boxes among the fields
+  const kind =
+    compact && resolved === EditorKind.Json ? EditorKind.Text : resolved;
+  const size = compact ? 'small' : undefined;
 
   const enumValues = column.allowedValues.map((allowed) => ({
     value: allowed,
@@ -51,7 +63,11 @@ export default function CellEditor({
       return (
         <Select
           style={{ width: '100%' }}
+          size={size}
+          aria-label={column.name}
+          autoFocus={autoFocus}
           disabled={disabled}
+          placeholder={placeholder}
           showSearch
           options={enumValues}
           value={value.isNull ? undefined : value.text}
@@ -63,8 +79,12 @@ export default function CellEditor({
       return (
         <Select
           style={{ width: '100%' }}
+          size={size}
+          aria-label={column.name}
+          autoFocus={autoFocus}
           mode="multiple"
           disabled={disabled}
+          placeholder={placeholder}
           allowClear
           options={enumValues}
           // a SET is stored as its members joined by commas, and a member
@@ -84,6 +104,9 @@ export default function CellEditor({
       // `dateTimeText`)
       const input = (
         <Input
+          size={size}
+          aria-label={column.name}
+          autoFocus={autoFocus}
           type={withTime ? 'datetime-local' : 'date'}
           // without it the input hides the seconds, and a DATETIME has them
           step={withTime ? 1 : undefined}
@@ -100,7 +123,7 @@ export default function CellEditor({
       );
 
       // a date has no time to be in a zone; a date-time is edited in the server's, whichever the grid shows it in
-      return withTime ? (
+      return withTime && !compact ? (
         <Flex vertical gap="small">
           <Alert
             type="info"
@@ -120,7 +143,11 @@ export default function CellEditor({
       return (
         <InputNumber
           style={{ width: '100%' }}
+          size={size}
+          aria-label={column.name}
+          autoFocus={autoFocus}
           disabled={disabled}
+          placeholder={placeholder}
           // stringMode keeps a BIGINT or a DECIMAL exact: antd hands back the
           // digits that were typed instead of a rounded JavaScript number
           stringMode
@@ -142,10 +169,16 @@ export default function CellEditor({
     case EditorKind.Text:
       return (
         <Input.TextArea
+          size={size}
+          aria-label={column.name}
+          autoFocus={autoFocus}
           disabled={disabled}
+          placeholder={placeholder}
           value={value.isNull ? '' : value.text}
           onChange={(event) => setText(event.target.value)}
-          autoSize={{ minRows: 8, maxRows: 20 }}
+          autoSize={
+            compact ? { minRows: 1, maxRows: 6 } : { minRows: 8, maxRows: 20 }
+          }
         />
       );
   }

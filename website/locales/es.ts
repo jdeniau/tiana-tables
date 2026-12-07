@@ -101,6 +101,7 @@ const es: SiteMessages = {
   'keyboard.delete': 'Poner a NULL, o eliminar las filas',
   'keyboard.copy': 'Copiar las celdas o las filas',
   'keyboard.goToId': 'Ir a una fila por su id',
+  'keyboard.insert': 'Insertar una fila nueva',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': 'Quitar la selección',
   'keyboard.connection': 'Conexión siguiente',

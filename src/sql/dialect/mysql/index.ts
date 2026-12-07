@@ -11,6 +11,7 @@ import {
 import type { Dialect } from '../types';
 import { escapeIdentifier } from './escapeIdentifier';
 import { mysqlGuardedUpdate } from './guardedUpdate';
+import { mysqlInsertRow } from './insertRow';
 import { mysqlMetadata } from './metadata';
 
 function qualify(databaseName: string, tableName: string): string {
@@ -53,6 +54,13 @@ export const mysqlDialect: Dialect = {
   metadata: mysqlMetadata,
 
   guardedUpdate: mysqlGuardedUpdate,
+
+  insertRow: mysqlInsertRow,
+
+  autoIncrementColumns: (columns) =>
+    columns
+      .filter(({ Extra }) => /\bauto_increment\b/i.test(Extra ?? ''))
+      .map(({ Column }) => Column),
 
   // the `LIMIT` bounds the blast radius of a key that matches more than its row, as on the guarded write
   deleteRows: ({ database, table, rows }) => {

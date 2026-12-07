@@ -144,15 +144,18 @@ const handed: Array<LabelsByColumn> = [];
 function LabelledGrid({
   result,
   displayAfterByTable,
+  pinnedCount,
 }: {
   result: Array<ResultRow>;
   displayAfterByTable: DisplayAfterByTable | undefined;
+  pinnedCount: number;
 }) {
   const labels = useForeignKeyLabels(
     result,
     FIELDS,
     false,
-    displayAfterByTable
+    displayAfterByTable,
+    pinnedCount
   );
   handed.push(labels);
 
@@ -174,6 +177,7 @@ async function render(
     displayAfterByTable = {} as DisplayAfterByTable | null,
     client = queryClient(),
     shift = null as ZoneShift | null,
+    pinnedCount = 0,
   } = {}
 ): Promise<void> {
   await act(async () => {
@@ -209,6 +213,7 @@ async function render(
                       <LabelledGrid
                         result={result}
                         displayAfterByTable={displayAfterByTable ?? undefined}
+                        pinnedCount={pinnedCount}
                       />
                     </DateDisplayContext>
                   </AllColumnsContextProvider>
@@ -268,6 +273,20 @@ describe('the labels of the foreign keys', () => {
       ['article', 30],
       ['article', 30],
     ]);
+  });
+
+  test('a row inserted from the grid is asked alone, the pages after it keeping their questions', async () => {
+    const client = queryClient();
+    await render(rows(150), { client });
+    selectLabels.mockClear();
+
+    await render([{ id: 999, article_une_id: 42 }, ...rows(150)], {
+      client,
+      pinnedCount: 1,
+    });
+
+    expect(selectLabels.mock.calls.map(([{ keys }]) => keys)).toEqual([[42]]);
+    expect(labelOf(999, 1)).toBe('Article 42');
   });
 
   test('pages holding the same keys share one query', async () => {
