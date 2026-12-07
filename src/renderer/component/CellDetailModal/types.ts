@@ -14,7 +14,7 @@ export interface CellDetail {
    */
   rowKey: Array<PrimaryKeyPart> | null;
   /** a cell of a raw query result, whose row key is `null` whatever its table holds */
-  isQueryResult: boolean;
+  isRawQueryResult: boolean;
   /** where the row sits in the loaded result, to refresh it after a write */
   rowIndex: number;
   /** the id the grid knows the row by, to flash the cell once written */

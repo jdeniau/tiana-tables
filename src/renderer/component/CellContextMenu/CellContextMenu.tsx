@@ -331,11 +331,11 @@ function buildMenuItems({
   goToId,
   rowsDelete,
 }: MenuItemsParams): MenuProps['items'] {
-  const { column, rowKey, isQueryResult } = target;
+  const { column, rowKey, isRawQueryResult } = target;
   const editable = getCellEditability(
     column.detail,
     rowKey !== null,
-    isQueryResult
+    isRawQueryResult
   ).editable;
   const nullWrites = setNullWrites(cellsNull.details);
   const values = valuesCopy.lines.flat();

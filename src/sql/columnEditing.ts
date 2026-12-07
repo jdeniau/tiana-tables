@@ -3,7 +3,7 @@ import type { ColumnDetail } from './dialect/metadata';
 /** Why a cell cannot be written. Doubles as the ICU selector of its message. */
 export enum NotEditableReason {
   /** a cell of a raw query result, which no write traces back to a row of a table yet */
-  QueryResult = 'queryResult',
+  RawQueryResult = 'rawQueryResult',
   /** no row in the schema describes the column */
   UnknownColumn = 'unknownColumn',
   /** raw bytes, which a text editor would corrupt rather than edit */
@@ -22,10 +22,10 @@ const EDITABLE: CellEditability = { editable: true };
 export function getCellEditability(
   column: ColumnDetail | undefined,
   hasPrimaryKey: boolean,
-  isQueryResult: boolean
+  isRawQueryResult: boolean
 ): CellEditability {
-  if (isQueryResult) {
-    return { editable: false, reason: NotEditableReason.QueryResult };
+  if (isRawQueryResult) {
+    return { editable: false, reason: NotEditableReason.RawQueryResult };
   }
 
   if (!hasPrimaryKey) {

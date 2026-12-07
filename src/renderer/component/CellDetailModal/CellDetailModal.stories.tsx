@@ -70,7 +70,7 @@ function makeDetail(
     value,
     rowByColumn: { id: 1, [column.name]: value },
     rowKey,
-    isQueryResult: false,
+    isRawQueryResult: false,
     rowIndex: 0,
     rowId: '0',
   };
@@ -392,7 +392,7 @@ export const ReadOnlyWithoutPrimaryKey: Story = {
 };
 
 // a column of a table that has a primary key, selected in the SQL editor
-export const ReadOnlyQueryResult: Story = {
+export const ReadOnlyRawQueryResult: Story = {
   args: {
     detail: {
       ...makeDetail(
@@ -400,7 +400,7 @@ export const ReadOnlyQueryResult: Story = {
         'read me',
         null
       ),
-      isQueryResult: true,
+      isRawQueryResult: true,
     },
   },
   play: async ({ canvasElement }) => {

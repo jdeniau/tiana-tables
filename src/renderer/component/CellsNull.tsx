@@ -10,12 +10,12 @@ import { type CellWrite, useCellWrite } from './CellWrite';
 export function canBeSetNull({
   column,
   rowKey,
-  isQueryResult,
+  isRawQueryResult,
 }: CellDetail): boolean {
   const { editable } = getCellEditability(
     column.detail,
     rowKey !== null,
-    isQueryResult
+    isRawQueryResult
   );
 
   return editable && column.detail?.nullable === true;

@@ -60,7 +60,7 @@ export default function CellDetailForm({
   const editability = getCellEditability(
     columnDetail,
     detail.rowKey !== null,
-    detail.isQueryResult
+    detail.isRawQueryResult
   );
   const linkedRow = useLinkedRow(detail, edited, editability.editable);
 

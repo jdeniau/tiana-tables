@@ -18,7 +18,7 @@ export default {
     ' binary {Read-only: a binary column cannot be edited as text.}' +
     ' generated {Read-only: this column is computed by the server.}' +
     ' noPrimaryKey {Read-only: no primary key identifies this row.}' +
-    ' queryResult {Read-only: editing a query result is not supported yet. Open the table to edit its rows.}' +
+    ' rawQueryResult {Read-only: editing a query result is not supported yet. Open the table to edit its rows.}' +
     ' unknownColumn {Read-only: this column belongs to no table of this database.}' +
     ' other {Read-only.}}',
   // `zone` is `none` outside a connection

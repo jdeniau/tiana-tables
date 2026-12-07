@@ -760,7 +760,7 @@ function cellDetailOf<Row extends ResultRow>(
     // a raw query result is a list of values, with no column to read a key from
     // TODO later: handle raw query with possible primary key columns (e.g. `SELECT id, name FROM table`) and use them to identify the row
     rowKey: rowsAsArray ? null : buildRowKey(row.original, primaryKeys),
-    isQueryResult: rowsAsArray,
+    isRawQueryResult: rowsAsArray,
     rowIndex: row.index,
     rowId: row.id,
   };

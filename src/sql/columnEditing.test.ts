@@ -56,17 +56,17 @@ describe('getCellEditability', () => {
   });
 
   // the raw query result passes no key: it must not read as a table without one
-  it('refuses a cell of a query result before it looks at the key', () => {
+  it('refuses a cell of a raw query result before it looks at the key', () => {
     expect(getCellEditability(makeColumn(), false, true)).toEqual({
       editable: false,
-      reason: NotEditableReason.QueryResult,
+      reason: NotEditableReason.RawQueryResult,
     });
   });
 
-  it('refuses a cell of a query result whatever its column', () => {
+  it('refuses a cell of a raw query result whatever its column', () => {
     expect(getCellEditability(undefined, true, true)).toEqual({
       editable: false,
-      reason: NotEditableReason.QueryResult,
+      reason: NotEditableReason.RawQueryResult,
     });
   });
 
