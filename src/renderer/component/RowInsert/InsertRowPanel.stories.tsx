@@ -51,6 +51,7 @@ const STRUCTURE: Array<TableStructureRow> = [
     Default: 'NULL',
     Extra: 'VIRTUAL GENERATED',
   }),
+  column('empreinte', 'varbinary(16)', { Null: 'YES', Default: 'NULL' }),
 ];
 
 /** the kinds that pick an editor other than a text box */
@@ -85,6 +86,7 @@ const detail = (
 const DETAILS: Record<string, Partial<ColumnDetail>> = {
   statut: { allowedValues: ['brouillon', 'relu', 'publie'] },
   longueur: { generated: true },
+  empreinte: { binary: true },
 };
 
 const COLUMNS: Array<ColumnDetail> = [
@@ -328,5 +330,65 @@ export const EscapeCloses: Story = {
 
     pressEscape();
     expect(args.onClose).toHaveBeenCalled();
+  },
+};
+
+/**
+ * A duplicate opens on the values of its row, the server's numbering and computing aside,
+ * the focus on the one it would refuse; bytes are not copied, and say so.
+ */
+export const Duplicate: Story = {
+  args: {
+    source: {
+      id: 42,
+      titre: 'Le Fil',
+      slug: 'le-fil',
+      statut: 'publie',
+      auteur_id: 4,
+      chapo: null,
+      vues: 120,
+      publie_le: '2026-11-30 10:12:00',
+      longueur: 6,
+      empreinte: new Uint8Array([0xca, 0xfe]),
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const slug = await waitFor(() => fieldOf(canvasElement, 'slug'));
+
+    await waitFor(() => expect(slug).toHaveFocus());
+    expect(slug).toHaveValue('le-fil');
+    expect(fieldOf(canvasElement, 'titre')).toHaveValue('Le Fil');
+    expect(
+      within(lineOf(canvasElement, 'id')).getByRole('checkbox', {
+        name: 'Default',
+      })
+    ).toBeChecked();
+    expect(
+      within(lineOf(canvasElement, 'chapo')).getByRole('checkbox', {
+        name: 'Set to NULL',
+      })
+    ).toBeChecked();
+    expect(lineOf(canvasElement, 'empreinte').textContent).toContain(
+      'varbinary(16) · not copied'
+    );
+    // the label of the key copied, as the grid shows it
+    await waitFor(() => expect(canvas.getByText('Author 4')).toBeTruthy());
+
+    await userEvent.clear(slug);
+    await userEvent.type(slug, 'le-fil-2');
+    await userEvent.keyboard('{Control>}{Enter}{/Control}');
+
+    await waitFor(() =>
+      expect(args.onInsert).toHaveBeenCalledWith([
+        { column: 'titre', value: 'Le Fil' },
+        { column: 'slug', value: 'le-fil-2' },
+        { column: 'statut', value: 'publie' },
+        { column: 'auteur_id', value: '4' },
+        { column: 'chapo', value: null },
+        { column: 'vues', value: '120' },
+        { column: 'publie_le', value: '2026-11-30 10:12:00' },
+      ])
+    );
   },
 };

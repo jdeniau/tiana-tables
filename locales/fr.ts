@@ -364,6 +364,7 @@ const fr: Translation = {
   'table.insert.type.enum':
     'enum · {count, plural, one {# valeur} other {# valeurs}}',
   'table.insert.type.generated': 'généré',
+  'table.insert.type.notCopied': 'non copié',
   'table.insert.type.required': 'requis',
   'table.insert.type.unique': 'unique',
   'table.rowDetail.close': 'Fermer le panneau de la ligne',

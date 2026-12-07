@@ -365,6 +365,7 @@ export default {
   'table.insert.type.enum':
     'enum · {count, plural, one {# value} other {# values}}',
   'table.insert.type.generated': 'generated',
+  'table.insert.type.notCopied': 'not copied',
   'table.insert.type.required': 'required',
   'table.insert.type.unique': 'unique',
   'table.rowDetail.close': 'Close the row panel',
