@@ -56,6 +56,7 @@ import {
   space,
   supportForeground,
 } from '../theme';
+import { isCmdOrCtrlKey } from '../utils/isCmdOrCtrlKey';
 import Cell from './Cell';
 import CellContextMenu, { type CellMenuTarget } from './CellContextMenu';
 import CellDetailModal, { CellDetail } from './CellDetailModal';
@@ -112,6 +113,9 @@ const NO_TABLE_STATE = (): Record<string, never> => ({});
 const EMPTY_DATA: Array<ResultRow> = [];
 
 const PANEL_CLOSED = createAtom(false);
+
+/** pressed with Ctrl (⌘ on macOS) in the grid, the key that duplicates the lead row */
+const DUPLICATE_KEY = 'd';
 
 /** TanStack's values, as `getIsSorted()` answers */
 enum SortDirection {
@@ -182,6 +186,12 @@ interface TableGridProps<R extends ResultRow> {
    * Providing it, with `selectionAtom`, is what lets the context menu and the Delete key delete the selected rows, after a confirmation.
    */
   onDeleteRows?: (rowKeys: Array<Array<PrimaryKeyPart>>) => Promise<void>;
+
+  /**
+   * Opens a new row on the values of `row`.
+   * Providing it is what gives the context menu its "Duplicate row" entry, and Ctrl+D (⌘D) on the lead row.
+   */
+  onDuplicateRow?: (row: ResultRow, rowId: string) => void;
 
   /**
    * Where the next gestures start from, its lead being the row the side panel shows.
@@ -258,6 +268,7 @@ function TableGrid<Row extends ResultRow>({
   selectionAtom,
   onCopied,
   onDeleteRows,
+  onDuplicateRow,
   cursorAtom,
   panelOpenAtom,
   pinnedRowCount = 0,
@@ -425,6 +436,17 @@ function TableGrid<Row extends ResultRow>({
     }
   };
 
+  const duplicateLeadRow = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const { leadId } = (cursorAtom ?? ownCursorAtom).get();
+    const row =
+      leadId === null ? undefined : table.getRowModel().rowsById[leadId];
+
+    if (row && onDuplicateRow) {
+      event.preventDefault();
+      onDuplicateRow(row.original, row.id);
+    }
+  };
+
   useImperativeHandle(ref, () => ({
     editCell: (rowId, columnId) => {
       const cell = cellAt(rowId, columnId);
@@ -520,6 +542,8 @@ function TableGrid<Row extends ResultRow>({
           // a link or a button focused in the grid keeps its own Enter
           if (event.key === 'Enter' && event.target === event.currentTarget) {
             openLeadCell(event);
+          } else if (isCmdOrCtrlKey(event, DUPLICATE_KEY)) {
+            duplicateLeadRow(event);
           } else {
             handleKeyDown?.(event);
           }
@@ -667,6 +691,18 @@ function TableGrid<Row extends ResultRow>({
             shortcut: menuOnCells,
             onAsk: setPendingNullWrites,
           }}
+          rowDuplicate={
+            onDuplicateRow && menuTarget
+              ? {
+                  shortcut:
+                    !menuTarget.alone &&
+                    (cursorAtom ?? ownCursorAtom).get().leadId ===
+                      menuTarget.rowId,
+                  onDuplicate: () =>
+                    onDuplicateRow(menuTarget.rowByColumn, menuTarget.rowId),
+                }
+              : undefined
+          }
           rowsDelete={
             menuRowKeys
               ? {

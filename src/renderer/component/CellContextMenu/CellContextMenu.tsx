@@ -70,6 +70,14 @@ interface CellsNullMenu {
   onAsk: (writes: ReadonlyArray<CellWrite>) => void;
 }
 
+/** How the menu duplicates the row it was opened on. */
+interface RowDuplicateMenu {
+  /** whether Ctrl+D duplicates it too: it is the lead row of the grid */
+  shortcut: boolean;
+  /** opens the new row on its values, which does the inserting */
+  onDuplicate: () => void;
+}
+
 /** How the menu deletes the selected rows, or those holding the selected cells. */
 interface RowsDeleteMenu {
   count: number;
@@ -85,6 +93,8 @@ interface CellContextMenuProps {
   valuesCopy: ValuesCopyMenu;
   rowsCopy: RowsCopyMenu;
   cellsNull: CellsNullMenu;
+  /** absent where no row can be inserted: a raw query result */
+  rowDuplicate?: RowDuplicateMenu;
   /** absent where the rows cannot be deleted: a raw query result, a row nothing identifies */
   rowsDelete?: RowsDeleteMenu;
   onClose: () => void;
@@ -102,7 +112,7 @@ interface CellContextMenuProps {
 /**
  * The menu a secondary click on a body cell opens: edit the cell, set the
  * cells to `NULL`, copy their values, the row or the selected rows, filter on
- * the cell's column, delete the selected rows.
+ * the cell's column, duplicate its row, delete the selected rows.
  *
  * It lives outside the virtualized body: a single antd component for the whole
  * grid, never one per cell (see the performance note on `TableGrid`).
@@ -118,6 +128,7 @@ export default function CellContextMenu({
   valuesCopy,
   rowsCopy,
   cellsNull,
+  rowDuplicate,
   rowsDelete,
   onClose,
   onFilterChange,
@@ -210,6 +221,7 @@ export default function CellContextMenu({
             onGoToId();
           },
         },
+        rowDuplicate,
         rowsDelete,
       })
     : undefined;
@@ -314,10 +326,11 @@ interface MenuItemsParams {
     | undefined;
   /** absent where the rows have no primary key to go to */
   goToId: { onClick: () => void } | undefined;
+  rowDuplicate: RowDuplicateMenu | undefined;
   rowsDelete: RowsDeleteMenu | undefined;
 }
 
-/** The entries in four groups: writing the cells, copying them, the row or the selected rows, filtering on the cell or going to an id, deleting the rows. */
+/** The entries in four groups: writing the cells, copying them, the row or the selected rows, filtering on the cell or going to an id, duplicating or deleting the rows. */
 function buildMenuItems({
   dialect,
   target,
@@ -329,6 +342,7 @@ function buildMenuItems({
   copyRowsItems,
   filter,
   goToId,
+  rowDuplicate,
   rowsDelete,
 }: MenuItemsParams): MenuProps['items'] {
   const { column, rowKey, isRawQueryResult } = target;
@@ -406,17 +420,32 @@ function buildMenuItems({
     });
   }
 
+  if (rowDuplicate || rowsDelete) {
+    items.push({ type: 'divider' });
+  }
+
+  if (rowDuplicate) {
+    items.push({
+      key: 'duplicate',
+      label: t('table.contextMenu.duplicate'),
+      extra: rowDuplicate.shortcut && (
+        <KeyboardShortcut
+          modifier={ShortcutModifier.CmdOrCtrl}
+          pressedKey="d"
+        />
+      ),
+      onClick: rowDuplicate.onDuplicate,
+    });
+  }
+
   if (rowsDelete) {
-    items.push(
-      { type: 'divider' },
-      {
-        key: 'delete',
-        danger: true,
-        label: t('table.contextMenu.delete', { count: rowsDelete.count }),
-        extra: rowsDelete.shortcut && t('table.contextMenu.delete.shortcut'),
-        onClick: rowsDelete.onDelete,
-      }
-    );
+    items.push({
+      key: 'delete',
+      danger: true,
+      label: t('table.contextMenu.delete', { count: rowsDelete.count }),
+      extra: rowsDelete.shortcut && t('table.contextMenu.delete.shortcut'),
+      onClick: rowsDelete.onDelete,
+    });
   }
 
   return items;

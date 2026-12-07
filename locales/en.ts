@@ -325,6 +325,7 @@ export default {
   'table.contextMenu.delete':
     '{count, plural, one {Delete row…} other {Delete # rows…}}',
   'table.contextMenu.delete.shortcut': 'Del',
+  'table.contextMenu.duplicate': 'Duplicate row…',
   'table.contextMenu.edit': '{editable, select, true {Edit…} other {View…}}',
   'table.contextMenu.edit.shortcut': 'Enter / Double-click',
   'table.contextMenu.edit.doubleClick': 'Double-click',

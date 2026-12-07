@@ -23,8 +23,10 @@ import { useAllColumnsContext } from '../../../contexts/AllColumnsContext';
 import { useTranslation } from '../../../i18n';
 import type { InsertedValue } from '../../../sql/insertRow';
 import { FieldKind } from '../../../sql/resultField';
+import type { ResultRow } from '../../../sql/types';
 import { useDialect } from '../../hooks/useDialect';
 import { usePanelSize } from '../../hooks/usePanelSize';
+import { isCmdOrCtrlKey } from '../../utils/isCmdOrCtrlKey';
 import GoToIdModal from '../CellContextMenu/GoToIdModal';
 import DateDisplaySwitch from '../DateDisplaySwitch';
 import { KeyboardShortcut, ShortcutModifier } from '../KeyboardShortcut';
@@ -56,6 +58,16 @@ import { useTableRows } from './useTableRows';
 
 /** pressed with Ctrl (⌘ on macOS) in the grid, the key that opens a new row */
 const INSERT_KEY = 'i';
+
+/** The new row the side panel writes: an empty one, or the copy of a row of the grid. */
+interface NewRow {
+  /** the row it copies, absent for an empty one */
+  source?: ResultRow;
+  /** another key remounts the panel, its fields afresh */
+  key: string;
+}
+
+const EMPTY_ROW: NewRow = { key: 'empty' };
 
 interface TableNameProps {
   connectionSlug: string;
@@ -101,7 +113,7 @@ export function TableLayout({
   const gridRef = useRef<TableGridHandle>(null);
   const [lastCopy, onCopied] = useLastCopy();
   const [goToIdOpen, setGoToIdOpen] = useState(false);
-  const [insertOpen, setInsertOpen] = useState(false);
+  const [newRow, setNewRow] = useState<NewRow | null>(null);
   // a row without a primary key has no id to go to
   const canGoToId = primaryKeys.length > 0;
   const openGoToId = () => setGoToIdOpen(true);
@@ -123,7 +135,7 @@ export function TableLayout({
   useEffect(() => {
     const opens = panelOpenAtom.subscribe((open) => {
       if (open) {
-        setInsertOpen(false);
+        setNewRow(null);
       }
     });
 
@@ -201,9 +213,9 @@ export function TableLayout({
   const insertedText =
     pinnedCount > 0 && ` ${t('table.insert.inserted', { count: pinnedCount })}`;
 
-  const openInsert = () => {
+  const openInsert = (row: NewRow) => {
     panelOpenAtom.set(false);
-    setInsertOpen(true);
+    setNewRow(row);
   };
 
   const handleRegionKeyDown = (event: KeyboardEvent): void => {
@@ -211,13 +223,10 @@ export function TableLayout({
       // a modal or a menu of the grid bubbles here through React, out of the region's DOM
       event.target instanceof Node &&
       event.currentTarget.contains(event.target) &&
-      event.key.toLowerCase() === INSERT_KEY &&
-      (window.isMac ? event.metaKey : event.ctrlKey) &&
-      !event.altKey &&
-      !event.shiftKey
+      isCmdOrCtrlKey(event, INSERT_KEY)
     ) {
       event.preventDefault();
-      openInsert();
+      openInsert(EMPTY_ROW);
     }
   };
 
@@ -225,7 +234,7 @@ export function TableLayout({
   const handleInsert = async (values: Array<InsertedValue>) => {
     const rowId = await insertRow(values);
 
-    setInsertOpen(false);
+    setNewRow(null);
 
     if (rowId !== null) {
       selectionAtom.set({ [rowId]: true });
@@ -265,14 +274,16 @@ export function TableLayout({
           labels={labels}
           gridRef={gridRef}
           insertPanel={
-            insertOpen && (
+            newRow && (
               <InsertRowPanel
+                key={newRow.key}
                 database={database}
                 tableName={tableName}
                 fields={orderedFields}
                 displayAfterByTable={displayAfterByTable}
+                source={newRow.source}
                 onInsert={handleInsert}
-                onClose={() => setInsertOpen(false)}
+                onClose={() => setNewRow(null)}
               />
             )
           }
@@ -308,7 +319,7 @@ export function TableLayout({
                   type="text"
                   size="small"
                   icon={<PlusOutlined />}
-                  onClick={openInsert}
+                  onClick={() => openInsert(EMPTY_ROW)}
                 >
                   {t('table.insert.button')}
                   <KeyboardShortcut
@@ -344,6 +355,9 @@ export function TableLayout({
                 selectionAtom={selectionAtom}
                 onCopied={onCopied}
                 onDeleteRows={deleteRows}
+                onDuplicateRow={(source, rowId) =>
+                  openInsert({ source, key: `copy:${rowId}` })
+                }
                 cursorAtom={cursorAtom}
                 panelOpenAtom={panelOpenAtom}
                 pinnedRowCount={pinnedCount}

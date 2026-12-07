@@ -1773,6 +1773,113 @@ describe('deleting the selected rows', () => {
   });
 });
 
+describe('duplicating a row', () => {
+  mountRows();
+
+  const onDuplicateRow = vi.fn();
+
+  afterEach(() => onDuplicateRow.mockReset());
+
+  function renderDuplicable({
+    duplicable = true,
+  } = {}): RefObject<TableGridHandle | null> {
+    window.clipboard = { readText: async () => '', writeText: async () => {} };
+    const grid = createRef<TableGridHandle>();
+
+    render(
+      <TableGrid
+        fields={FIELDS}
+        result={[...ROWS, { id: 3, name: 'c' }]}
+        primaryKeys={['id']}
+        selectionAtom={createAtom<RowSelectionState>({})}
+        onDuplicateRow={duplicable ? onDuplicateRow : undefined}
+        ref={grid}
+      />
+    );
+
+    return grid;
+  }
+
+  function onCell(name: string, event: MouseEvent): void {
+    act(() => {
+      [...container.querySelectorAll('td')]
+        .find((td) => td.textContent === name)
+        ?.dispatchEvent(event);
+    });
+  }
+
+  const click = (init: MouseEventInit = {}): MouseEvent =>
+    new MouseEvent('click', { bubbles: true, detail: 1, ...init });
+
+  const secondaryClick = (): MouseEvent =>
+    new MouseEvent('contextmenu', { bubbles: true, clientX: 10 });
+
+  function press(key: string, init: KeyboardEventInit = {}): void {
+    act(() => {
+      container
+        .querySelector('[tabindex="0"]')
+        ?.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, ...init })
+        );
+    });
+  }
+
+  function menuItem(): HTMLElement | undefined {
+    return [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ].find((item) => item.textContent?.startsWith('Duplicate'));
+  }
+
+  test('the context menu duplicates the row it was opened on, the lead row Ctrl+D duplicates', async () => {
+    renderDuplicable();
+
+    onCell('b', secondaryClick());
+    expect(menuItem()?.textContent).toBe('Duplicate row… ctrl+D');
+    await act(async () => menuItem()?.click());
+
+    expect(onDuplicateRow).toHaveBeenCalledExactlyOnceWith(
+      { id: 2, name: 'b' },
+      '2'
+    );
+  });
+
+  test('names its shortcut neither on another selected row nor from the row panel', () => {
+    const grid = renderDuplicable();
+    onCell('a', click());
+    onCell('c', click({ ctrlKey: true }));
+
+    onCell('a', secondaryClick());
+    expect(menuItem()?.textContent).toBe('Duplicate row…');
+
+    // the lead row, whose fields the grid keys do not reach
+    act(() => grid.current?.openCellMenu('3', 'name', 10, 10));
+    expect(menuItem()?.textContent).toBe('Duplicate row…');
+  });
+
+  test('Ctrl+D duplicates the lead row, and nothing once Escape has left the rows', () => {
+    renderDuplicable();
+    onCell('a', click());
+    onCell('c', click({ ctrlKey: true }));
+
+    press('d', { ctrlKey: true });
+    press('Escape');
+    press('d', { ctrlKey: true });
+
+    expect(onDuplicateRow).toHaveBeenCalledExactlyOnceWith(
+      { id: 3, name: 'c' },
+      '3'
+    );
+  });
+
+  test('is offered nowhere without a way to insert', () => {
+    renderDuplicable({ duplicable: false });
+
+    onCell('a', secondaryClick());
+
+    expect(menuItem()).toBeUndefined();
+  });
+});
+
 describe('what the row panel opens on a cell', () => {
   mountRows();
 

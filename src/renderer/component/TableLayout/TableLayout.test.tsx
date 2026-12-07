@@ -806,6 +806,45 @@ describe('inserting a row', () => {
     expect(container.textContent).toContain('1 row / 1 row + 1 inserted row');
   });
 
+  test('Ctrl+D in the grid opens the new row on the values of the lead row, afresh', async () => {
+    executeQuery.mockResolvedValue([
+      [
+        { id: 1, name: 'a' },
+        { id: 2, name: 'b' },
+      ],
+      FIELDS,
+    ]);
+    await render();
+    const duplicate = async (name: string): Promise<void> => {
+      await click(
+        [...container.querySelectorAll('td')].find(
+          (td) => td.textContent === name
+        )
+      );
+      await pressCtrl('d', grid());
+    };
+
+    await duplicate('a');
+    await duplicate('b');
+    const name = panel()?.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="name"]'
+    );
+
+    if (!name) {
+      throw new Error('No field for "name"');
+    }
+
+    expect(name.value).toBe('b');
+    await pressCtrl('Enter', name);
+
+    expect(insertRow).toHaveBeenCalledExactlyOnceWith({
+      database: 'shop',
+      table: 'items',
+      values: [{ column: 'name', value: 'b' }],
+      primaryKey: ['id'],
+    });
+  });
+
   test('gives its place to a row opened from the grid', async () => {
     await render();
     await pressCtrl('i', grid());
