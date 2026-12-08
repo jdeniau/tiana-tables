@@ -208,6 +208,9 @@ interface TableGridProps<R extends ResultRow> {
   /** how many rows inserted from the grid lead `result`: a dashed rule sets them apart */
   pinnedRowCount?: number;
 
+  /** Called with the first and last rows on screen, by position in `result`, once the scroll stops. */
+  onRowsShown?: (first: number, last: number) => void;
+
   /** what the row panel asks of the grid on one of its fields */
   ref?: Ref<TableGridHandle>;
 }
@@ -272,6 +275,7 @@ function TableGrid<Row extends ResultRow>({
   cursorAtom,
   panelOpenAtom,
   pinnedRowCount = 0,
+  onRowsShown,
   ref,
 }: TableGridProps<Row>): ReactElement {
   const { t } = useTranslation();
@@ -644,6 +648,7 @@ function TableGrid<Row extends ResultRow>({
               panelOpenAtom={panelOpenAtom ?? PANEL_CLOSED}
               onShowRow={showRow}
               pinnedRowCount={pinnedRowCount}
+              onRowsShown={onRowsShown}
             />
           )}
         </StyledTable>
@@ -838,6 +843,7 @@ interface TableBodyProps<Row extends ResultRow> {
   /** absent on a grid with no side panel, whose rows have no eye */
   onShowRow: ShowRow<Row> | undefined;
   pinnedRowCount: number;
+  onRowsShown: ((first: number, last: number) => void) | undefined;
 }
 
 // keep the virtualizer in the lowest component possible: it re-renders on
@@ -856,6 +862,7 @@ function TableBody<Row extends ResultRow>({
   panelOpenAtom,
   onShowRow,
   pinnedRowCount,
+  onRowsShown,
 }: TableBodyProps<Row>): ReactElement {
   const { rows } = table.getRowModel();
   const selection = useSelector(table.atoms.rowSelection);
@@ -869,6 +876,12 @@ function TableBody<Row extends ResultRow>({
     estimateSize: () => ROW_HEIGHT,
     getScrollElement: () => scrollElement,
     overscan: 10,
+    // `range` leaves the overscan out; `isScrolling` falls back to false 150 ms after the last scroll event
+    onChange: ({ range }, isScrolling) => {
+      if (range && !isScrolling) {
+        onRowsShown?.(range.startIndex, range.endIndex);
+      }
+    },
   });
 
   return (
