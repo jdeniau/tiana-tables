@@ -191,7 +191,7 @@ export function TableLayout({
     orderedFields,
     false,
     displayAfterByTable,
-    pinnedCount
+    { pinnedCount }
   );
 
   // written, then read back by the loader on the next visit, rather than

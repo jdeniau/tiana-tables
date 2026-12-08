@@ -26,7 +26,9 @@ import TableGrid from './TableGrid';
 import { mountRows } from './mountRows.testing';
 import {
   type LabelsByColumn,
+  type SeenPages,
   useForeignKeyLabels,
+  useSeenPages,
 } from './useForeignKeyLabels';
 
 vi.mock('../hooks/useDialect', () => ({ useDialect: () => mysqlDialect }));
@@ -133,6 +135,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.useRealTimers();
 });
 
 const queryClient = createQueryClient;
@@ -144,18 +147,18 @@ const handed: Array<LabelsByColumn> = [];
 function LabelledGrid({
   result,
   displayAfterByTable,
-  pinnedCount,
+  options,
 }: {
   result: Array<ResultRow>;
   displayAfterByTable: DisplayAfterByTable | undefined;
-  pinnedCount: number;
+  options: Parameters<typeof useForeignKeyLabels>[4];
 }) {
   const labels = useForeignKeyLabels(
     result,
     FIELDS,
     false,
     displayAfterByTable,
-    pinnedCount
+    options
   );
   handed.push(labels);
 
@@ -177,7 +180,11 @@ async function render(
     displayAfterByTable = {} as DisplayAfterByTable | null,
     client = queryClient(),
     shift = null as ZoneShift | null,
-    pinnedCount = 0,
+    ...options
+  }: Parameters<typeof useForeignKeyLabels>[4] & {
+    displayAfterByTable?: DisplayAfterByTable | null;
+    client?: ReturnType<typeof queryClient>;
+    shift?: ZoneShift | null;
   } = {}
 ): Promise<void> {
   await act(async () => {
@@ -213,7 +220,7 @@ async function render(
                       <LabelledGrid
                         result={result}
                         displayAfterByTable={displayAfterByTable ?? undefined}
-                        pinnedCount={pinnedCount}
+                        options={options}
                       />
                     </DateDisplayContext>
                   </AllColumnsContextProvider>
@@ -287,6 +294,43 @@ describe('the labels of the foreign keys', () => {
 
     expect(selectLabels.mock.calls.map(([{ keys }]) => keys)).toEqual([[42]]);
     expect(labelOf(999, 1)).toBe('Article 42');
+  });
+
+  test('given pages, only theirs are asked', async () => {
+    const distinct = rows(250).map((row) => ({
+      ...row,
+      article_une_id: row.id,
+    }));
+    await render(distinct, { pages: new Set([1]) });
+
+    expect(
+      selectLabels.mock.calls.map(([{ table, keys }]) => [
+        table,
+        keys[0],
+        keys.length,
+      ])
+    ).toEqual([['article', 101, 100]]);
+  });
+
+  test('a page asked again once its answer is stale is asked anew, not before its stale time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const distinct = rows(200).map((row) => ({
+      ...row,
+      article_une_id: row.id,
+    }));
+    const askTwice = async (staleTime?: number) => {
+      const client = queryClient();
+      await render(distinct, { client, pages: new Set([0]), staleTime });
+      await render(distinct, { client, pages: new Set([1]), staleTime });
+      vi.setSystemTime(Date.now() + 10_000);
+      selectLabels.mockClear();
+      await render(distinct, { client, pages: new Set([0]), staleTime });
+
+      return selectLabels.mock.calls.length;
+    };
+
+    expect(await askTwice()).toBe(1);
+    expect(await askTwice(Infinity)).toBe(0);
   });
 
   test('pages holding the same keys share one query', async () => {
@@ -403,5 +447,37 @@ describe('a label read from a date', () => {
     await render(rows(1), { shift: TO_KOLKATA });
 
     expect(labelOf(1, 1)).toBe(IN_UTC);
+  });
+});
+
+describe('the pages a grid has shown', () => {
+  /** what the hook handed back, render after render */
+  const seen: Array<SeenPages> = [];
+
+  function Seen({ result }: { result: Array<ResultRow> }) {
+    seen.push(useSeenPages(result));
+
+    return null;
+  }
+
+  const report = (first: number, last: number) =>
+    act(() => seen.at(-1)?.onRowsShown(first, last));
+  const pages = () => [...(seen.at(-1)?.pages ?? [])];
+
+  test('start at the first page, add every page a report spans, and start again with other rows', () => {
+    const result = rows(500);
+    act(() => root.render(<Seen result={result} />));
+    expect(pages()).toEqual([0]);
+
+    report(95, 210);
+    expect(pages()).toEqual([0, 1, 2]);
+
+    const before = seen.at(-1)?.pages;
+    report(150, 180);
+    // the same set: the labels rebuild nothing
+    expect(seen.at(-1)?.pages).toBe(before);
+
+    act(() => root.render(<Seen result={rows(500)} />));
+    expect(pages()).toEqual([0]);
   });
 });
