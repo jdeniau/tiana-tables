@@ -66,6 +66,7 @@ After a correction, write one rule where it will be loaded when it matters: the 
 - **No design jargon**: say « le dossier de design », « la maquette », « la couleur », never « handoff », « mock », « slot ».
 - **A disagreement between two sources is presented as a decision**: what each option looks like on a dark and a light theme, which one the mockup shows, and a recommendation.
 - **A choice between behaviours is shown on one concrete case where the options differ**: the same data, a table row per effect, one column per option. Two abstract descriptions leave the difference for the user to work out.
+- **In French, « ligne » is always qualified: « ligne de code » or « ligne de la base »**: one word names a line of a diff and a row of a result, and an estimate often sits next to a row count.
 
 ## Commands
 
