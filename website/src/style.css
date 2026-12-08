@@ -716,6 +716,12 @@ h1 .title-dot {
   font-style: normal;
   letter-spacing: 0.1em;
 }
+.table-tabs .sql kbd {
+  font: 11px var(--mono);
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.75;
+}
 .panel-head {
   display: flex;
   align-items: center;

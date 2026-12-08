@@ -230,7 +230,9 @@ export function AppWindow(): ReactElement {
             <span className="live-dot">
               article<b>×</b>
             </span>
-            <span className="sql">SQL</span>
+            <span className="sql">
+              SQL <kbd>{cmdOrCtrl}T</kbd>
+            </span>
           </div>
           <div className="filters">
             <div className="panel-head">
