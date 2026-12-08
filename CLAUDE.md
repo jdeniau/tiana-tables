@@ -26,7 +26,7 @@ The mistake made most often here. Before code is built on a claim, or a sentence
 
 ### Git
 
-- **A large change waits for the user's review before it is committed; a small one is committed and pushed once proven, and so is any change made in a cloud session**, whose index the user cannot see. A review is walked hunk by hunk: contract → implementation → main process → IPC → renderer → fixtures → docs (the `interactive-review` skill stages the approved hunks, or marks a PR's files as viewed).
+- **A large change waits for the user's review before it is committed; a small one is committed and pushed once proven, and so is any change made in a cloud session**, whose index the user cannot see. A review is walked hunk by hunk: contract → implementation → main process → IPC → renderer → fixtures → docs.
 - **A change is built on `main`, even when its issue describes the code of an open PR**: the PR rebases onto it afterwards, not the other way round.
 - **Markdown is never hard-wrapped** — `.md` files, PR descriptions, issues, review comments: one paragraph, or one list item, per line. Every renderer reflows it, and a wrapped sentence escapes `grep` and turns a one-word edit into a reflowed paragraph. Only commit messages wrap, at 72 columns: `git log` is a terminal.
 - **A PR description is two or three short paragraphs, no headings**: what changes for the user, the one non-obvious choice, what was proven and the restart it needs. The plan, the test list and the caveats stay in the conversation.
@@ -163,16 +163,16 @@ Monaco, with `monaco-sql-languages` for the `mysql` / `pgsql` languages and thei
 
 ## Where knowledge lives
 
-| Place                           | Loaded                                               | Holds                                                                                                         |
-| ------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| this file                       | every session                                        | how to work, architecture, invariants, cross-cutting rules                                                    |
-| `DESIGN.md`                     | when working on layout                               | the design rules                                                                                              |
-| `.claude/rules/ui.md`           | reading `src/renderer/`, `src/contexts/`, `locales/` | styling, antd, state, navigation, translations                                                                |
-| `.claude/rules/table-grid.md`   | reading the grid, cells, cell editor                 | TanStack v9, per-cell performance, copy formats                                                               |
-| `.claude/rules/routing.md`      | reading routes, `app.tsx`                            | loaders, derived state, React Router v6                                                                       |
-| `.claude/rules/sql.md`          | reading `src/sql/`                                   | binding, escaping, enums, casts, parsing answers                                                              |
-| `.claude/rules/main-process.md` | reading main, preload, configuration                 | IPC, encryption, dev tooling                                                                                  |
-| `.claude/rules/tests.md`        | reading tests and stories                            | what a test must prove                                                                                        |
-| `.claude/rules/build.md`        | reading `package.json`, patches, build config        | dependencies, knip, the RPM patches                                                                           |
-| `.claude/rules/website.md`      | reading `website/`, the screens the site draws       | the site, what follows the app by itself and what does not, its deploy                                        |
-| `.claude/skills/*`              | on demand                                            | `sql-engines`, `sql-editor`, `base16-themes`, `verify-live`, `antd`, `github-pr-review`, `interactive-review` |
+| Place                           | Loaded                                               | Holds                                                                                   |
+| ------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| this file                       | every session                                        | how to work, architecture, invariants, cross-cutting rules                              |
+| `DESIGN.md`                     | when working on layout                               | the design rules                                                                        |
+| `.claude/rules/ui.md`           | reading `src/renderer/`, `src/contexts/`, `locales/` | styling, antd, state, navigation, translations                                          |
+| `.claude/rules/table-grid.md`   | reading the grid, cells, cell editor                 | TanStack v9, per-cell performance, copy formats                                         |
+| `.claude/rules/routing.md`      | reading routes, `app.tsx`                            | loaders, derived state, React Router v6                                                 |
+| `.claude/rules/sql.md`          | reading `src/sql/`                                   | binding, escaping, enums, casts, parsing answers                                        |
+| `.claude/rules/main-process.md` | reading main, preload, configuration                 | IPC, encryption, dev tooling                                                            |
+| `.claude/rules/tests.md`        | reading tests and stories                            | what a test must prove                                                                  |
+| `.claude/rules/build.md`        | reading `package.json`, patches, build config        | dependencies, knip, the RPM patches                                                     |
+| `.claude/rules/website.md`      | reading `website/`, the screens the site draws       | the site, what follows the app by itself and what does not, its deploy                  |
+| `.claude/skills/*`              | on demand                                            | `sql-engines`, `sql-editor`, `base16-themes`, `verify-live`, `antd`, `github-pr-review` |
