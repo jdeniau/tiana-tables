@@ -1,5 +1,10 @@
 /** @vitest-environment happy-dom */
 import { act } from 'react';
+import {
+  QueryClientProvider,
+  notifyManager,
+  onlineManager,
+} from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
@@ -9,6 +14,7 @@ import type { EncryptedConnectionObject } from '../../../configuration/type';
 import { testables } from '../../../contexts/ConfigurationContext';
 import { ConnectionContext } from '../../../contexts/ConnectionContext';
 import { DatabaseEngine } from '../../../sql/engine';
+import { createQueryClient } from '../../queryClient';
 import Create from '../../routes/connect/create';
 import ConnectionForm from './ConnectionForm';
 
@@ -18,6 +24,9 @@ const { ConfigurationContext } = testables;
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
+
+// the default `setTimeout` would deliver a test's answer after `act` returned
+notifyManager.setScheduler(queueMicrotask);
 
 let unmount: () => void = () => {};
 
@@ -75,42 +84,44 @@ async function renderForm({
           },
         ]}
       >
-        <ThemeProvider theme={DEFAULT_THEME}>
-          <ConfigurationContext
-            value={
-              {
-                configuration: { connections },
-                addConnectionToConfig,
-                editConnection,
-                deleteConnection,
-              } as never
-            }
-          >
-            <ConnectionContext
+        <QueryClientProvider client={createQueryClient()}>
+          <ThemeProvider theme={DEFAULT_THEME}>
+            <ConfigurationContext
               value={
                 {
-                  connectionSlugList: openSlugs,
-                  closeConnection,
+                  configuration: { connections },
+                  addConnectionToConfig,
+                  editConnection,
+                  deleteConnection,
                 } as never
               }
             >
-              <Routes>
-                <Route path="/connect" element={<p id="connection-list" />} />
-                {/* a submit navigates away, and the form stays to be submitted again */}
-                <Route
-                  path="*"
-                  element={
-                    connection ? (
-                      <ConnectionForm connection={connection} />
-                    ) : (
-                      <Create />
-                    )
-                  }
-                />
-              </Routes>
-            </ConnectionContext>
-          </ConfigurationContext>
-        </ThemeProvider>
+              <ConnectionContext
+                value={
+                  {
+                    connectionSlugList: openSlugs,
+                    closeConnection,
+                  } as never
+                }
+              >
+                <Routes>
+                  <Route path="/connect" element={<p id="connection-list" />} />
+                  {/* a submit navigates away, and the form stays to be submitted again */}
+                  <Route
+                    path="*"
+                    element={
+                      connection ? (
+                        <ConnectionForm connection={connection} />
+                      ) : (
+                        <Create />
+                      )
+                    }
+                  />
+                </Routes>
+              </ConnectionContext>
+            </ConfigurationContext>
+          </ThemeProvider>
+        </QueryClientProvider>
       </MemoryRouter>
     );
   });
@@ -808,6 +819,40 @@ describe('testing the connection', () => {
     });
 
     expect(status()).toBe('');
+  });
+
+  test('a file picked forgets the outcome', async () => {
+    const picked = vi.fn().mockResolvedValue('/data/other.db');
+    Object.assign(window, { config: { pickDatabaseFile: picked } });
+    const { container, field, button, click } = await renderForm({
+      connection: {
+        name: 'notes (dev)',
+        slug: 'notes-dev',
+        engine: DatabaseEngine.SQLite,
+        file: '/data/notes.db',
+      },
+    });
+
+    await click(button('Test connection'));
+    await click(button('Browse…', container));
+
+    expect(field('connection-file')?.value).toBe('/data/other.db');
+    expect(status()).toBe('');
+  });
+
+  test('tests a local server with no network too', async () => {
+    onlineManager.setOnline(false);
+
+    try {
+      const { button, click } = await renderForm({ connection: PROD });
+
+      await click(button('Test connection'));
+
+      expect(testConnection).toHaveBeenCalled();
+      expect(status()).toBe('Connection succeeded.');
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   test('an answer to fields changed since is not shown', async () => {

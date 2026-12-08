@@ -14,6 +14,7 @@ import {
 import { ConnectionFailure } from './connectionError';
 import { DatabaseEngine } from './engine';
 import { FieldKind } from './resultField';
+import { SslMode } from './sslMode';
 import { UpdateCellStatus } from './updateCell';
 import connectionStack from './index';
 
@@ -1305,6 +1306,46 @@ describe('testing the connection a form describes', () => {
     await connectionStack.listDatabases();
 
     expect(mocks.createConnection).toHaveBeenCalledTimes(2);
+  });
+
+  test('the database, the encryption and the SSH server are the ones typed', async () => {
+    mocks.openTunnel.mockReset().mockResolvedValue({
+      stream: { destroy: vi.fn() },
+      ended: Promise.resolve(undefined),
+    });
+    mocks.forTunnel
+      .mockReset()
+      .mockResolvedValue({ env: {}, release: vi.fn() });
+    mocks.pgClient.mockReset().mockImplementation(function () {
+      return {
+        connect: vi.fn().mockResolvedValue(undefined),
+        on: vi.fn(),
+        end: vi.fn().mockResolvedValue(undefined),
+      };
+    });
+
+    const { error } = await connectionStack.testConnection({
+      connection: {
+        ...SERVER,
+        engine: DatabaseEngine.PostgreSQL,
+        database: 'tiana_dev',
+        ssl: SslMode.Require,
+        ssh: { host: 'bastion.example.org', port: 2222, user: 'me' },
+      },
+    });
+
+    expect(error).toBeUndefined();
+    expect(mocks.openTunnel).toHaveBeenCalledWith(
+      { host: 'bastion.example.org', port: 2222, user: 'me' },
+      { host: '127.0.0.1', port: 13306 },
+      expect.anything()
+    );
+    expect(mocks.pgClient).toHaveBeenCalledWith(
+      expect.objectContaining({
+        database: 'tiana_dev',
+        ssl: { rejectUnauthorized: false },
+      })
+    );
   });
 
   test('a refused handshake answers why', async () => {

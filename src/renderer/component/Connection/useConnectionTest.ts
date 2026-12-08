@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import type { TestedConnection } from '../../../sql/testConnection';
 
 export enum ConnectionTestStatus {
@@ -9,52 +9,36 @@ export enum ConnectionTestStatus {
 }
 
 export type ConnectionTestOutcome =
-  | {
-      status:
-        | ConnectionTestStatus.Idle
-        | ConnectionTestStatus.Testing
-        | ConnectionTestStatus.Succeeded;
-    }
+  | { status: Exclude<ConnectionTestStatus, ConnectionTestStatus.Failed> }
   | { status: ConnectionTestStatus.Failed; error: unknown };
 
 export interface ConnectionTest {
   outcome: ConnectionTestOutcome;
   /** opens the connection described, then closes it */
-  run: (connection: TestedConnection) => Promise<void>;
+  run: (connection: TestedConnection) => void;
   /** forgets the outcome, and the answer of a test still running: the fields it tested changed */
   reset: () => void;
 }
 
-const IDLE = { status: ConnectionTestStatus.Idle } as const;
-
 /** Testing the connection a form describes, `storedSlug` lending its password to an empty field. */
 export function useConnectionTest(storedSlug?: string): ConnectionTest {
-  const [outcome, setOutcome] = useState<ConnectionTestOutcome>(IDLE);
-  // each test and each reset draws a number: an answer is shown only if no other was drawn since
-  const latest = useRef(0);
+  // a reset, or a second test, detaches the mutation running: its answer reaches nobody
+  const { mutate, reset, isPending, isSuccess, isError, error } = useMutation({
+    mutationFn: (connection: TestedConnection) =>
+      window.sql.testConnection({ connection, storedSlug }),
+  });
 
-  const run = async (connection: TestedConnection): Promise<void> => {
-    const ticket = ++latest.current;
-
-    setOutcome({ status: ConnectionTestStatus.Testing });
-
-    try {
-      await window.sql.testConnection({ connection, storedSlug });
-
-      if (ticket === latest.current) {
-        setOutcome({ status: ConnectionTestStatus.Succeeded });
-      }
-    } catch (error) {
-      if (ticket === latest.current) {
-        setOutcome({ status: ConnectionTestStatus.Failed, error });
-      }
-    }
+  return {
+    outcome: isError
+      ? { status: ConnectionTestStatus.Failed, error }
+      : {
+          status: isPending
+            ? ConnectionTestStatus.Testing
+            : isSuccess
+              ? ConnectionTestStatus.Succeeded
+              : ConnectionTestStatus.Idle,
+        },
+    run: (connection) => mutate(connection),
+    reset,
   };
-
-  const reset = (): void => {
-    latest.current++;
-    setOutcome(IDLE);
-  };
-
-  return { outcome, run, reset };
 }

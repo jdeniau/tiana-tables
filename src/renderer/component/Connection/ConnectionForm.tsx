@@ -231,6 +231,7 @@ function ConnectionForm({
 
     if (file !== null) {
       form.setFields([{ name: 'file', value: file, errors: [] }]);
+      connectionTest.reset();
     }
   };
 
@@ -250,7 +251,7 @@ function ConnectionForm({
       return;
     }
 
-    await connectionTest.run(toConnection(values));
+    connectionTest.run(toConnection(values));
   };
 
   const handleSubmit = (values: FormValues): void => {
