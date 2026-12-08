@@ -4,7 +4,7 @@ import { styled } from 'styled-components';
 import { useOpenTablesContext } from '../../contexts/OpenTablesContext';
 import { useTranslation } from '../../i18n';
 import { commentForeground, size, space } from '../theme';
-import { KeyboardShortcut, ShortcutModifier } from './KeyboardShortcut';
+import { KeyboardShortcutTooltip, ShortcutModifier } from './KeyboardShortcut';
 import { TabStrip, TabStripClosableLink, TabStripLink } from './Style/TabStrip';
 
 /**
@@ -83,17 +83,18 @@ export default function TableTabs(): ReactElement {
       </TabStrip>
 
       <SqlStrip $caps>
-        <TabStripLink
-          active={onSqlPage}
-          plain
-          to={`/connections/${connectionSlug}/${databaseName}/sql`}
+        <KeyboardShortcutTooltip
+          modifier={ShortcutModifier.CmdOrCtrl}
+          pressedKey="t"
         >
-          {t('sqlPanel.callerButton')}
-          <KeyboardShortcut
-            modifier={ShortcutModifier.CmdOrCtrl}
-            pressedKey="t"
-          />
-        </TabStripLink>
+          <TabStripLink
+            active={onSqlPage}
+            plain
+            to={`/connections/${connectionSlug}/${databaseName}/sql`}
+          >
+            {t('sqlPanel.callerButton')}
+          </TabStripLink>
+        </KeyboardShortcutTooltip>
       </SqlStrip>
     </Bar>
   );

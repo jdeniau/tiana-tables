@@ -144,7 +144,6 @@ describe('TableTabs', () => {
 
     expect(strip()).toEqual([]);
     expect(sqlLink().getAttribute('href')).toBe('/connections/test/shop/sql');
-    expect(sqlLink().textContent).toBe('SQL ctrl+T');
   });
 
   test('the SQL link carries the pip while its page is open', async () => {
