@@ -5,21 +5,16 @@ import {
 import { AppTheme } from '../../configuration/themes';
 
 /**
- * The colours a tinted frame runs on: the chosen fill, and the two text tones
- * that read on it. They are handed to the frame as CSS custom properties, see
- * `frame` in `./index.ts`.
+ * The colours a connection is marked with: the chosen fill, and the text that
+ * reads on it. The tab of the active connection hands them to the frame as CSS
+ * custom properties, see `frame` in `./index.ts`.
  */
 export type ConnectionTint = {
-  /** the fill of the title bar */
+  /** the fill of the active tab, and the rule under the title bar */
   background: string;
   /** base07 or base00, whichever reads on that fill */
   text: string;
-  /** the hairlines and the items that are not active */
-  muted: string;
 };
-
-/** how much of the text colour is left in the muted tone */
-const MUTED_MIX = '70%';
 
 type Rgb = { r: number; g: number; b: number };
 
@@ -97,7 +92,7 @@ export function resolveConnectionTint(
     return undefined;
   }
 
-  // the text of a tinted frame stays in the palette: its two extremes are the
+  // the text on the fill stays in the palette: its two extremes are the
   // background and the emphasis colour, and the more distant one wins
   const emphasis = parseHex(theme.palette.base07);
   const plain = parseHex(theme.palette.base00);
@@ -109,9 +104,5 @@ export function resolveConnectionTint(
       ? theme.palette.base00
       : theme.palette.base07;
 
-  return {
-    background,
-    text,
-    muted: `color-mix(in srgb, ${text} ${MUTED_MIX}, ${background})`,
-  };
+  return { background, text };
 }

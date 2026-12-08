@@ -1,42 +1,26 @@
 import { Layout } from 'antd';
 import { Link } from 'react-router-dom';
-import { css, styled } from 'styled-components';
+import { styled } from 'styled-components';
 import { brand, fontSize, frame, space } from '../../theme';
-import { ConnectionTint } from '../../theme/connectionTint';
 
 /**
  * The title bar of the shell: its height comes from the antd `Layout` tokens,
  * the rule under it is the one structural device. The brand, the menu and the
  * connections sit left, the SQL toggle right, nothing in the middle.
  *
- * `$tint` is the colour of the current connection, if it has one: it re-points
- * the frame colours for this element and its descendants, which is what paints
- * the fill and turns everything in the bar light or dark.
+ * `$ruleColor` is the colour of the current connection, if it has one: the
+ * rule thickens and takes it, under the tab that the colour fills.
  */
-export const TitleBar = styled(Layout.Header)<{ $tint?: ConnectionTint }>`
+export const TitleBar = styled(Layout.Header)<{ $ruleColor?: string }>`
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: ${space.lg};
-  border-bottom: 1px solid ${frame.muted};
+  border-bottom: ${({ $ruleColor }) =>
+    $ruleColor ? `2px solid ${$ruleColor}` : `1px solid ${frame.muted}`};
 
-  ${({ $tint }) =>
-    $tint &&
-    css`
-      --frame-bg: ${$tint.background};
-      --frame-text: ${$tint.text};
-      --frame-muted: ${$tint.muted};
-      --frame-emphasis: ${$tint.text};
-      --frame-accent: ${$tint.text};
-    `}
-
-  /* The fill and the inherited text colour are read here, where the tint is
-     declared: antd would resolve them on the Layout element above, since that
-     is where it declares its own variables. The doubled class is what gives
-     these two declarations the weight to outrank antd's header rule. */
+  /* The doubled class outweighs antd's header padding. */
   && {
-    background: ${frame.background};
-    color: ${frame.text};
     /* the window controls sit over the bar: left on macOS, right elsewhere */
     padding-inline-start: calc(${space.md} + env(titlebar-area-x, 0px));
     padding-inline-end: calc(
@@ -54,8 +38,10 @@ export const TitleBar = styled(Layout.Header)<{ $tint?: ConnectionTint }>`
   }
 `;
 
+/** a group spans the bar's height, so a filled tab in it meets the rule under the bar */
 export const TitleGroup = styled.div`
   display: flex;
+  align-self: stretch;
   align-items: center;
   gap: ${space.md};
   min-width: 0;

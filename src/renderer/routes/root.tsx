@@ -74,12 +74,12 @@ function ToggleRawSqlButton() {
 /** The frame: the brand, the menu and the connections left, the SQL toggle right. */
 function AppTitleBar() {
   const updateStatus = useUpdateStatus();
-  const tint = useCurrentConnectionTint();
+  const ruleColor = useCurrentConnectionTint()?.background;
   const { t } = useTranslation();
-  useWindowControlsColors(tint);
+  useWindowControlsColors();
 
   return (
-    <TitleBar $tint={tint}>
+    <TitleBar $ruleColor={ruleColor}>
       <TitleGroup>
         <BrandGroup>
           <Brand to="/">Tiana Tables</Brand>
