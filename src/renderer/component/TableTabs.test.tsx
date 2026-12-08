@@ -54,6 +54,7 @@ async function render(
             loader: () => Promise.resolve(null),
             element: null,
           },
+          { path: 'sql', element: null },
         ],
       },
     ],
@@ -108,6 +109,16 @@ function tab(tableName: string): HTMLElement {
   return element;
 }
 
+function sqlLink(): HTMLElement {
+  const link = container.querySelector<HTMLElement>('a[href$="/sql"]');
+
+  if (!link) {
+    throw new Error('no SQL link');
+  }
+
+  return link;
+}
+
 async function click(element: Element | null, type = 'click'): Promise<void> {
   await act(async () => {
     element?.dispatchEvent(new MouseEvent(type, { bubbles: true }));
@@ -128,10 +139,22 @@ describe('TableTabs', () => {
     expect(strip()).toEqual(['users', 'shipments* <']);
   });
 
-  test('no tab, no bar', async () => {
+  test('with no tab, the bar still leads to the SQL page', async () => {
     await render([]);
 
-    expect(container.innerHTML).toBe('');
+    expect(strip()).toEqual([]);
+    expect(sqlLink().getAttribute('href')).toBe('/connections/test/shop/sql');
+  });
+
+  test('the SQL link carries the pip while its page is open', async () => {
+    const router = await render(['users'], 'users');
+
+    expect(sqlLink().getAttribute('aria-current')).toBeNull();
+
+    await act(() => router.navigate('/connections/test/shop/sql'));
+
+    expect(sqlLink().getAttribute('aria-current')).toBe('page');
+    expect(strip()).toEqual(['users']);
   });
 
   test('opening another table that has not been memorised takes over the temporary tab', async () => {

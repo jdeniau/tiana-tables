@@ -1,10 +1,8 @@
 import { useEffect } from 'react';
 import { Layout } from 'antd';
-import { Outlet, useMatch, useNavigate } from 'react-router';
+import { Outlet, useNavigate } from 'react-router';
 import { styled } from 'styled-components';
 import { ConfigurationContextProvider } from '../../contexts/ConfigurationContext';
-import { useConnectionContext } from '../../contexts/ConnectionContext';
-import { useDatabaseContext } from '../../contexts/DatabaseContext';
 import { ThemeContextProvider } from '../../contexts/ThemeContext';
 import { useTranslation } from '../../i18n';
 import AppMenuButton from '../component/AppMenuButton';
@@ -12,12 +10,7 @@ import ConnectionStack from '../component/Connection/ConnectionStack';
 import ConnectionNav from '../component/Connection/Nav';
 import SshQuestions from '../component/Connection/SshQuestions';
 import FindBar from '../component/FindBar/FindBar';
-import {
-  KeyboardShortcutTooltip,
-  ShortcutModifier,
-} from '../component/KeyboardShortcut';
 import PathBar from '../component/PathBar';
-import { TabStrip, TabStripLink } from '../component/Style/TabStrip';
 import {
   Brand,
   BrandGroup,
@@ -38,40 +31,7 @@ const Content = styled(Layout.Content)`
   background-color: ${background};
 `;
 
-/** the way to the SQL page, carrying the pip while the page is open */
-function ToggleRawSqlButton() {
-  const { currentConnectionSlug } = useConnectionContext();
-  const { database } = useDatabaseContext();
-  const { t } = useTranslation();
-  const onSqlPage =
-    useMatch('/connections/:connectionSlug/:databaseName/sql') !== null;
-
-  // The database is part of the link, so there is no SQL page to offer without
-  // one: on a connection that failed to open, the slug is in the URL but no
-  // database was ever resolved, and the tab would point at `/null/sql`.
-  if (!currentConnectionSlug || !database) {
-    return null;
-  }
-
-  return (
-    <TabStrip $caps>
-      <KeyboardShortcutTooltip
-        modifier={ShortcutModifier.CmdOrCtrl}
-        pressedKey="t"
-      >
-        <TabStripLink
-          active={onSqlPage}
-          plain
-          to={`/connections/${currentConnectionSlug}/${database}/sql`}
-        >
-          {t('sqlPanel.callerButton')}
-        </TabStripLink>
-      </KeyboardShortcutTooltip>
-    </TabStrip>
-  );
-}
-
-/** The frame: the brand, the menu and the connections left, the SQL toggle right. */
+/** The frame: the brand, the menu and the connections. */
 function AppTitleBar() {
   const updateStatus = useUpdateStatus();
   const ruleColor = useCurrentConnectionTint()?.background;
@@ -88,10 +48,6 @@ function AppTitleBar() {
         </BrandGroup>
         <AppMenuButton />
         <ConnectionNav />
-      </TitleGroup>
-
-      <TitleGroup>
-        <ToggleRawSqlButton />
       </TitleGroup>
     </TitleBar>
   );

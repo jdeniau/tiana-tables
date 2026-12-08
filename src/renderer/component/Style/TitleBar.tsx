@@ -6,7 +6,7 @@ import { brand, fontSize, frame, space } from '../../theme';
 /**
  * The title bar of the shell: its height comes from the antd `Layout` tokens,
  * the rule under it is the one structural device. The brand, the menu and the
- * connections sit left, the SQL toggle right, nothing in the middle.
+ * connections sit left, nothing else.
  *
  * `$ruleColor` is the colour of the current connection, if it has one: the
  * rule thickens and takes it, under the tab that the colour fills.

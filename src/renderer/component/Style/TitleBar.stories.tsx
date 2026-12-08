@@ -8,7 +8,7 @@ import {
   ConnectionColorKind,
 } from '../../../configuration/connectionColor';
 import { resolveConnectionTint } from '../../theme/connectionTint';
-import { TabStrip, TabStripClosableLink, TabStripItem } from './TabStrip';
+import { TabStrip, TabStripClosableLink } from './TabStrip';
 import { Brand, TitleBar, TitleGroup } from './TitleBar';
 
 const CONNECTIONS = ['local (dev)', 'staging', 'production'];
@@ -45,14 +45,6 @@ function Demo({
                 {name}
               </TabStripClosableLink>
             ))}
-          </TabStrip>
-        </TitleGroup>
-
-        <TitleGroup>
-          <TabStrip $caps>
-            <TabStripItem active={false} plain>
-              SQL
-            </TabStripItem>
           </TabStrip>
         </TitleGroup>
       </TitleBar>

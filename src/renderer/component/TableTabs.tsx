@@ -1,26 +1,45 @@
 import { ReactElement, WheelEvent, useEffect, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useMatch, useParams } from 'react-router-dom';
 import { styled } from 'styled-components';
 import { useOpenTablesContext } from '../../contexts/OpenTablesContext';
 import { useTranslation } from '../../i18n';
 import { commentForeground, size, space } from '../theme';
-import { TabStrip, TabStripClosableLink } from './Style/TabStrip';
+import { KeyboardShortcutTooltip, ShortcutModifier } from './KeyboardShortcut';
+import { TabStrip, TabStripClosableLink, TabStripLink } from './Style/TabStrip';
 
-/** The open tables, over the whole content panel: they belong to the workspace, so Data and Structure share them. */
+/**
+ * The open tables, over the whole content panel: they belong to the workspace, so Data and Structure share them.
+ * The way to the SQL page sits at its end, so the row stays with no table open.
+ */
 const Bar = styled.div`
   display: flex;
   flex: none;
   align-items: center;
+  justify-content: space-between;
+  gap: ${space.lg};
   height: ${size.regionHeader};
   padding: 0 ${space.md};
   border-bottom: 1px solid ${commentForeground};
 `;
 
-export default function TableTabs(): ReactElement | null {
+/** the way to the SQL page keeps its width, the open tables shrink and scroll beside it */
+const SqlStrip = styled(TabStrip)`
+  flex: none;
+
+  /* a lone item that never shrinks needs no floor, and ends flush with the bar's padding */
+  && > :first-child {
+    min-width: 0;
+    padding-inline: ${space.md} 0;
+  }
+`;
+
+export default function TableTabs(): ReactElement {
   const { t } = useTranslation();
   const { tabs, memoriseTable, closeTable } = useOpenTablesContext();
   const { connectionSlug, databaseName, tableName } = useParams();
   const activeTab = useRef<HTMLDivElement>(null);
+  const onSqlPage =
+    useMatch('/connections/:connectionSlug/:databaseName/sql') !== null;
 
   // a tab reached from the table list or a foreign key may sit outside the scrolled run
   useEffect(() => {
@@ -38,11 +57,6 @@ export default function TableTabs(): ReactElement | null {
 
     strip.scrollLeft += event.deltaY;
   };
-
-  // no tab, no bar: an empty 32px row and its rule would frame nothing
-  if (!tabs.length) {
-    return null;
-  }
 
   return (
     <Bar>
@@ -67,6 +81,21 @@ export default function TableTabs(): ReactElement | null {
           );
         })}
       </TabStrip>
+
+      <SqlStrip $caps>
+        <KeyboardShortcutTooltip
+          modifier={ShortcutModifier.CmdOrCtrl}
+          pressedKey="t"
+        >
+          <TabStripLink
+            active={onSqlPage}
+            plain
+            to={`/connections/${connectionSlug}/${databaseName}/sql`}
+          >
+            {t('sqlPanel.callerButton')}
+          </TabStripLink>
+        </KeyboardShortcutTooltip>
+      </SqlStrip>
     </Bar>
   );
 }
