@@ -28,10 +28,10 @@ paths:
 Credentials are encrypted with Electron's `safeStorage`, config in `src/configuration/index.ts`, the safeStorage calls in `src/configuration/encryption.ts`.
 
 - **Use the asynchronous API** (`encryptStringAsync` / `decryptStringAsync` / `isAsyncEncryptionAvailable`): on Linux it probes D-Bus and asks to unlock a locked keyring, where the synchronous one answers "unavailable" for the rest of the process — and disappears in Electron 46.
-- **The configuration holds the ciphertext end to end**, in memory as on disk, decrypted in exactly one place: `#connect` in `src/sql/index.ts`. Hence:
+- **The configuration holds the ciphertext end to end**, in memory as on disk, decrypted in exactly one place: `#reachServer` in `src/sql/index.ts`, reached by `#connect` and by the form's test. Hence:
   - loading and writing never encrypt, so they cannot fail and stay synchronous — a window move writes the file as it is, and an unreadable password is never overwritten by an empty one;
   - only `addConnectionToConfig` and `editConnection` encrypt, so they are the only async setters and the only writes reporting a keyring failure; nothing is mutated before the password is encrypted;
-  - an empty password on an edit means "leave it as it is", which is why the form never receives a password.
+  - an empty password on an edit means "leave it as it is", which is why the form never receives a password; its test sends the field as typed, and the main process lends the stored ciphertext to an empty one.
 - **A locked keyring is not a lost key** (`decryptStringAsync` rejecting as "temporarily unavailable" vs anything else): two `ConnectionFailure` reasons, the first worth a Retry, the second asking for the password again.
 - `getSelectedStorageBackend()` describes the legacy detection, not the provider the async API picked, so the "only obfuscated" warning can be pessimistic. Left as is: Electron exposes nothing more precise.
 - **`config.json` is written only through `writeConfiguration`, atomically** (`write-file-atomic`, sync): a temporary file renamed over it, so a crash leaves the previous file whole, and at most a `config.json.<number>` orphan after a `kill -9`.

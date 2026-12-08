@@ -3,6 +3,7 @@ import { action } from 'storybook/actions';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import reactRouterDecorator from '../../../../.storybook/decorators/reactRouterDecorator';
 import { testables } from '../../../contexts/ConfigurationContext';
+import { ConnectionFailure } from '../../../sql/connectionError';
 import { DatabaseEngine } from '../../../sql/engine';
 import { SslMode } from '../../../sql/sslMode';
 import { Centered } from '../Style/Region';
@@ -236,5 +237,58 @@ export const EditSqlite: Story = {
       slug: 'notes-dev',
       file: '/home/me/notes.db',
     },
+  },
+};
+
+/** the server let the fields in: said beside the buttons, until a field changes */
+export const TestSucceeded: Story = {
+  args: Edit.args,
+  beforeEach: () => {
+    window.sql = { ...window.sql, testConnection: async () => {} };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Test connection' })
+    );
+
+    await expect(await canvas.findByRole('status')).toHaveTextContent(
+      'Connection succeeded.'
+    );
+  },
+};
+
+/** why the server refused, in the words of the connection failure page, then its own */
+export const TestFailed: Story = {
+  args: Edit.args,
+  beforeEach: () => {
+    window.sql = {
+      ...window.sql,
+      testConnection: () =>
+        Promise.reject({
+          name: 'Error',
+          message:
+            "Access denied for user 'test-user'@'172.18.0.1' (using password: YES)",
+          kind: 'connection',
+          reason: ConnectionFailure.accessDenied,
+          host: 'localhost',
+          port: 3307,
+          timeoutMs: 10_000,
+        }),
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Test connection' })
+    );
+
+    await waitFor(() =>
+      expect(canvas.getByRole('status')).toHaveTextContent(
+        'The server rejected these credentials.'
+      )
+    );
   },
 };

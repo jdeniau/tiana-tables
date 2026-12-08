@@ -726,3 +726,107 @@ describe('ConnectionForm', () => {
     );
   });
 });
+
+describe('testing the connection', () => {
+  const testConnection = vi.fn();
+
+  beforeEach(() => {
+    testConnection.mockReset().mockResolvedValue(undefined);
+    Object.assign(window, { sql: { testConnection } });
+  });
+
+  /** what the test announced, empty while it has nothing to say */
+  const status = () => document.querySelector('[role="status"]')?.textContent;
+
+  test('tests the fields as they are, an empty password lending the stored one', async () => {
+    const { field, button, click } = await renderForm({ connection: PROD });
+
+    await act(async () => {
+      type(field('port')!, '13306');
+    });
+    await click(button('Test connection'));
+
+    expect(testConnection).toHaveBeenCalledWith({
+      connection: expect.objectContaining({
+        engine: 'mysql',
+        host: 'localhost',
+        port: 13306,
+        password: '',
+      }),
+      storedSlug: 'prod-dev',
+    });
+    expect(status()).toBe('Connection succeeded.');
+  });
+
+  test('a new connection has no stored password to lend', async () => {
+    const { field, button, click } = await renderForm();
+
+    await act(async () => {
+      type(field('name')!, 'docker (dev)');
+    });
+    await click(button('Test connection'));
+
+    expect(testConnection.mock.lastCall?.[0].storedSlug).toBeUndefined();
+  });
+
+  test('a missing field is marked, and nothing is tested', async () => {
+    const { field, button, click } = await renderForm();
+
+    await click(button('Test connection'));
+
+    await vi.waitFor(() =>
+      expect(field('name')?.getAttribute('aria-invalid')).toBe('true')
+    );
+    expect(testConnection).not.toHaveBeenCalled();
+  });
+
+  test('a failure says why, as the connection failure page does', async () => {
+    testConnection.mockRejectedValue({
+      name: 'Error',
+      message: "Access denied for user 'root'@'172.18.0.1'",
+      kind: 'connection',
+      reason: 'accessDenied',
+      host: 'localhost',
+      port: 3306,
+      timeoutMs: 10_000,
+    });
+    const { button, click } = await renderForm({ connection: PROD });
+
+    await click(button('Test connection'));
+
+    expect(status()).toBe(
+      "The server rejected these credentials.Access denied for user 'root'@'172.18.0.1'"
+    );
+  });
+
+  test('a field changed forgets the outcome', async () => {
+    const { field, button, click } = await renderForm({ connection: PROD });
+
+    await click(button('Test connection'));
+    await act(async () => {
+      type(field('port')!, '3307');
+    });
+
+    expect(status()).toBe('');
+  });
+
+  test('an answer to fields changed since is not shown', async () => {
+    let answer: () => void = () => {};
+    testConnection.mockReturnValue(
+      new Promise<void>((resolve) => {
+        answer = resolve;
+      })
+    );
+    const { field, button, click } = await renderForm({ connection: PROD });
+
+    await click(button('Test connection'));
+    await act(async () => {
+      type(field('port')!, '3307');
+    });
+    await act(async () => {
+      answer();
+    });
+
+    expect(status()).toBe('');
+  });
+});

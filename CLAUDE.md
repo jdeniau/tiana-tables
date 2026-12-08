@@ -116,7 +116,7 @@ The rules are in `DESIGN.md`: one background (base00), structure by 1px base03 h
 
 ### Configuration and encryption
 
-Credentials are encrypted with the **asynchronous** `safeStorage` API, and the configuration holds the **ciphertext end to end**: it is decrypted in exactly one place, `#connect` in `src/sql/index.ts`. The consequences are in `.claude/rules/main-process.md`.
+Credentials are encrypted with the **asynchronous** `safeStorage` API, and the configuration holds the **ciphertext end to end**: it is decrypted in exactly one place, `#reachServer` in `src/sql/index.ts`, which opening a connection and the form's test both go through. The consequences are in `.claude/rules/main-process.md`.
 
 ### SQL engines
 

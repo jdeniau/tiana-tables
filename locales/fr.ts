@@ -129,6 +129,7 @@ const fr: Translation = {
   'connection.form.action.connect': 'Connecter',
   'connection.form.action.delete': 'Supprimer',
   'connection.form.action.saveAndConnect': 'Enregistrer et connecter',
+  'connection.form.action.test': 'Tester la connexion',
   'connection.form.color.custom': 'Une couleur à vous',
   'connection.form.color.label': 'Couleur',
   'connection.form.color.none': 'Aucune couleur',
@@ -171,6 +172,7 @@ const fr: Translation = {
   'connection.form.ssl.label': 'SSL',
   'connection.form.ssl.mode':
     '{mode, select, disable {Désactivé} require {Requis} verifyFull {Vérifié} other {{mode}}}',
+  'connection.form.test.succeeded': 'Connexion réussie.',
   'connection.form.title.create': 'Nouvelle connexion',
   'connection.form.title.edit': 'Modifier {name}',
   'connection.form.url.fill': 'Remplir',
