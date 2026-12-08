@@ -14,7 +14,7 @@ import { RunMode } from '../../sql/runMode';
 import type { SqlError } from '../../sql/sqlError';
 import { createQueryClient } from '../queryClient';
 import { queryKeys } from '../queryKeys';
-import SqlPage, { action } from './sql.$connectionSlug';
+import SqlPage, { action, loader } from './sql.$connectionSlug';
 
 // the page alone: Monaco, the result grid and the contexts they read stay out
 vi.mock('../component/MonacoEditor/RawSqlEditor', () => ({
@@ -80,6 +80,50 @@ function sqlError(message: string): SqlError {
     sqlState: '42S02',
   };
 }
+
+describe('loader', () => {
+  afterEach(() => {
+    // @ts-expect-error reset data here
+    window.config = undefined;
+  });
+
+  test('reads the column order of the tables of its database alone', async () => {
+    window.config = {
+      // @ts-expect-error only the app state is read here
+      getConfiguration: vi.fn(() =>
+        Promise.resolve({
+          connections: {
+            connectionSlug: {
+              appState: {
+                configByDatabase: {
+                  shop: {
+                    tables: {
+                      article: { displayAfterByColumn: { titre: 'id' } },
+                      auteur: {},
+                    },
+                  },
+                  other: {
+                    tables: { tag: { displayAfterByColumn: { nom: 'id' } } },
+                  },
+                },
+              },
+            },
+          },
+        })
+      ),
+    };
+
+    await expect(
+      loader({
+        params: { connectionSlug: 'connectionSlug', databaseName: 'shop' },
+        request: new Request('http://localhost'),
+        context: {},
+      })
+    ).resolves.toEqual({
+      displayAfterByTable: { article: { titre: 'id' }, auteur: {} },
+    });
+  });
+});
 
 describe('action', () => {
   beforeEach(() => {
@@ -208,6 +252,28 @@ describe('action', () => {
     ).toEqual({
       outcomes: [expect.objectContaining({ sql: 'SELECT 1' })],
     });
+  });
+
+  test('asks the labels of its database anew, those of another left as they are', async () => {
+    const queryClient = createQueryClient();
+    const labelsOf = (database: string) =>
+      queryKeys.foreignKeyLabels('connectionSlug', {
+        database,
+        table: 'customers',
+        keyColumn: 'id',
+        labelColumn: 'name',
+        keys: [1],
+      });
+    queryClient.setQueryData(labelsOf('shop'), { byKey: {} });
+    queryClient.setQueryData(labelsOf('blog'), { byKey: {} });
+
+    await runAction('shop', 'SELECT 1', { queryClient });
+
+    expect(
+      [labelsOf('shop'), labelsOf('blog')].map(
+        (key) => queryClient.getQueryState(key)?.isInvalidated
+      )
+    ).toEqual([true, false]);
   });
 
   test('records in the history what ran, by its shape, and not what failed', async () => {
@@ -397,7 +463,7 @@ describe('the page', () => {
           path: '/connections/:connectionSlug/:databaseName/sql',
           Component: SqlPage,
           // a navigation that resolves later, as in the app
-          loader: () => null,
+          loader: () => ({ displayAfterByTable: {} }),
         },
       ],
       { initialEntries: ['/connections/client-a/shop/sql'] }

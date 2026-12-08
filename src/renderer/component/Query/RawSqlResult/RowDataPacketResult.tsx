@@ -3,6 +3,7 @@ import { type Atom, createAtom, useSelector } from '@tanstack/react-store';
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Empty } from 'antd';
 import { styled } from 'styled-components';
+import type { DisplayAfterByTable } from '../../../../configuration/columnOrder';
 import { useTranslation } from '../../../../i18n';
 import { FieldKind, type ResultField } from '../../../../sql/resultField';
 import type { SqlError } from '../../../../sql/sqlError';
@@ -28,6 +29,11 @@ import { TabStrip, TabStripItem } from '../../Style/TabStrip';
 import { fill } from '../../Style/fill';
 import TableGrid, { type TableGridHandle } from '../../TableGrid';
 import { NO_CURSOR, type RowCursor } from '../../gridSelectionGesture';
+import {
+  type LabelsByColumn,
+  useForeignKeyLabels,
+  useSeenPages,
+} from '../../useForeignKeyLabels';
 import { type GridCopied, copiedText } from '../../useGridCopy';
 import { useLastCopy } from '../../useLastCopy';
 import SqlErrorComponent from '../SqlErrorComponent';
@@ -69,6 +75,8 @@ type Props = {
   data: SqlActionReturnTypes | undefined;
   /** a run is on its way */
   submitting: boolean;
+  /** the column order of the database's tables, which picks the label of a foreign key; no label without it */
+  displayAfterByTable?: DisplayAfterByTable;
 };
 
 enum View {
@@ -85,6 +93,11 @@ const NO_CURSOR_ATOM = createAtom<RowCursor>(NO_CURSOR);
 const PANEL_CLOSED = createAtom(false);
 
 const NO_ROWS: Array<never> = [];
+
+const NO_FIELDS: Array<ResultField> = [];
+
+/** a page of rows scrolled back to within it asks nothing again: a run asks every label anew (the page's action) */
+const LABELS_STALE_TIME = 10 * 60 * 1000;
 
 /** The rows selected in each result of one execution of the editor. */
 interface ExecutionSelections {
@@ -166,6 +179,8 @@ function OutcomePane({
   panelOpenAtom,
   gridRef,
   onCopied,
+  labels,
+  onRowsShown,
 }: {
   outcome: StatementOutcome;
   view: View;
@@ -176,6 +191,9 @@ function OutcomePane({
   panelOpenAtom: Atom<boolean>;
   gridRef: RefObject<TableGridHandle | null>;
   onCopied: (copied: GridCopied) => void;
+  /** the labels of the active statement's foreign keys, absent on the others */
+  labels: LabelsByColumn | undefined;
+  onRowsShown: ((first: number, last: number) => void) | undefined;
 }): ReactElement {
   const { t } = useTranslation();
   const { result, error } = outcome;
@@ -200,6 +218,8 @@ function OutcomePane({
             onCopied={onCopied}
             cursorAtom={cursorAtom}
             panelOpenAtom={panelOpenAtom}
+            labels={labels}
+            onRowsShown={onRowsShown}
             ref={gridRef}
           />
         </Pane>
@@ -240,6 +260,7 @@ export default function RawSqlResult({
   data,
   submitting,
   rowsAsArray = false,
+  displayAfterByTable,
 }: Props) {
   const { t } = useTranslation();
   const outcomes = data?.outcomes ?? NO_OUTCOMES;
@@ -265,6 +286,16 @@ export default function RawSqlResult({
   const active = chosen ?? Math.max(failedIndex, 0);
   const outcome = outcomes[active];
   const rows = outcome ? rowsOf(outcome) : null;
+  const fields = outcome?.result?.[1] ?? NO_FIELDS;
+
+  const { pages, onRowsShown } = useSeenPages(rows);
+  const labels = useForeignKeyLabels(
+    rows,
+    fields,
+    rowsAsArray,
+    displayAfterByTable,
+    { pages, staleTime: LABELS_STALE_TIME }
+  );
 
   const unavailable = outcome
     ? chartUnavailableReason({
@@ -332,6 +363,8 @@ export default function RawSqlResult({
               panelOpenAtom={selections.panelsOpen[index]}
               gridRef={selections.grids[index]}
               onCopied={onCopied}
+              labels={index === active ? labels : undefined}
+              onRowsShown={index === active ? onRowsShown : undefined}
             />
           </Pane>
         ))}
@@ -343,8 +376,9 @@ export default function RawSqlResult({
   return (
     <WithRowDetailPanel
       rows={(!submitting && shownView === View.Data && rows) || NO_ROWS}
-      fields={outcome?.result?.[1] ?? []}
+      fields={fields}
       rowsAsArray={rowsAsArray}
+      labels={labels}
       selectionAtom={selections.atoms[active] ?? NO_SELECTION}
       cursorAtom={selections.cursors[active] ?? NO_CURSOR_ATOM}
       panelOpenAtom={selections.panelsOpen[active] ?? PANEL_CLOSED}

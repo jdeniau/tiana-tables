@@ -173,6 +173,7 @@ const router = createHashRouter([
                     await import('./routes/sql.$connectionSlug');
 
                   return {
+                    loader: routeModule.loader,
                     action: routeModule.action(queryClient),
                     Component: routeModule.default,
                   };

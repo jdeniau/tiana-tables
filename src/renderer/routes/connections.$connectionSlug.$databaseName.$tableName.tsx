@@ -1,8 +1,10 @@
 import { QueryClient, noop } from '@tanstack/react-query';
 import { LoaderFunctionArgs, Params, useLoaderData } from 'react-router';
 import invariant from 'tiny-invariant';
-import { getDatabaseAppState } from '../../configuration/appState';
-import type { DisplayAfterByTable } from '../../configuration/columnOrder';
+import {
+  getDatabaseAppState,
+  getDisplayAfterByTable,
+} from '../../configuration/appState';
 import type { ColumnWidthByColumn } from '../../configuration/type';
 import TableLayout from '../component/TableLayout';
 import { tableRowsQuery } from '../component/TableLayout/tableRowsQuery';
@@ -44,11 +46,10 @@ export const loader =
     const columnWidthByColumn: ColumnWidthByColumn =
       tableConfig?.columnWidthByColumn ?? {};
     // read here: the configuration's context does not see the order the structure page writes
-    const displayAfterByTable: DisplayAfterByTable = Object.fromEntries(
-      Object.entries(tables).map(([table, config]) => [
-        table,
-        config.displayAfterByColumn ?? {},
-      ])
+    const displayAfterByTable = getDisplayAfterByTable(
+      configuration,
+      connectionSlug,
+      databaseName
     );
 
     const searchParams = new URL(request.url).searchParams;
