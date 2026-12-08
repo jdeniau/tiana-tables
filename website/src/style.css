@@ -616,12 +616,6 @@ h1 .title-dot {
 .app-bar .plus {
   color: var(--rule);
 }
-.app-bar .sql {
-  margin-left: auto;
-  padding-inline: var(--s4);
-  display: flex;
-  align-items: center;
-}
 .live-dot::before {
   content: '';
   display: inline-block;
@@ -714,6 +708,13 @@ h1 .title-dot {
   font-style: normal;
   color: var(--rule);
   margin-left: var(--s3);
+}
+/* the way to the SQL page, at the end of the open tables */
+.table-tabs .sql {
+  margin-left: auto;
+  border-right: 0;
+  font-style: normal;
+  letter-spacing: 0.1em;
 }
 .panel-head {
   display: flex;
@@ -911,7 +912,7 @@ h1 .title-dot {
     grid-template-columns: minmax(0, 1fr);
   }
   .side,
-  .app-bar .sql,
+  .table-tabs .sql,
   .hide-sm {
     display: none;
   }

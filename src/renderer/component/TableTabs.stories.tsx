@@ -64,3 +64,24 @@ export const Overflowing: Story = {
     routeDecorator('shipments'),
   ],
 };
+
+/** the SQL page, opened with no table: the row holds its link alone, marked */
+export const SqlPageWithoutTable: Story = {
+  decorators: [
+    openTablesDecorator([]),
+    (Story) => (
+      <MemoryRouter initialEntries={['/connections/test/shop/sql']}>
+        <Routes>
+          <Route
+            path="/connections/:connectionSlug/:databaseName/sql"
+            element={
+              <div style={{ width: 560 }}>
+                <Story />
+              </div>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    ),
+  ],
+};

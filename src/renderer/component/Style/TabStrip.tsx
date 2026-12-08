@@ -2,6 +2,7 @@ import { ComponentPropsWithRef, ReactNode, RefAttributes } from 'react';
 import { Link, LinkProps } from 'react-router-dom';
 import { css, styled } from 'styled-components';
 import { fontSize, frame, size, space, variableForeground } from '../../theme';
+import { ConnectionTint } from '../../theme/connectionTint';
 
 /** the square before an active item — the one selection motif of the frame */
 const PIP = '6px';
@@ -16,6 +17,8 @@ export const TabStrip = styled.div<{
   $caps?: boolean;
   $framed?: boolean;
   $scroll?: boolean;
+  /** the items span the height of the strip's parent, so a filled tab meets the rule under it */
+  $stretch?: boolean;
 }>`
   display: flex;
   align-items: center;
@@ -52,6 +55,15 @@ export const TabStrip = styled.div<{
     css`
       text-transform: uppercase;
       letter-spacing: 0.06em;
+    `}
+
+  ${({ $stretch }) =>
+    $stretch &&
+    css`
+      align-self: stretch;
+      align-items: stretch;
+      /* antd's header sets its own height as line height, which would push the items past the rule */
+      line-height: normal;
     `}
 
   /* a rule before the first item too, when the run follows something else */
@@ -215,7 +227,7 @@ const Close = styled.button`
 `;
 
 /** the tab itself is not the link: the close button could not live inside an `<a>` */
-const ClosableItem = styled.div<ItemProps>`
+const ClosableItem = styled.div<ItemProps & { $tint?: ConnectionTint }>`
   ${item}
   /* the 44px floor of a bare item leaves a closable tab one character between its padding and its cross */
   min-width: 96px;
@@ -235,6 +247,20 @@ const ClosableItem = styled.div<ItemProps>`
         opacity: 1;
       }
     `}
+
+  /* the frame colours re-pointed on the tab itself, so its text, pip and cross read on the fill */
+  ${({ $active, $tint }) =>
+    $tint &&
+    ($active
+      ? css`
+          --frame-text: ${$tint.text};
+          --frame-emphasis: ${$tint.text};
+          --frame-accent: ${$tint.text};
+          background: ${$tint.background};
+        `
+      : css`
+          box-shadow: inset 0 3px 0 ${$tint.background};
+        `)}
 `;
 
 const TabLink = styled(Link)`
@@ -261,6 +287,7 @@ export function TabStripClosableLink({
   active,
   preview = false,
   failed = false,
+  tint,
   children,
   to,
   onClose,
@@ -270,6 +297,8 @@ export function TabStripClosableLink({
   ComponentPropsWithRef<'div'> & {
     /** a temporary tab, replaced by the next table opened with a single click */
     preview?: boolean;
+    /** the colour of a connection: the active tab is filled with it, another carries it as a rule along its top */
+    tint?: ConnectionTint;
     to: LinkProps['to'];
     onClose(): void;
     closeLabel: string;
@@ -279,6 +308,7 @@ export function TabStripClosableLink({
       {...rest}
       $active={active}
       $failed={failed}
+      $tint={tint}
       onAuxClick={(event) => {
         if (event.button === 1) {
           event.preventDefault();

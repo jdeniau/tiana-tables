@@ -1,29 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Layout } from 'antd';
-import { useTheme } from 'styled-components';
 import reactRouterDecorator from '../../../.storybook/decorators/reactRouterDecorator';
-import {
-  ConnectionColor,
-  ConnectionColorKind,
-} from '../../configuration/connectionColor';
 import { UpdateStatus, UpdateStep } from '../../main-process/updateStatus';
-import { resolveConnectionTint } from '../theme/connectionTint';
 import { Brand, BrandGroup, TitleBar, TitleGroup } from './Style/TitleBar';
 import UpdateDot from './UpdateDot';
 
 /** the mark where it lives: on the brand, in the bar that sizes it */
-function Demo({
-  updateStatus,
-  color,
-}: {
-  updateStatus: UpdateStatus;
-  color?: ConnectionColor;
-}) {
-  const theme = useTheme();
-
+function Demo({ updateStatus }: { updateStatus: UpdateStatus }) {
   return (
     <Layout>
-      <TitleBar $tint={resolveConnectionTint(color, theme)}>
+      <TitleBar>
         <TitleGroup>
           <BrandGroup>
             <Brand to="/">Tiana Tables</Brand>
@@ -120,19 +106,5 @@ export const StoreManaged: Story = {
       releaseUrl: RELEASE_URL,
       installSource: 'flatpak',
     },
-  },
-};
-
-/** base08 [errors]: base0A holds its own on the darkest tint a connection offers. */
-export const TintedFrame: Story = {
-  args: {
-    color: { kind: ConnectionColorKind.Palette, slot: 'base08' },
-  },
-};
-
-/** A pale tint is the hard case: base0A is a light slot, and does not follow it. */
-export const PaleTintedFrame: Story = {
-  args: {
-    color: { kind: ConnectionColorKind.Custom, hex: '#f6c9a8' },
   },
 };

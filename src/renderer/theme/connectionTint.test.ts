@@ -41,7 +41,6 @@ describe('resolveConnectionTint', () => {
     ).toEqual({
       background: '#ff5555',
       text: '#000000',
-      muted: 'color-mix(in srgb, #000000 70%, #ff5555)',
     });
   });
 

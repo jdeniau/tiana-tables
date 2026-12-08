@@ -1,10 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Layout } from 'antd';
 import { expect, fn, userEvent } from 'storybook/test';
+import { STORY_CONNECTION } from '../../../../.storybook/decorators/connectionDecorator';
 import reactRouterDecorator from '../../../../.storybook/decorators/reactRouterDecorator';
+import { ConnectionColorKind } from '../../../configuration/connectionColor';
+import {
+  testables,
+  useConfiguration,
+} from '../../../contexts/ConfigurationContext';
 import { ConnectionContext } from '../../../contexts/ConnectionContext';
 import { Brand, TitleBar, TitleGroup } from '../Style/TitleBar';
 import Nav from './Nav';
+
+const { ConfigurationContext } = testables;
 
 const closeConnection = fn();
 
@@ -64,5 +72,58 @@ export const CloseConnection: Story = {
     });
     await expect(closeConnection).toHaveBeenLastCalledWith('development');
     await expect(closeConnection).toHaveBeenCalledTimes(2);
+  },
+};
+
+/** production in base08 [errors and deletions], development in base0B [strings], test without a colour */
+function WithColouredConnections(Story: () => React.ReactElement) {
+  const value = useConfiguration();
+  const connection = (name: string) => ({
+    ...STORY_CONNECTION,
+    name,
+    slug: name,
+  });
+
+  return (
+    <ConfigurationContext
+      value={{
+        ...value,
+        configuration: {
+          ...value.configuration,
+          connections: {
+            test: connection('test'),
+            production: {
+              ...connection('production'),
+              color: { kind: ConnectionColorKind.Palette, slot: 'base08' },
+            },
+            development: {
+              ...connection('development'),
+              color: { kind: ConnectionColorKind.Palette, slot: 'base0B' },
+            },
+          },
+        },
+      }}
+    >
+      <Story />
+    </ConfigurationContext>
+  );
+}
+
+/** each tab keeps its own colour: the active one filled with it, another as a rule along its top */
+export const ColouredConnections: Story = {
+  render: () => <Nav />,
+  decorators: [WithColouredConnections],
+  play: async ({ canvas }) => {
+    const tab = (name: string) =>
+      canvas.getByRole('link', { name }).parentElement as HTMLElement;
+
+    // Dracula, the stories' theme: base08 is #ff5555, base0B #f1fa8c
+    await expect(getComputedStyle(tab('production')).backgroundColor).toBe(
+      'rgb(255, 85, 85)'
+    );
+    await expect(getComputedStyle(tab('development')).boxShadow).toBe(
+      'rgb(241, 250, 140) 0px 3px 0px 0px inset'
+    );
+    await expect(getComputedStyle(tab('test')).boxShadow).toBe('none');
   },
 };

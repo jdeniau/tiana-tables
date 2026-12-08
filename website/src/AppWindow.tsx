@@ -201,7 +201,6 @@ export function AppWindow(): ReactElement {
           Le Fil (dev)<b>×</b>
         </span>
         <span className="tab plus">+</span>
-        <span className="sql">SQL</span>
       </div>
       <div className="app-body">
         <aside className="side">
@@ -231,6 +230,7 @@ export function AppWindow(): ReactElement {
             <span className="live-dot">
               article<b>×</b>
             </span>
+            <span className="sql">SQL</span>
           </div>
           <div className="filters">
             <div className="panel-head">

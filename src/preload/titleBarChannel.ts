@@ -5,9 +5,9 @@ export enum TITLE_BAR_CHANNEL {
 }
 
 export type TitleBarColors = {
-  /** the title bar's fill: base00, or the current connection's colour */
+  /** the title bar's fill, base00 */
   color: string;
-  /** its text: base05, or base07 / base00 on a tinted bar */
+  /** its text, base05 */
   symbolColor: string;
 };
 

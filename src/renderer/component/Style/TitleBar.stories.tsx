@@ -8,39 +8,43 @@ import {
   ConnectionColorKind,
 } from '../../../configuration/connectionColor';
 import { resolveConnectionTint } from '../../theme/connectionTint';
-import { TabStrip, TabStripItem } from './TabStrip';
+import { TabStrip, TabStripClosableLink } from './TabStrip';
 import { Brand, TitleBar, TitleGroup } from './TitleBar';
 
 const CONNECTIONS = ['local (dev)', 'staging', 'production'];
 
 /**
- * The frame as a connection colour paints it: the fill is the colour, and
- * everything in the bar — brand, connections, settings, hairlines — turns
- * light or dark by contrast with it.
+ * The frame with production active: each connection carries its own colour,
+ * the active one filled with it over the rule it thickens, the others as a
+ * rule along their top.
  */
-function Demo({ color }: { color?: ConnectionColor }) {
+function Demo({
+  colors = {},
+}: {
+  colors?: Partial<Record<string, ConnectionColor>>;
+}) {
   const theme = useTheme();
+  const activeTint = resolveConnectionTint(colors.production, theme);
 
   return (
     <Layout>
-      <TitleBar $tint={resolveConnectionTint(color, theme)}>
+      <TitleBar $ruleColor={activeTint?.background}>
         <TitleGroup>
           <Brand to="/">Tiana Tables</Brand>
           <Button type="text" size="small" icon={<SettingOutlined />} />
-          <TabStrip $caps $framed>
+          <TabStrip $caps $framed $stretch>
             {CONNECTIONS.map((name) => (
-              <TabStripItem key={name} active={name === 'production'}>
+              <TabStripClosableLink
+                key={name}
+                active={name === 'production'}
+                tint={resolveConnectionTint(colors[name], theme)}
+                to={`/connections/${name}`}
+                onClose={() => {}}
+                closeLabel="Close connection"
+              >
                 {name}
-              </TabStripItem>
+              </TabStripClosableLink>
             ))}
-          </TabStrip>
-        </TitleGroup>
-
-        <TitleGroup>
-          <TabStrip $caps>
-            <TabStripItem active={false} plain>
-              SQL
-            </TabStripItem>
           </TabStrip>
         </TitleGroup>
       </TitleBar>
@@ -58,22 +62,43 @@ const meta: Meta<typeof Demo> = {
 export default meta;
 type Story = StoryObj<typeof Demo>;
 
-/** no colour on the connection: the bar is the palette's background */
+/** no colour on any connection: the bar is the palette's own */
 export const Plain: Story = {};
 
-/** base08 [errors and deletions] — the slot a production connection asks for */
-export const PaletteColour: Story = {
+/** base08 [errors and deletions] on production, base0B [strings] on local, base09 [constants] on staging */
+export const PaletteColours: Story = {
   args: {
-    color: { kind: ConnectionColorKind.Palette, slot: 'base08' },
+    colors: {
+      production: { kind: ConnectionColorKind.Palette, slot: 'base08' },
+      staging: { kind: ConnectionColorKind.Palette, slot: 'base09' },
+      'local (dev)': { kind: ConnectionColorKind.Palette, slot: 'base0B' },
+    },
   },
 };
 
-/** a colour of one's own, dark: the text goes to base07 [emphasis] */
-export const DarkCustomColour: Story = {
-  args: { color: { kind: ConnectionColorKind.Custom, hex: '#4b0d1f' } },
+/** the active connection has no colour: the bar keeps its hairline, the others their rule */
+export const ActiveWithoutColour: Story = {
+  args: {
+    colors: {
+      'local (dev)': { kind: ConnectionColorKind.Palette, slot: 'base0B' },
+    },
+  },
 };
 
-/** a colour of one's own, pale: the text goes to base00 [background] */
+/** a colour of one's own, dark: the text of the tab goes to base07 [emphasis] */
+export const DarkCustomColour: Story = {
+  args: {
+    colors: {
+      production: { kind: ConnectionColorKind.Custom, hex: '#4b0d1f' },
+    },
+  },
+};
+
+/** a colour of one's own, pale: the text of the tab goes to base00 [background] */
 export const PaleCustomColour: Story = {
-  args: { color: { kind: ConnectionColorKind.Custom, hex: '#f6c9a8' } },
+  args: {
+    colors: {
+      production: { kind: ConnectionColorKind.Custom, hex: '#f6c9a8' },
+    },
+  },
 };
