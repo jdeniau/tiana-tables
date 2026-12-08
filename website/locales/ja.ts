@@ -102,6 +102,7 @@ const ja: SiteMessages = {
   'keyboard.copy': 'セルや行をコピー',
   'keyboard.goToId': 'id で行に移動',
   'keyboard.insert': '新しい行を挿入',
+  'keyboard.duplicate': '行を複製',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': '選択を解除',
   'keyboard.connection': '次の接続',

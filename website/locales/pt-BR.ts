@@ -101,6 +101,7 @@ const ptBr: SiteMessages = {
   'keyboard.copy': 'Copiar as células ou as linhas',
   'keyboard.goToId': 'Ir para uma linha pelo id',
   'keyboard.insert': 'Inserir uma nova linha',
+  'keyboard.duplicate': 'Duplicar a linha',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': 'Limpar a seleção',
   'keyboard.connection': 'Próxima conexão',

@@ -98,6 +98,7 @@ const zhCn: SiteMessages = {
   'keyboard.copy': '复制单元格或行',
   'keyboard.goToId': '按 id 跳转到行',
   'keyboard.insert': '插入新行',
+  'keyboard.duplicate': '复制当前行',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': '清除选区',
   'keyboard.connection': '下一个连接',

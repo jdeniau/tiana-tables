@@ -101,6 +101,7 @@ const fr: SiteMessages = {
   'keyboard.copy': 'Copier les cellules ou les lignes',
   'keyboard.goToId': 'Aller à une ligne par son id',
   'keyboard.insert': 'Insérer une nouvelle ligne',
+  'keyboard.duplicate': 'Dupliquer la ligne',
   'keyboard.escape.key': 'Échap',
   'keyboard.escape': 'Vider la sélection',
   'keyboard.connection': 'Connexion suivante',

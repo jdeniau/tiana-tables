@@ -100,6 +100,7 @@ export default {
   'keyboard.copy': 'Copy the cells or the rows',
   'keyboard.goToId': 'Go to a row by its id',
   'keyboard.insert': 'Insert a new row',
+  'keyboard.duplicate': 'Duplicate the row',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': 'Clear the selection',
   'keyboard.connection': 'Next connection',

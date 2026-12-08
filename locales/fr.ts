@@ -322,6 +322,7 @@ const fr: Translation = {
   'table.contextMenu.delete':
     '{count, plural, one {Supprimer la ligne…} other {Supprimer # lignes…}}',
   'table.contextMenu.delete.shortcut': 'Suppr',
+  'table.contextMenu.duplicate': 'Dupliquer la ligne…',
   'table.contextMenu.edit':
     '{editable, select, true {Modifier…} other {Afficher…}}',
   'table.contextMenu.edit.shortcut': 'Entrée / Double-clic',
@@ -364,6 +365,7 @@ const fr: Translation = {
   'table.insert.type.enum':
     'enum · {count, plural, one {# valeur} other {# valeurs}}',
   'table.insert.type.generated': 'généré',
+  'table.insert.type.notCopied': 'non copié',
   'table.insert.type.required': 'requis',
   'table.insert.type.unique': 'unique',
   'table.rowDetail.close': 'Fermer le panneau de la ligne',

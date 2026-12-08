@@ -3,6 +3,7 @@ import type {
   TableStructureRow,
 } from '../../../sql/dialect/metadata';
 import type { InsertedValue } from '../../../sql/insertRow';
+import type { ResultRow } from '../../../sql/types';
 
 /** A column of the new row, as the insert panel shows it. */
 export interface InsertColumn {
@@ -16,6 +17,8 @@ export interface InsertColumn {
   autoIncrement: boolean;
   /** alone in a unique index: copying another row's value would fail */
   unique: boolean;
+  /** a part of the primary key */
+  primaryKey: boolean;
   /** computed by the server, which refuses a value */
   generated: boolean;
   /** what a closed set accepts, empty where the column is not one */
@@ -65,6 +68,7 @@ export function insertColumns(
         defaultValue: row.Default,
         autoIncrement: autoIncrementColumns.includes(name),
         unique: row.Key === 'UNI',
+        primaryKey: row.Key === 'PRI',
         generated: detail?.generated ?? false,
         allowedValues: detail?.allowedValues ?? [],
         multiValued: detail?.multiValued ?? false,
@@ -92,6 +96,53 @@ export function initialDraft(column: InsertColumn): FieldDraft {
     mode: hasDefault(column) ? DraftMode.Default : DraftMode.Value,
     text: '',
   };
+}
+
+/** A value the server reads back from its text: neither bytes nor an object, a point of mysql2. */
+export function isCopyable(value: unknown): boolean {
+  return (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'bigint' ||
+    typeof value === 'boolean'
+  );
+}
+
+/** The fields of a copy of `source`: its values, but where the server numbers or computes the column. */
+export function copiedDrafts(
+  columns: ReadonlyArray<InsertColumn>,
+  source: ResultRow
+): Record<string, FieldDraft> {
+  return Object.fromEntries(
+    columns.flatMap((column) => {
+      const value = source[column.name];
+
+      if (
+        column.autoIncrement ||
+        column.generated ||
+        // a default gives a fresh value where the copy clashes: `nextval(…)`, `uuid()`
+        (clashesWhenCopied(column) && column.defaultValue !== null) ||
+        !isCopyable(value)
+      ) {
+        return [];
+      }
+
+      return [
+        [
+          column.name,
+          value === null
+            ? { mode: DraftMode.Null, text: '' }
+            : typed(String(value)),
+        ],
+      ];
+    })
+  );
+}
+
+/** A column whose copied value the server refuses: alone in a unique index, or a key part it does not number. */
+export function clashesWhenCopied(column: InsertColumn): boolean {
+  return column.unique || (column.primaryKey && !column.autoIncrement);
 }
 
 /** Typing leaves the default: an emptied field then sends an empty text. */

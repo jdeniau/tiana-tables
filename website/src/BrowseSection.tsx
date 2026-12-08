@@ -89,6 +89,10 @@ export function BrowseSection(): ReactElement {
                   <kbd>{ctrl}G</kbd>
                 </div>
                 <hr />
+                <div>
+                  {app('table.contextMenu.duplicate')}
+                  <kbd>{cmdOrCtrl}D</kbd>
+                </div>
                 <div className="danger">
                   {app('table.contextMenu.delete', { count: 1 })}
                 </div>

@@ -8,6 +8,7 @@ import { useTranslation } from '../../../i18n';
 import { type ErrorLike, isErrorLike } from '../../../sql/errorSerializer';
 import type { InsertedValue } from '../../../sql/insertRow';
 import { FieldKind, type ResultField } from '../../../sql/resultField';
+import type { ResultRow } from '../../../sql/types';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import {
   commentForeground,
@@ -37,9 +38,12 @@ import {
   DraftMode,
   type FieldDraft,
   type InsertColumn,
+  clashesWhenCopied,
+  copiedDrafts,
   hasDefault,
   initialDraft,
   insertedValues,
+  isCopyable,
   isRequired,
   typed,
   withDefault,
@@ -62,6 +66,8 @@ interface InsertRowPanelProps {
   fields: ReadonlyArray<ResultField>;
   /** given, a foreign key shows the label of the row it points at, as in the grid */
   displayAfterByTable?: DisplayAfterByTable;
+  /** the row whose values the new one opens on, when it duplicates it */
+  source?: ResultRow;
   /** rejects with what the server answered, which the panel shows */
   onInsert: (values: Array<InsertedValue>) => Promise<void>;
   onClose: () => void;
@@ -73,6 +79,7 @@ export function InsertRowPanel({
   tableName,
   fields,
   displayAfterByTable,
+  source,
   onInsert,
   onClose,
 }: InsertRowPanelProps): ReactElement {
@@ -84,9 +91,16 @@ export function InsertRowPanel({
     fields.map(({ name }) => name)
   );
   const [drafts, setDrafts] = useState<Drafts>({});
+  const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState('');
   const [isInserting, setIsInserting] = useState(false);
   const [insertError, setInsertError] = useState<ErrorLike | null>(null);
+
+  // in the state, where the foreign key labels and the INSERT read the fields
+  if (source && columns && !copied) {
+    setCopied(true);
+    setDrafts(copiedDrafts(columns, source));
+  }
 
   // the label of the row a typed key points at, asked as the grid asks it
   const settled = useDebouncedValue(drafts, LOOKUP_DELAY_MS);
@@ -109,8 +123,15 @@ export function InsertRowPanel({
     setDrafts({ ...drafts, [name]: draft });
 
   const required = columns?.filter(isRequired) ?? [];
+  // in a copy, the value the server would refuse comes first
   const firstToFill =
-    required[0] ?? columns?.find((column) => !column.generated);
+    columns?.find(
+      (column) =>
+        clashesWhenCopied(column) &&
+        drafts[column.name]?.mode === DraftMode.Value
+    ) ??
+    required[0] ??
+    columns?.find((column) => !column.generated);
   const needle = query.trim().toLowerCase();
   const shown =
     columns?.filter(
@@ -240,6 +261,11 @@ export function InsertRowPanel({
               draft={draft}
               // a label is shown once its key has stopped changing
               label={settled[column.name] === draft ? label : undefined}
+              notCopied={
+                source !== undefined &&
+                !column.generated &&
+                !isCopyable(source[column.name])
+              }
               autoFocus={column === firstToFill}
               disabled={isInserting}
               onChange={(next) => setDraft(column.name, next)}
@@ -282,6 +308,7 @@ function InsertField({
   fieldKind,
   draft,
   label,
+  notCopied,
   autoFocus,
   disabled,
   onChange,
@@ -291,6 +318,8 @@ function InsertField({
   draft: FieldDraft;
   /** the label of the row a foreign key points at */
   label: string | undefined;
+  /** a value of the row duplicated that cannot be written back */
+  notCopied: boolean;
   autoFocus: boolean;
   disabled: boolean;
   onChange: (draft: FieldDraft) => void;
@@ -308,6 +337,7 @@ function InsertField({
         : column.type,
     column.autoIncrement && t('table.insert.type.autoIncrement'),
     column.generated && t('table.insert.type.generated'),
+    notCopied && t('table.insert.type.notCopied'),
   ]
     .filter(Boolean)
     .join(' · ');

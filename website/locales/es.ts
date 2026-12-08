@@ -102,6 +102,7 @@ const es: SiteMessages = {
   'keyboard.copy': 'Copiar las celdas o las filas',
   'keyboard.goToId': 'Ir a una fila por su id',
   'keyboard.insert': 'Insertar una fila nueva',
+  'keyboard.duplicate': 'Duplicar la fila',
   'keyboard.escape.key': 'Esc',
   'keyboard.escape': 'Quitar la selección',
   'keyboard.connection': 'Conexión siguiente',

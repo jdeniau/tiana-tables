@@ -325,6 +325,7 @@ export default {
   'table.contextMenu.delete':
     '{count, plural, one {Delete row…} other {Delete # rows…}}',
   'table.contextMenu.delete.shortcut': 'Del',
+  'table.contextMenu.duplicate': 'Duplicate row…',
   'table.contextMenu.edit': '{editable, select, true {Edit…} other {View…}}',
   'table.contextMenu.edit.shortcut': 'Enter / Double-click',
   'table.contextMenu.edit.doubleClick': 'Double-click',
@@ -365,6 +366,7 @@ export default {
   'table.insert.type.enum':
     'enum · {count, plural, one {# value} other {# values}}',
   'table.insert.type.generated': 'generated',
+  'table.insert.type.notCopied': 'not copied',
   'table.insert.type.required': 'required',
   'table.insert.type.unique': 'unique',
   'table.rowDetail.close': 'Close the row panel',
