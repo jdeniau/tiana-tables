@@ -34,6 +34,7 @@ import {
   WideFramedRegion,
 } from '../Style/Region';
 import ConnectionColorField from './ConnectionColorField';
+import ConnectionTestResult from './ConnectionTestResult';
 import ConnectionUrlField from './ConnectionUrlField';
 import { EngineLogo } from './EngineIcon';
 import { groupNames } from './connectionGroups';
@@ -41,6 +42,7 @@ import { type ConnectionUrlFields, connectionFromUrl } from './connectionUrl';
 import { DEFAULT_POSTGRES_DATABASE, SERVER_DEFAULTS } from './serverDefaults';
 import { useAddConnection } from './useAddConnection';
 import { useConnectionDeletion } from './useConnectionDeletion';
+import { ConnectionTestStatus, useConnectionTest } from './useConnectionTest';
 
 type Props = {
   connection?: EncryptedConnectionObject;
@@ -197,6 +199,7 @@ function ConnectionForm({
   const { configuration, editConnection } = useConfiguration();
   const addConnection = useAddConnection();
   const deletion = useConnectionDeletion();
+  const connectionTest = useConnectionTest(connection?.slug);
   const navigate = useNavigate();
   const [form] = Form.useForm<FormValues>();
   const chosenEngine = Form.useWatch('engine', form) ?? engine;
@@ -228,7 +231,27 @@ function ConnectionForm({
 
     if (file !== null) {
       form.setFields([{ name: 'file', value: file, errors: [] }]);
+      connectionTest.reset();
     }
+  };
+
+  // an outcome holds for the fields it tested only
+  const handleValuesChange = (changed: Partial<FormValues>): void => {
+    followEngine(changed);
+    connectionTest.reset();
+  };
+
+  const testConnection = async (): Promise<void> => {
+    let values: FormValues;
+
+    try {
+      values = await form.validateFields();
+    } catch {
+      // the fields missing are marked
+      return;
+    }
+
+    connectionTest.run(toConnection(values));
   };
 
   const handleSubmit = (values: FormValues): void => {
@@ -252,6 +275,7 @@ function ConnectionForm({
     ...fields
   }: ConnectionUrlFields): void => {
     followEngine({ engine });
+    connectionTest.reset();
 
     const name: unknown = form.getFieldValue('name');
 
@@ -282,7 +306,7 @@ function ConnectionForm({
           styles={{ label: LABEL }}
           initialValues={initialValues}
           onFinish={handleSubmit}
-          onValuesChange={followEngine}
+          onValuesChange={handleValuesChange}
           form={form}
         >
           <Bands>
@@ -446,7 +470,10 @@ function ConnectionForm({
                     <Segmented
                       block
                       value={route}
-                      onChange={setRoute}
+                      onChange={(value) => {
+                        setRoute(value);
+                        connectionTest.reset();
+                      }}
                       options={Object.values(Route).map((value) => ({
                         value,
                         label: t('connection.form.route.option', {
@@ -517,23 +544,36 @@ function ConnectionForm({
             </Columns>
 
             <Band>
-              <Flex align="center" justify="space-between">
-                <Button
-                  type="text"
-                  size="small"
-                  onClick={() => {
-                    navigate(-1);
-                  }}
-                >
-                  {t('cancel')}
-                </Button>
+              {/* deleting stands apart, at the far end from saving */}
+              <Flex align="center" gap={space.lg}>
+                {connection && (
+                  <Button danger onClick={deletion.askConfirmation}>
+                    {t('connection.form.action.delete')}
+                  </Button>
+                )}
 
-                <Flex gap={space.sm}>
-                  {connection && (
-                    <Button danger onClick={deletion.askConfirmation}>
-                      {t('connection.form.action.delete')}
-                    </Button>
-                  )}
+                <ConnectionTestResult outcome={connectionTest.outcome} />
+
+                <Flex align="center" gap={space.sm}>
+                  <Button
+                    type="text"
+                    size="small"
+                    onClick={() => {
+                      navigate(-1);
+                    }}
+                  >
+                    {t('cancel')}
+                  </Button>
+
+                  <Button
+                    loading={
+                      connectionTest.outcome.status ===
+                      ConnectionTestStatus.Testing
+                    }
+                    onClick={() => void testConnection()}
+                  >
+                    {t('connection.form.action.test')}
+                  </Button>
 
                   <ActionButton htmlType="submit">
                     {getSubmitButtonLabel(t, connection)}

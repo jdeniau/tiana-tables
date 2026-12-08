@@ -11,6 +11,7 @@ import { decodeError } from '../sql/errorSerializer';
 import type { InsertRowRequest, InsertedRow } from '../sql/insertRow';
 import type { SelectLabelsRequest, SelectedLabels } from '../sql/selectLabels';
 import type { SelectRowRequest, SelectedRow } from '../sql/selectRow';
+import type { TestConnectionRequest } from '../sql/testConnection';
 import type { QueryResult, QueryReturnType } from '../sql/types';
 import type { UpdateCellOutcome, UpdateCellRequest } from '../sql/updateCell';
 import { bindChannel, bindEvent } from './bindChannel';
@@ -37,6 +38,8 @@ interface Sql {
   countRows(request: CountRowsRequest): Promise<number>;
   /** The rows some keys point at, each with the start of its label, and the kind of the column it is read from: two statements, however many keys. */
   selectLabels(request: SelectLabelsRequest): Promise<SelectedLabels>;
+  /** Open the connection a form describes, then close it; throws why it could not be opened. */
+  testConnection(request: TestConnectionRequest): Promise<void>;
   closeConnection(connectionSlug: string): Promise<void>;
   closeAllConnections(): Promise<void>;
   connectionNameChanged(
@@ -121,6 +124,9 @@ export const sql: Sql = {
 
   getServerTimeZone: async () =>
     doInvokeQuery(SQL_CHANNEL.GET_SERVER_TIME_ZONE),
+
+  testConnection: async (request) =>
+    doInvokeQuery(SQL_CHANNEL.TEST_CONNECTION, request),
 
   closeConnection: bindChannel(SQL_CHANNEL.CLOSE),
 

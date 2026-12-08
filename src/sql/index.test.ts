@@ -14,6 +14,7 @@ import {
 import { ConnectionFailure } from './connectionError';
 import { DatabaseEngine } from './engine';
 import { FieldKind } from './resultField';
+import { SslMode } from './sslMode';
 import { UpdateCellStatus } from './updateCell';
 import connectionStack from './index';
 
@@ -1231,5 +1232,160 @@ describe('opening a connection', () => {
     expect(failed.error).toBeDefined();
     expect(retried.error).toBeUndefined();
     expect(mocks.createConnection).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('testing the connection a form describes', () => {
+  const connection = {
+    on: vi.fn(),
+    end: vi.fn().mockResolvedValue(undefined),
+    query: vi.fn(),
+  };
+
+  const SERVER = {
+    name: 'docker (dev)',
+    engine: DatabaseEngine.MySQL,
+    host: '127.0.0.1',
+    port: 13306,
+    user: 'root',
+    password: '',
+  } as const;
+
+  beforeEach(async () => {
+    await connectionStack.closeAllConnections();
+    mocks.createConnection.mockReset().mockResolvedValue(connection);
+    connection.end.mockClear();
+    mocks.connections = {
+      'docker-dev': {
+        ...SERVER,
+        slug: 'docker-dev',
+        password: 'encrypted-stored',
+      },
+    };
+  });
+
+  test('connects with the password typed, then closes', async () => {
+    expect(
+      await connectionStack.testConnection({
+        connection: { ...SERVER, password: 'typed' },
+        storedSlug: 'docker-dev',
+      })
+    ).toEqual({ result: undefined, error: undefined });
+
+    expect(mocks.createConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ host: '127.0.0.1', password: 'typed' })
+    );
+    expect(connection.end).toHaveBeenCalled();
+  });
+
+  test('an empty password is the stored one, decrypted', async () => {
+    await connectionStack.testConnection({
+      connection: SERVER,
+      storedSlug: 'docker-dev',
+    });
+
+    expect(mocks.createConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ password: 'stored' })
+    );
+  });
+
+  test('a new connection with no password connects without one', async () => {
+    await connectionStack.testConnection({ connection: SERVER });
+
+    expect(mocks.createConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ password: '' })
+    );
+  });
+
+  test('the tested connection is not the one queries run on', async () => {
+    await connectionStack.testConnection({
+      connection: SERVER,
+      storedSlug: 'docker-dev',
+    });
+    connectionStack.onConnectionSlugChanged('docker-dev', undefined);
+    await connectionStack.listDatabases();
+
+    expect(mocks.createConnection).toHaveBeenCalledTimes(2);
+  });
+
+  test('the database, the encryption and the SSH server are the ones typed', async () => {
+    mocks.openTunnel.mockReset().mockResolvedValue({
+      stream: { destroy: vi.fn() },
+      ended: Promise.resolve(undefined),
+    });
+    mocks.forTunnel
+      .mockReset()
+      .mockResolvedValue({ env: {}, release: vi.fn() });
+    mocks.pgClient.mockReset().mockImplementation(function () {
+      return {
+        connect: vi.fn().mockResolvedValue(undefined),
+        on: vi.fn(),
+        end: vi.fn().mockResolvedValue(undefined),
+      };
+    });
+
+    const { error } = await connectionStack.testConnection({
+      connection: {
+        ...SERVER,
+        engine: DatabaseEngine.PostgreSQL,
+        database: 'tiana_dev',
+        ssl: SslMode.Require,
+        ssh: { host: 'bastion.example.org', port: 2222, user: 'me' },
+      },
+    });
+
+    expect(error).toBeUndefined();
+    expect(mocks.openTunnel).toHaveBeenCalledWith(
+      { host: 'bastion.example.org', port: 2222, user: 'me' },
+      { host: '127.0.0.1', port: 13306 },
+      expect.anything()
+    );
+    expect(mocks.pgClient).toHaveBeenCalledWith(
+      expect.objectContaining({
+        database: 'tiana_dev',
+        ssl: { rejectUnauthorized: false },
+      })
+    );
+  });
+
+  test('a refused handshake answers why', async () => {
+    mocks.createConnection.mockRejectedValue(
+      Object.assign(new Error('Access denied'), {
+        code: 'ER_ACCESS_DENIED_ERROR',
+      })
+    );
+
+    const { error } = await connectionStack.testConnection({
+      connection: SERVER,
+    });
+
+    expect(error).toMatchObject({
+      detail: {
+        kind: 'connection',
+        reason: ConnectionFailure.accessDenied,
+        host: '127.0.0.1',
+        port: 13306,
+      },
+    });
+  });
+
+  test('a file that does not exist answers why', async () => {
+    const { error } = await connectionStack.testConnection({
+      connection: {
+        name: 'notes',
+        engine: DatabaseEngine.SQLite,
+        file: join(tmpdir(), 'tiana-no-such-dir', 'notes.db'),
+      },
+    });
+
+    expect(error).toMatchObject({
+      detail: { reason: ConnectionFailure.cannotOpenFile },
+    });
+  });
+
+  test('a malformed request is thrown, not answered', async () => {
+    await expect(
+      connectionStack.testConnection({ connection: { ...SERVER, port: 0 } })
+    ).rejects.toThrow();
   });
 });

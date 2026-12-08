@@ -12,6 +12,8 @@ export function createQueryClient(): QueryClient {
         refetchOnWindowFocus: false,
         refetchOnReconnect: false,
       },
+      // the same pause would hold a connection test of a local server
+      mutations: { networkMode: 'always' },
     },
   });
 }

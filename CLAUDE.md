@@ -54,7 +54,7 @@ After a correction, write one rule where it will be loaded when it matters: the 
 - **Before inventing a shape, grep for an existing convention** (`testables`, `SqlErrorComponent`, `fill`, a `TabStrip` variant…).
 - **A name says what the value holds in this code**, as the CSS property or type it ends up in would (`selectedBorderColor`, not the design word `rule`). A predicate names the exact set it accepts (`isNullish`, not `isNull`; `isRawQueryResult`, not `isQueryResult`: the table page runs a query too).
 - **A helper module's name differs from every PascalCase component of its directory by more than case**: on macOS and Windows, `./TableTabs` resolves to `tableTabs.ts` first, and nothing warns on Linux. Check with `ls | tr 'A-Z' 'a-z' | sort | uniq -d`.
-- **A closed set of values gets an enum**, never bare string literals — including a library's string union.
+- **A closed set of values gets an enum**, never bare string literals — including a library's string union. A subset of its members is written from the enum (`Exclude<Status, Status.Failed>`), never listed member by member.
 - **An exported function declares its return type**, never left to inference: it is the contract its callers read. A hook returning several values returns a named interface documented field by field (`RowSelection<Row>` in `useRowSelection.ts`); local functions and inline callbacks keep inference, and so does a `queryOptions` / `infiniteQueryOptions` factory, whose inferred type tags its key with its data. `@typescript-eslint/explicit-module-boundary-types` lists the exports that lack one.
 - **A derived value is written as its formula in theme tokens** (`0.6 * fontScale.base`), not measured at runtime.
 - **Reach for a library before hand-rolling**; a circumstantial reason to hand-roll is re-checked before the code lands. **A new dependency for a helper of about ten lines is not worth it**: weigh what it adds to `yarn.lock` (`@tanstack/react-pacer` brought two packages, a devtools event client among them, for one `useDebouncedValue`).
@@ -116,7 +116,7 @@ The rules are in `DESIGN.md`: one background (base00), structure by 1px base03 h
 
 ### Configuration and encryption
 
-Credentials are encrypted with the **asynchronous** `safeStorage` API, and the configuration holds the **ciphertext end to end**: it is decrypted in exactly one place, `#connect` in `src/sql/index.ts`. The consequences are in `.claude/rules/main-process.md`.
+Credentials are encrypted with the **asynchronous** `safeStorage` API, and the configuration holds the **ciphertext end to end**: it is decrypted in exactly one place, `#reachServer` in `src/sql/index.ts`, which opening a connection and the form's test both go through. The consequences are in `.claude/rules/main-process.md`.
 
 ### SQL engines
 

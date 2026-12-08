@@ -50,7 +50,7 @@ Adding a member to `DatabaseEngine` stops the build until every `Record<Database
 
 ## The driver contract (`driver/index.ts`)
 
-- `connect(params, options)` takes named `ConnectionParams`, never a spread of the stored connection. Decryption is not the driver's job (`#connect` in `src/sql/index.ts`).
+- `connect(params, options)` takes named `ConnectionParams`, never a spread of the stored connection. Decryption is not the driver's job (`#reachServer` in `src/sql/index.ts`).
 - **One statement per query, enforced by the driver**: `multipleStatements` off on mysql2, `queryMode: 'extended'` always on `pg` (it refuses a second statement with `42601`, while a `CREATE FUNCTION … $$ …; $$` still passes).
 - Named placeholders are rewritten **only for statements with `values`**; the editor's SQL travels as written.
 - `query()` answers rows, or a `WriteResult` `{ affectedRows, insertId }` (`insertId: null` where the engine has none) — `Array.isArray` tells them apart, no driver key is read.

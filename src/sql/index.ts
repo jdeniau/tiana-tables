@@ -35,6 +35,7 @@ import { type SelectedLabels, selectLabelsRequestSchema } from './selectLabels';
 import { type SelectedRow, selectRowRequestSchema } from './selectRow';
 import { SslMode } from './sslMode';
 import { toTableStructure } from './tableStructure';
+import { testConnectionRequestSchema } from './testConnection';
 import {
   type ConnectionObject,
   type FileConnection,
@@ -53,6 +54,12 @@ import { UpdateCellOutcome, UpdateCellRequest } from './updateCell';
  * implicit deadline is one we cannot name in an error message nor change.
  */
 const CONNECT_TIMEOUT_MS = 10_000;
+
+/** A tested connection is closed by the test itself, so nobody needs telling. */
+const TEST_OPTIONS: ConnectOptions = {
+  connectTimeoutMs: CONNECT_TIMEOUT_MS,
+  onClosed: () => {},
+};
 
 /** rows read as arrays: the key, then the label */
 const labelRowsSchema = z.array(z.tuple([z.unknown(), z.unknown()]));
@@ -110,6 +117,7 @@ class ConnectionStack {
     [SQL_CHANNEL.SELECT_ROW]: this.selectRow,
     [SQL_CHANNEL.COUNT_ROWS]: this.countRows,
     [SQL_CHANNEL.SELECT_LABELS]: this.selectLabels,
+    [SQL_CHANNEL.TEST_CONNECTION]: this.testConnection,
     [SQL_CHANNEL.CLOSE]: this.closeConnection,
     [SQL_CHANNEL.CLOSE_ALL]: this.closeAllConnections,
   };
@@ -532,6 +540,37 @@ class ConnectionStack {
     );
   }
 
+  /**
+   * Open the connection the form describes, then close it: the open ones are left alone.
+   * An empty password takes the one stored for `storedSlug`, which the renderer never holds in clear.
+   */
+  async testConnection(request: unknown): ResultOrError<void> {
+    // a malformed request is our bug, thrown rather than encoded as the server's answer
+    const { connection, storedSlug } =
+      testConnectionRequestSchema.parse(request);
+    const stored =
+      storedSlug === undefined
+        ? undefined
+        : getConfiguration().connections[storedSlug];
+    const slug = storedSlug ?? connection.name;
+
+    return this.#ask(async () => {
+      const opened = opensFile(connection)
+        ? await this.#openFile({ ...connection, slug }, TEST_OPTIONS)
+        : await this.#reachServer(
+            {
+              ...connection,
+              slug,
+              password: stored && !opensFile(stored) ? stored.password : '',
+            },
+            TEST_OPTIONS,
+            connection.password
+          );
+
+      await opened.end();
+    });
+  }
+
   async closeAllConnections(): Promise<void> {
     const all = [this.#connections, this.#counting];
 
@@ -627,7 +666,9 @@ class ConnectionStack {
       ssl = SslMode.Disable,
       ssh,
     }: ServerConnection,
-    options: ConnectOptions
+    options: ConnectOptions,
+    /** typed in the form being tested; empty, the stored `password` is decrypted */
+    typedPassword = ''
   ): Promise<DriverConnection> {
     const driver = await loadDriver(engine);
     let tunnel: OpenedTunnel | undefined;
@@ -637,7 +678,10 @@ class ConnectionStack {
     try {
       // the only place the stored password is read back: the configuration holds the ciphertext from end to end, so a keyring that cannot open it costs this connection and never the file
       // opening a connection is also when asking the user to unlock makes sense, and the asynchronous safeStorage is the API that prompts for it
-      const decrypted = await decryptPassword(password);
+      const decrypted =
+        typedPassword === ''
+          ? await decryptPassword(password)
+          : { status: 'ok' as const, password: typedPassword };
 
       if (decrypted.status !== 'ok') {
         throw Object.assign(

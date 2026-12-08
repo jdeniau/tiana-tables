@@ -126,6 +126,7 @@ export default {
   'connection.form.action.connect': 'Connect',
   'connection.form.action.delete': 'Delete',
   'connection.form.action.saveAndConnect': 'Save and connect',
+  'connection.form.action.test': 'Test connection',
   'connection.form.color.custom': 'A colour of your own',
   'connection.form.color.label': 'Colour',
   'connection.form.color.none': 'No colour',
@@ -170,6 +171,7 @@ export default {
   // ICU select on the `SslMode` enum
   'connection.form.ssl.mode':
     '{mode, select, disable {Disabled} require {Required} verifyFull {Verified} other {{mode}}}',
+  'connection.form.test.succeeded': 'Connection succeeded.',
   'connection.form.title.create': 'New connection',
   'connection.form.title.edit': 'Edit {name}',
   'connection.form.url.fill': 'Fill',
