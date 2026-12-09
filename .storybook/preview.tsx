@@ -48,10 +48,14 @@ const preview: Preview = {
     },
   },
 
+  initialGlobals: {
+    theme: DEFAULT_THEME.name,
+    locale: DEFAULT_LOCALE,
+  },
+
   globalTypes: {
     theme: {
       description: 'Global theme for components',
-      defaultValue: DEFAULT_THEME.name,
       toolbar: {
         // The label to show for this toolbar item
         title: 'Theme',
@@ -64,7 +68,6 @@ const preview: Preview = {
     },
     locale: {
       description: 'Global locale for components',
-      defaultValue: DEFAULT_LOCALE,
       toolbar: {
         title: 'Locale',
         icon: 'globe',
