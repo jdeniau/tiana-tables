@@ -57,6 +57,7 @@ After a correction, write one rule where it will be loaded when it matters: the 
 - **A closed set of values gets an enum**, never bare string literals — including a library's string union. A subset of its members is written from the enum (`Exclude<Status, Status.Failed>`), never listed member by member.
 - **An exported function declares its return type**, never left to inference: it is the contract its callers read. A hook returning several values returns a named interface documented field by field (`RowSelection<Row>` in `useRowSelection.ts`); local functions and inline callbacks keep inference, and so does a `queryOptions` / `infiniteQueryOptions` factory, whose inferred type tags its key with its data. `@typescript-eslint/explicit-module-boundary-types` lists the exports that lack one.
 - **A derived value is written as its formula in theme tokens** (`0.6 * fontScale.base`), not measured at runtime.
+- **Prefer a recent built-in of Electron's V8 to an older idiom or a hand-written helper** (`Object.groupBy`, `Map.groupBy`, iterator helpers, `Set` methods, `Promise.withResolvers`, `Temporal`): Electron 45 runs Chromium 156's V8 in both processes, and `"target": "ESNext"` types them. Check one with `ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron -p 'typeof …'`; `website/` runs in its visitors' browsers instead.
 - **Reach for a library before hand-rolling**; a circumstantial reason to hand-roll is re-checked before the code lands. **A new dependency for a helper of about ten lines is not worth it**: weigh what it adds to `yarn.lock` (`@tanstack/react-pacer` brought two packages, a devtools event client among them, for one `useDebouncedValue`).
 
 ## Talking to the user
@@ -66,6 +67,7 @@ After a correction, write one rule where it will be loaded when it matters: the 
 - **No design jargon**: say « le dossier de design », « la maquette », « la couleur », never « handoff », « mock », « slot ».
 - **A disagreement between two sources is presented as a decision**: what each option looks like on a dark and a light theme, which one the mockup shows, and a recommendation.
 - **A choice between behaviours is shown on one concrete case where the options differ**: the same data, a table row per effect, one column per option. Two abstract descriptions leave the difference for the user to work out.
+- **In French, « ligne » is always qualified: « ligne de code » or « ligne de la base »**: one word names a line of a diff and a row of a result, and an estimate often sits next to a row count.
 
 ## Commands
 

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   type QueryClient,
   type QueryObserverResult,
@@ -91,7 +91,8 @@ function knownLabels(
 function labelsQuery(
   queryClient: QueryClient,
   connectionSlug: string,
-  request: SelectLabelsRequest
+  request: SelectLabelsRequest,
+  staleTime: number
 ) {
   return queryOptions({
     queryKey: queryKeys.foreignKeyLabels(connectionSlug, request),
@@ -103,7 +104,7 @@ function labelsQuery(
     // a key edited in a page keeps the labels of the others on screen while the page is asked again
     placeholderData: () => knownLabels(queryClient, connectionSlug, request),
     gcTime: TABLE_ROWS_GC_TIME,
-    staleTime: TABLE_ROWS_STALE_TIME,
+    staleTime,
   });
 }
 
@@ -114,12 +115,18 @@ function answersOf(
   return results.map(({ data }) => data);
 }
 
+/** The page of `TABLE_ROWS_PAGE_SIZE` rows a row falls in. */
+function pageOf(rowIndex: number): number {
+  return Math.floor(rowIndex / TABLE_ROWS_PAGE_SIZE);
+}
+
 /** The questions for the labels of these rows, a page of the table at a time, and the positions of those of each key. */
 function labelsRequests(
   rows: ReadonlyArray<ResultRow> | null,
   keys: ReadonlyArray<LabelledKey>,
   rowsAsArray: boolean,
-  pinnedCount: number
+  pinnedCount: number,
+  pages: ReadonlySet<number> | undefined
 ): {
   requests: Array<SelectLabelsRequest>;
   requestsOfKey: Array<Array<number>>;
@@ -133,7 +140,9 @@ function labelsRequests(
     rows && start < rows.length;
     start += TABLE_ROWS_PAGE_SIZE
   ) {
-    chunks.push(rows.slice(start, start + TABLE_ROWS_PAGE_SIZE));
+    if (!pages || pages.has(pageOf(start - pinnedCount))) {
+      chunks.push(rows.slice(start, start + TABLE_ROWS_PAGE_SIZE));
+    }
   }
 
   // pages holding the same keys share one query: `useQueries` warns on a duplicate
@@ -162,6 +171,15 @@ function labelsRequests(
   };
 }
 
+interface LabelsOptions {
+  /** how many rows inserted from the grid lead `rows`, asked apart from the pages */
+  pinnedCount?: number;
+  /** the pages of rows to ask, from `useSeenPages`; every page when absent */
+  pages?: ReadonlySet<number>;
+  /** how long an answer is fresh, the table page's by default */
+  staleTime?: number;
+}
+
 /**
  * The label shown after the value of each foreign key of a grid of `fields`: the row it points at, named by one of its columns.
  * Two statements per key and per page of the table; nothing is asked without `displayAfterByTable`.
@@ -171,8 +189,11 @@ export function useForeignKeyLabels(
   fields: ReadonlyArray<ResultField>,
   rowsAsArray: boolean,
   displayAfterByTable: DisplayAfterByTable | undefined,
-  /** how many rows inserted from the grid lead `rows`, asked apart from the pages */
-  pinnedCount = 0
+  {
+    pinnedCount = 0,
+    pages,
+    staleTime = TABLE_ROWS_STALE_TIME,
+  }: LabelsOptions = {}
 ): LabelsByColumn {
   const foreignKeys = useForeignKeysContext();
   const allColumns = useAllColumnsContext();
@@ -202,11 +223,12 @@ export function useForeignKeyLabels(
 
     return {
       keys: labelled,
-      ...labelsRequests(rows, labelled, rowsAsArray, pinnedCount),
+      ...labelsRequests(rows, labelled, rowsAsArray, pinnedCount, pages),
     };
   }, [
     rows,
     pinnedCount,
+    pages,
     fields,
     rowsAsArray,
     displayAfterByTable,
@@ -218,7 +240,7 @@ export function useForeignKeyLabels(
 
   const answers = useQueries({
     queries: requests.map((request) =>
-      labelsQuery(queryClient, currentConnectionSlug ?? '', request)
+      labelsQuery(queryClient, currentConnectionSlug ?? '', request, staleTime)
     ),
     combine: answersOf,
   });
@@ -242,4 +264,43 @@ export function useForeignKeyLabels(
       return [key.column.id, labelOf];
     })
   );
+}
+
+/** The pages of rows a grid has shown, for its labels to be asked. */
+export interface SeenPages {
+  /** every page shown since the rows arrived, the first one until the grid reports */
+  pages: ReadonlySet<number>;
+  /** what the grid reports its rows on screen to, as `onRowsShown` */
+  onRowsShown: (first: number, last: number) => void;
+}
+
+const FIRST_PAGE: ReadonlySet<number> = new Set([0]);
+
+/**
+ * The pages of `rows` its grid has shown so far.
+ * A page seen stays asked: a row scrolled away keeps its label in the side panel.
+ */
+export function useSeenPages(rows: ReadonlyArray<ResultRow> | null): SeenPages {
+  const [seen, setSeen] = useState({ rows, pages: FIRST_PAGE });
+
+  if (seen.rows !== rows) {
+    setSeen({ rows, pages: FIRST_PAGE });
+  }
+
+  const onRowsShown = (first: number, last: number) => {
+    setSeen((previous) => {
+      const pages = new Set(previous.pages);
+
+      for (let page = pageOf(first); page <= pageOf(last); page++) {
+        pages.add(page);
+      }
+
+      // the same state when nothing is new: the labels ask nothing again
+      return pages.size === previous.pages.size
+        ? previous
+        : { rows: previous.rows, pages };
+    });
+  };
+
+  return { pages: seen.pages, onRowsShown };
 }

@@ -2212,3 +2212,44 @@ describe('setting the selected cells to NULL', () => {
     expect(updateCell).not.toHaveBeenCalled();
   });
 });
+
+describe('rows on screen', () => {
+  mountRows();
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const MANY_ROWS = Array.from({ length: 1000 }, (_, index) => ({
+    id: index,
+    name: `name ${index}`,
+  }));
+
+  test('are reported once the scroll stops, and not while it goes on', () => {
+    vi.useFakeTimers();
+    const onRowsShown = vi.fn();
+
+    render(
+      <TableGrid
+        fields={FIELDS}
+        result={MANY_ROWS}
+        primaryKeys={['id']}
+        onRowsShown={onRowsShown}
+      />
+    );
+
+    // 600 px of scroller, 26 px a row
+    expect(onRowsShown).toHaveBeenLastCalledWith(0, 23);
+
+    const scroller = container.firstElementChild?.firstElementChild;
+    onRowsShown.mockClear();
+    act(() => {
+      scroller?.scrollTo({ top: 2600 });
+      scroller?.dispatchEvent(new Event('scroll'));
+    });
+    expect(onRowsShown).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(200));
+    expect(onRowsShown).toHaveBeenLastCalledWith(100, 123);
+  });
+});

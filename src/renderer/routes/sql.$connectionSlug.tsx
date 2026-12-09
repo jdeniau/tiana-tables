@@ -6,9 +6,17 @@ import {
   useQuery,
 } from '@tanstack/react-query';
 import { Form, Splitter } from 'antd';
-import { ActionFunctionArgs, useFetcher, useParams } from 'react-router-dom';
+import {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  useFetcher,
+  useLoaderData,
+  useParams,
+} from 'react-router-dom';
 import { styled } from 'styled-components';
 import invariant from 'tiny-invariant';
+import { getDisplayAfterByTable } from '../../configuration/appState';
+import type { DisplayAfterByTable } from '../../configuration/columnOrder';
 import { PANEL } from '../../configuration/panels';
 import { useTranslation } from '../../i18n';
 import type { DatabaseEngine } from '../../sql/engine';
@@ -159,6 +167,31 @@ function sqlResultQuery(connectionSlug: string, databaseName: string) {
   });
 }
 
+interface SqlLoaderData {
+  /** the column order of the database's tables, which picks the label of a foreign key */
+  displayAfterByTable: DisplayAfterByTable;
+}
+
+export async function loader({
+  params,
+}: LoaderFunctionArgs): Promise<SqlLoaderData> {
+  const { connectionSlug, databaseName } = params;
+
+  invariant(connectionSlug, 'Connection slug is required');
+  invariant(databaseName, 'Database name is required');
+
+  // read here: the configuration's context does not see the order the structure page writes
+  const configuration = await window.config.getConfiguration();
+
+  return {
+    displayAfterByTable: getDisplayAfterByTable(
+      configuration,
+      connectionSlug,
+      databaseName
+    ),
+  };
+}
+
 /** runs the editor's statements, and keeps what they answered for the next visit of the page */
 export const action =
   (queryClient: QueryClient) =>
@@ -182,6 +215,13 @@ export const action =
       sqlResultQuery(connectionSlug, databaseName).queryKey,
       result
     );
+    // a run asks its labels anew: one holding the same keys reuses their queries, which fetch nothing by themselves
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.databaseForeignKeyLabels(
+        connectionSlug,
+        databaseName
+      ),
+    });
 
     return result;
   };
@@ -263,6 +303,7 @@ function ConnectionSqlPage() {
   invariant(connectionSlug, 'Connection slug is required');
   invariant(databaseName, 'Database name is required');
 
+  const { displayAfterByTable } = useLoaderData() as SqlLoaderData;
   const fetcher = useFetcher<SqlActionReturnTypes>();
   const { data } = useQuery(sqlResultQuery(connectionSlug, databaseName));
   const [sqlQuery, saveSqlQuery] = useSqlFileStorage(connectionSlug);
@@ -342,6 +383,7 @@ function ConnectionSqlPage() {
           data={data}
           submitting={state === 'submitting'}
           rowsAsArray
+          displayAfterByTable={displayAfterByTable}
         />
       </Splitter.Panel>
     </Splitter>
