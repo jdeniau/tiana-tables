@@ -65,6 +65,7 @@ After a correction, write one rule where it will be loaded when it matters: the 
 - **A base16 slot is never written alone: its role follows in brackets** — `base07 [texte d'emphase]`, `base0D [accent]`, `base02 [fond de sélection]`, `base00 [fond]`, `base03 [filets, texte secondaire]` (roles from the slot table of `DESIGN.md`).
 - **A library internal is explained by what it does on screen, with the before/after values**: "antd recomputes the accent for dark themes, `#36f9f6` came out as `#31d7d4`". The token name can follow in a code span.
 - **No design jargon**: say « le dossier de design », « la maquette », « la couleur », never « handoff », « mock », « slot ».
+- **A hesitation is asked through the question tool before acting, never settled alone and confessed in the recap**: by then the choice has been built on, and undoing it costs the user a turn.
 - **A disagreement between two sources is presented as a decision**: what each option looks like on a dark and a light theme, which one the mockup shows, and a recommendation.
 - **A choice between behaviours is shown on one concrete case where the options differ**: the same data, a table row per effect, one column per option. Two abstract descriptions leave the difference for the user to work out.
 - **In French, « ligne » is always qualified: « ligne de code » or « ligne de la base »**: one word names a line of a diff and a row of a result, and an estimate often sits next to a row count.
