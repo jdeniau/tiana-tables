@@ -7,14 +7,15 @@ import { DatabaseContext } from '../../../../contexts/DatabaseContext';
 import { ForeignKeysContextProvider } from '../../../../contexts/ForeignKeysContext';
 import type { ColumnDetail } from '../../../../sql/dialect/metadata';
 import { FieldKind, type ResultField } from '../../../../sql/resultField';
+import { tableField } from '../../../../sql/resultField.testing';
 import type { SelectLabelsRequest } from '../../../../sql/selectLabels';
 import type { SqlError } from '../../../../sql/sqlError';
 import type { ResultRow, WriteResult } from '../../../../sql/types';
 import RawSqlResult, { StatementOutcome } from './RowDataPacketResult';
 
 const FIELDS: Array<ResultField> = [
-  { name: 'id', kind: FieldKind.Number, table: 'employe' },
-  { name: 'name', kind: FieldKind.String, table: 'employe' },
+  tableField('db', 'employe', 'id', FieldKind.Number),
+  tableField('db', 'employe', 'name', FieldKind.String),
 ];
 
 const ROWS = [
@@ -120,8 +121,8 @@ const BY_AUTHOR: StatementOutcome = {
       index + 1,
     ]) as unknown as Array<ResultRow>,
     [
-      { name: 'id', kind: FieldKind.Number, table: 'article' },
-      { name: 'auteur_id', kind: FieldKind.Number, table: 'article' },
+      tableField('db', 'article', 'id', FieldKind.Number),
+      tableField('db', 'article', 'auteur_id', FieldKind.Number),
     ],
   ],
   hasLimit: false,

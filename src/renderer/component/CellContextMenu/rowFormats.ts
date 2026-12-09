@@ -291,12 +291,16 @@ export function rowsToInsert(
   rows: ReadonlyArray<ReadonlyArray<RowCell>>
 ): string | undefined {
   const cells = rows[0] ?? [];
-  const tableName = cells[0]?.column.tableName;
+  const origins = cells.flatMap(({ column }) =>
+    column.detail && column.origin ? [column.origin] : []
+  );
+  const tableName = origins[0]?.table;
 
   if (
     !databaseName ||
     !tableName ||
-    cells.some(({ column }) => !column.detail || column.tableName !== tableName)
+    origins.length !== cells.length ||
+    origins.some(({ table }) => table !== tableName)
   ) {
     return undefined;
   }
@@ -304,7 +308,7 @@ export function rowsToInsert(
   const written = cells.flatMap(({ column }, index) =>
     column.detail?.generated ? [] : [index]
   );
-  const names = written.map((index) => cells[index].column.name);
+  const names = written.map((index) => origins[index].column);
 
   // `SELECT *, id` names a column twice, which no INSERT accepts
   if (written.length === 0 || new Set(names).size !== names.length) {

@@ -18,6 +18,7 @@ import { ForeignKeysContextProvider } from '../../contexts/ForeignKeysContext';
 import type { ColumnDetail, ForeignKey } from '../../sql/dialect/metadata';
 import { mysqlDialect } from '../../sql/dialect/mysql';
 import { FieldKind } from '../../sql/resultField';
+import { tableField } from '../../sql/resultField.testing';
 import type { SelectLabelsRequest } from '../../sql/selectLabels';
 import type { ResultRow } from '../../sql/types';
 import { createQueryClient } from '../queryClient';
@@ -45,9 +46,9 @@ mountRows();
 const TABLE = 'envoi_newsletter';
 
 const FIELDS = [
-  { name: 'id', kind: FieldKind.Number, table: TABLE },
-  { name: 'article_une_id', kind: FieldKind.Number, table: TABLE },
-  { name: 'media_une_id', kind: FieldKind.Number, table: TABLE },
+  tableField('tiana_dev', TABLE, 'id', FieldKind.Number),
+  tableField('tiana_dev', TABLE, 'article_une_id', FieldKind.Number),
+  tableField('tiana_dev', TABLE, 'media_une_id', FieldKind.Number),
 ];
 
 const foreignKey = (

@@ -12,6 +12,7 @@ import { ForeignKeysContextProvider } from '../../contexts/ForeignKeysContext';
 import type { CountRowsRequest } from '../../sql/countRows';
 import type { ColumnDetail } from '../../sql/dialect/metadata';
 import { FieldKind, type ResultField } from '../../sql/resultField';
+import { tableField } from '../../sql/resultField.testing';
 import type { SelectLabelsRequest } from '../../sql/selectLabels';
 import type { ResultRow } from '../../sql/types';
 import { type UpdateCellRequest, UpdateCellStatus } from '../../sql/updateCell';
@@ -50,7 +51,7 @@ const WORDS = [
 ];
 
 function makeField(name: string, kind: FieldKind): ResultField {
-  return { name, kind, table: 'items' };
+  return tableField('mocked-db', 'items', name, kind);
 }
 
 function makeFields(columnCount: number): Array<ResultField> {

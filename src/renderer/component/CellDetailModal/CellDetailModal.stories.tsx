@@ -7,6 +7,7 @@ import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext
 import type { ColumnDetail, ForeignKey } from '../../../sql/dialect/metadata';
 import { mysqlDialect } from '../../../sql/dialect/mysql';
 import { FieldKind, type ResultField } from '../../../sql/resultField';
+import { tableField } from '../../../sql/resultField.testing';
 import type { SelectRowRequest, SelectedRow } from '../../../sql/selectRow';
 import type { SqlError } from '../../../sql/sqlError';
 import {
@@ -46,7 +47,7 @@ function makeColumn(
     id: name,
     fieldIndex: 0,
     name,
-    tableName: 'items',
+    origin: { database: 'tiana_dev', table: 'items', column: name },
     kind,
     width: '150px',
     pinnedLeft: null,
@@ -593,7 +594,7 @@ const field = (
   table: string,
   name: string,
   kind = FieldKind.String
-): ResultField => ({ name, table, kind });
+): ResultField => tableField('tiana_dev', table, name, kind);
 
 /** auteur 32 and the picture of envoi 13, as `tiana-dev-mysql` answers them */
 const LE_FIL_ROWS: Record<string, SelectedRow> = {
@@ -688,7 +689,7 @@ function foreignKeyDetail(
   const detail = makeDetail(
     {
       ...makeColumn(name, FieldKind.Number, makeColumnDetail(name, { table })),
-      tableName: table,
+      origin: { database: 'tiana_dev', table, column: name },
       hasForeignKey: true,
     },
     value

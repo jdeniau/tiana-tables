@@ -55,7 +55,7 @@ Adding a member to `DatabaseEngine` stops the build until every `Record<Database
 - **One statement per query, enforced by the driver**: `multipleStatements` off on mysql2, `queryMode: 'extended'` always on `pg` (it refuses a second statement with `42601`, while a `CREATE FUNCTION … $$ …; $$` still passes).
 - Named placeholders are rewritten **only for statements with `values`**; the editor's SQL travels as written.
 - `query()` answers rows, or a `WriteResult` `{ affectedRows, insertId }` (`insertId: null` where the engine has none) — `Array.isArray` tells them apart, no driver key is read.
-- Each column gets a `ResultField` whose `FieldKind` is mapped from the driver's **named** constants (`Types`, `pg.types.builtins`), with a test holding the map exhaustive. `table` is the real table, not the alias (mysql2's `orgTable`; `pg` gives an OID, resolved by `relationNames.ts`).
+- Each column gets a `ResultField` whose `FieldKind` is mapped from the driver's **named** constants (`Types`, `pg.types.builtins`), with a test holding the map exhaustive. Its `origin` is the database, table and column it is read from, never their aliases, `null` for an expression (mysql2's `db` / `orgTable` / `orgName`; `pg` gives an OID and a number, resolved once per column by `columnOrigins.ts`; `node:sqlite`'s `database` / `table` / `column`). The renderer reads it through `originIn`, which leaves out a table of another database: the foreign keys and columns it holds are the current database's.
 - **Decode only what the app reads as something other than text** — booleans, numbers, JSON objects, bytes — and leave the rest as the server spells it (`{a,b}`, `1 day 02:00:00`): an object would render as JSON and be written back as a malformed literal.
 - **A date stays the server's text** (mysql2 `dateStrings`, no `pg` parser for `DATE` / `TIMESTAMP` / `TIMESTAMPTZ`), parsed as Temporal only where the renderer computes on it: a `Date` drops microseconds and shifts a wall clock the machine's zone skips, and no connection time zone is forced.
 - A refused statement is tagged **at the source** with `asSqlError(error, { code, errno? })` (`sqlError.ts`); `SqlErrorComponent` prints the code alone when there is no number. Connection failures are classified in `connectionError.ts` from the engine's own codes (PostgreSQL's SQLSTATE: `28P01`, `3D000`, `53300`…).
@@ -97,7 +97,13 @@ Each is its own `fix`, none measured yet:
 - `lower_case_table_names=2` (macOS MySQL): the structure page's `References` compares names with `===`.
 - A MySQL `CALL` answers `[RowDataPacket[], ResultSetHeader]` and reaches the grid as nonsense rows (`toQueryReturn`, `driver/mysql/index.ts`).
 
+MariaDB, measured on 11.8:
+
+- A derived table or a CTE is named by its alias as the origin table (`SELECT x.id FROM (SELECT id FROM article) x` reads from `x`), where MySQL 8.4, PostgreSQL and SQLite resolve the base table: such a column links nowhere, unless a real table holds that name.
+
 SQLite, each measured on `dev/tiana_dev.sqlite`:
+
+- A `UNION` gives each column the origin of one member, the first of a statement and the last of a view, where MySQL and PostgreSQL give none: the rows of the other members follow that member's keys.
 
 - A `CHECK (x IN (…))` list is not read as allowed values: the cell editor offers free text where a MySQL `ENUM` or a PostgreSQL enum offers a choice.
 - A column declared with no type keeps what it is given, and the edit is bound as text: `42` edited to `43` is stored as the text `'43'`.

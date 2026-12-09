@@ -21,9 +21,10 @@ import { AllColumnsContextProvider } from '../../contexts/AllColumnsContext';
 import { DatabaseContext } from '../../contexts/DatabaseContext';
 import { testables as dateDisplayTestables } from '../../contexts/DateDisplayContext';
 import { ForeignKeysContextProvider } from '../../contexts/ForeignKeysContext';
-import type { ColumnDetail } from '../../sql/dialect/metadata';
+import type { ColumnDetail, ForeignKey } from '../../sql/dialect/metadata';
 import { mysqlDialect } from '../../sql/dialect/mysql';
 import { FieldKind } from '../../sql/resultField';
+import { tableField } from '../../sql/resultField.testing';
 import {
   ConflictReason,
   type UpdateCellOutcome,
@@ -43,8 +44,8 @@ vi.mock('../hooks/useDialect', () => ({ useDialect: () => mysqlDialect }));
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const FIELDS = [
-  { name: 'id', kind: FieldKind.Number, table: 'items' },
-  { name: 'name', kind: FieldKind.String, table: 'items' },
+  tableField('db', 'items', 'id', FieldKind.Number),
+  tableField('db', 'items', 'name', FieldKind.String),
 ];
 
 const ROWS = [
@@ -77,7 +78,8 @@ function renderSortable(): Atom<SortingState> {
 
 function render(
   element: ReactElement,
-  allColumns: Array<ColumnDetail> = []
+  allColumns: Array<ColumnDetail> = [],
+  foreignKeys: Array<ForeignKey> = []
 ): void {
   container = document.createElement('div');
   document.body.append(container);
@@ -91,7 +93,10 @@ function render(
         <ThemeProvider theme={DEFAULT_THEME}>
           <MemoryRouter>
             <DatabaseContext value={{ database: 'db', setDatabase: () => {} }}>
-              <ForeignKeysContextProvider foreignKeys={[]} database="db">
+              <ForeignKeysContextProvider
+                foreignKeys={foreignKeys}
+                database="db"
+              >
                 <AllColumnsContextProvider allColumns={allColumns}>
                   {element}
                 </AllColumnsContextProvider>
@@ -576,8 +581,8 @@ describe('the head of a date-time column', () => {
         <TableGrid
           fields={[
             ...FIELDS,
-            { name: 'at', kind: FieldKind.DateTime, table: 'items' },
-            { name: 'day', kind: FieldKind.Date, table: 'items' },
+            tableField('db', 'items', 'at', FieldKind.DateTime),
+            tableField('db', 'items', 'day', FieldKind.Date),
           ]}
           result={[
             { id: 1, name: 'a', at: '2025-12-23 01:02:26', day: '2025-12-23' },
@@ -602,6 +607,43 @@ describe('the head of a date-time column', () => {
   });
 });
 
+describe('the link of a foreign key', () => {
+  mountRows();
+
+  // `SELECT a.auteur_id AS auteur, x.auteur_id FROM article a, archive.article x`
+  test('follows the key of the column a field is read from, in a table of the database only', () => {
+    render(
+      <TableGrid
+        fields={[
+          {
+            ...tableField('db', 'article', 'auteur_id', FieldKind.Number),
+            name: 'auteur',
+          },
+          tableField('archive', 'article', 'auteur_id', FieldKind.Number),
+        ]}
+        result={[{ auteur: 4, auteur_id: 5 }]}
+      />,
+      [],
+      [
+        {
+          constraintName: 'fk_article_auteur',
+          table: 'article',
+          column: 'auteur_id',
+          referencedDatabase: 'db',
+          referencedTable: 'auteur',
+          referencedColumn: 'id',
+        },
+      ]
+    );
+
+    expect(
+      [...container.querySelectorAll('a')].map((link) =>
+        new URL(link.href, 'http://app').searchParams.get('where')
+      )
+    ).toEqual(['`id` = 4']);
+  });
+});
+
 describe('the primary key columns', () => {
   mountRows();
 
@@ -621,11 +663,9 @@ describe('the primary key columns', () => {
   ): Array<[string | null, string | null]> {
     render(
       <TableGrid
-        fields={names.map((name) => ({
-          name,
-          kind: FieldKind.String,
-          table: 'tag_cart',
-        }))}
+        fields={names.map((name) =>
+          tableField('db', 'tag_cart', name, FieldKind.String)
+        )}
         result={[Object.fromEntries(names.map((name) => [name, `${name}!`]))]}
         primaryKeys={primaryKeys}
       />

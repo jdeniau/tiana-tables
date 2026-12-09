@@ -26,11 +26,13 @@ function toQueryReturn(result: MySqlResult): QueryReturnType {
   };
 }
 
-/** The six things read of a mysql2 column, of the twenty it ships. */
+/** The eight things read of a mysql2 column, of the twenty it ships. */
 type MySqlField = Pick<
   FieldPacket,
   | 'name'
+  | 'db'
   | 'orgTable'
+  | 'orgName'
   | 'type'
   | 'characterSet'
   | 'extendedFormat'
@@ -45,10 +47,13 @@ function toResultFields(
   // returned no rows at all
   return (fields ?? []).map((field) => ({
     name: field.name,
-    // `orgTable` and not `table`, which holds the alias where the query gave
-    // one: every reader of this looks a real table up by name. An expression
-    // belongs to none, and mysql2 spells that as an empty string
-    table: field.orgTable || null,
+    // `orgTable` and not `table`, which holds the alias where the query gave one.
+    // mysql2 spells "none" as an empty string: an expression has no table, and a
+    // column a view computes has no database on MariaDB
+    origin:
+      field.orgTable && field.db
+        ? { database: field.db, table: field.orgTable, column: field.orgName }
+        : null,
     kind: toFieldKind(field.type, field.characterSet, field.extendedFormat),
     // measured: a UUID column carries the type name, a JSON one the format
     extendedType: field.extendedTypeName ?? field.extendedFormat,

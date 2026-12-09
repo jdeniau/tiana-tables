@@ -88,7 +88,14 @@ function toResultFields(
   return columns.map((column) => ({
     name: column.name,
     // the table itself, not its alias, as PostgreSQL answers it
-    table: column.table,
+    origin:
+      column.database && column.table && column.column
+        ? {
+            database: column.database,
+            table: column.table,
+            column: column.column,
+          }
+        : null,
     kind: toFieldKind(column.type),
   }));
 }

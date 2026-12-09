@@ -89,7 +89,7 @@ const gridColumn = (name: string, fieldIndex: number): GridColumn => ({
   id: name,
   fieldIndex,
   name,
-  tableName: 'envoi_newsletter',
+  origin: { database: 'tiana_dev', table: 'envoi_newsletter', column: name },
 });
 
 const ID = gridColumn('id', 0);
@@ -184,7 +184,17 @@ describe('labelledKeys', () => {
   });
 
   test('a column of a raw query that belongs to no table labels nothing', () => {
-    expect(keysOf([{ ...ARTICLE, tableName: undefined }])).toEqual([]);
+    expect(keysOf([{ ...ARTICLE, origin: null }])).toEqual([]);
+  });
+
+  // `SELECT newsletter_id AS article_une_id, article_une_id AS une FROM envoi_newsletter`
+  test('a column is looked up by the column it is read from, not by its alias', () => {
+    expect(
+      keysOf([
+        { ...NEWSLETTER, name: 'article_une_id' },
+        { ...ARTICLE, id: 'une', name: 'une' },
+      ]).map(({ column }) => column.id)
+    ).toEqual(['une']);
   });
 });
 

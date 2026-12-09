@@ -1,5 +1,9 @@
 import { keyColumnsFirst } from '../../../configuration/columnOrder';
-import type { ResultField } from '../../../sql/resultField';
+import {
+  type ColumnOrigin,
+  type ResultField,
+  originIn,
+} from '../../../sql/resultField';
 import type { ResultRow } from '../../../sql/types';
 import { matchesTextFilter } from '../../utils/textFilter';
 import cellValueToText from '../cellValueToText';
@@ -9,6 +13,8 @@ import { columnId } from '../useGridColumns';
 /** One field of the row the side panel shows. */
 export interface RowDetailField {
   field: ResultField;
+  /** `null` for an expression, and for a table of another database */
+  origin: ColumnOrigin | null;
   /** the position of the field in the result, which also tells two homonyms apart */
   fieldIndex: number;
   /** the id the grid gives its column (`columnId`) */
@@ -24,6 +30,7 @@ export interface RowDetailField {
 export function rowDetailFields(
   row: ResultRow,
   fields: ReadonlyArray<ResultField>,
+  database: string | null,
   primaryKeys: ReadonlyArray<string> | undefined,
   rowsAsArray: boolean,
   labels?: LabelsByColumn
@@ -34,6 +41,7 @@ export function rowDetailFields(
 
     return {
       field,
+      origin: originIn(field, database),
       fieldIndex,
       columnId: id,
       value,

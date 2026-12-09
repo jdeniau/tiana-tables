@@ -121,16 +121,36 @@ describe('reading', () => {
         },
       ],
       [
-        { name: 'id', table: 'orders', kind: FieldKind.Number },
-        { name: 'label', table: 'orders', kind: FieldKind.String },
-        { name: 'placed_on', table: 'orders', kind: FieldKind.Date },
-        { name: 'scan', table: 'orders', kind: FieldKind.Binary },
-        { name: 'note', table: 'orders', kind: FieldKind.Unknown },
+        {
+          name: 'id',
+          origin: { database: 'main', table: 'orders', column: 'id' },
+          kind: FieldKind.Number,
+        },
+        {
+          name: 'label',
+          origin: { database: 'main', table: 'orders', column: 'label' },
+          kind: FieldKind.String,
+        },
+        {
+          name: 'placed_on',
+          origin: { database: 'main', table: 'orders', column: 'placed_on' },
+          kind: FieldKind.Date,
+        },
+        {
+          name: 'scan',
+          origin: { database: 'main', table: 'orders', column: 'scan' },
+          kind: FieldKind.Binary,
+        },
+        {
+          name: 'note',
+          origin: { database: 'main', table: 'orders', column: 'note' },
+          kind: FieldKind.Unknown,
+        },
       ],
     ]);
   });
 
-  it('answers rows as arrays, and names the table behind an alias', async () => {
+  it('answers rows as arrays, each column read from its table and its column, not their aliases', async () => {
     const db = await connectTo(schema);
 
     await expect(
@@ -141,9 +161,17 @@ describe('reading', () => {
     ).resolves.toEqual([
       [[4, 4, 1]],
       [
-        { name: 'id', table: 'orders', kind: FieldKind.Number },
-        { name: 'same', table: 'orders', kind: FieldKind.Number },
-        { name: 'n', table: null, kind: FieldKind.Unknown },
+        {
+          name: 'id',
+          origin: { database: 'main', table: 'orders', column: 'id' },
+          kind: FieldKind.Number,
+        },
+        {
+          name: 'same',
+          origin: { database: 'main', table: 'orders', column: 'id' },
+          kind: FieldKind.Number,
+        },
+        { name: 'n', origin: null, kind: FieldKind.Unknown },
       ],
     ]);
   });

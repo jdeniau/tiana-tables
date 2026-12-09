@@ -10,15 +10,15 @@ import { FieldKind, ResultField } from './resultField';
  * No `table`, so the grid never looks links up in a user table named like the catalogue.
  */
 const TABLE_STRUCTURE_FIELDS: Array<ResultField> = [
-  { name: 'Column', table: null, kind: FieldKind.String },
-  { name: 'Type', table: null, kind: FieldKind.Text },
-  { name: 'Null', table: null, kind: FieldKind.String },
-  { name: 'Key', table: null, kind: FieldKind.String },
-  { name: 'Default', table: null, kind: FieldKind.Text },
-  { name: 'Extra', table: null, kind: FieldKind.String },
-  { name: 'References', table: null, kind: FieldKind.Text },
-  { name: 'Collation', table: null, kind: FieldKind.String },
-  { name: 'Comment', table: null, kind: FieldKind.String },
+  { name: 'Column', origin: null, kind: FieldKind.String },
+  { name: 'Type', origin: null, kind: FieldKind.Text },
+  { name: 'Null', origin: null, kind: FieldKind.String },
+  { name: 'Key', origin: null, kind: FieldKind.String },
+  { name: 'Default', origin: null, kind: FieldKind.Text },
+  { name: 'Extra', origin: null, kind: FieldKind.String },
+  { name: 'References', origin: null, kind: FieldKind.Text },
+  { name: 'Collation', origin: null, kind: FieldKind.String },
+  { name: 'Comment', origin: null, kind: FieldKind.String },
 ];
 
 /**

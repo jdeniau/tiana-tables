@@ -12,6 +12,7 @@ import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext
 import type { CountRowsRequest } from '../../../sql/countRows';
 import type { ColumnDetail } from '../../../sql/dialect/metadata';
 import { FieldKind, type ResultField } from '../../../sql/resultField';
+import { tableField } from '../../../sql/resultField.testing';
 import type { SelectLabelsRequest } from '../../../sql/selectLabels';
 import type { ResultRow } from '../../../sql/types';
 import {
@@ -26,11 +27,8 @@ import { NO_CURSOR, type RowCursor } from '../gridSelectionGesture';
 import { useForeignKeyLabels } from '../useForeignKeyLabels';
 import { WithRowDetailPanel } from './RowDetailPanel';
 
-const field = (name: string, kind: FieldKind): ResultField => ({
-  name,
-  kind,
-  table: 'comment',
-});
+const field = (name: string, kind: FieldKind): ResultField =>
+  tableField('shop', 'comment', name, kind);
 
 // wide enough that the grid scrolls sideways in any window
 const FIELDS: Array<ResultField> = [
@@ -359,8 +357,8 @@ const AUTEURS: Array<ResultRow> = [
 ].map((nom, index) => ({ id: index + 1, nom }));
 
 const AUTEUR_FIELDS: Array<ResultField> = [
-  { name: 'id', kind: FieldKind.Number, table: 'auteur' },
-  { name: 'nom', kind: FieldKind.String, table: 'auteur' },
+  tableField('shop', 'auteur', 'id', FieldKind.Number),
+  tableField('shop', 'auteur', 'nom', FieldKind.String),
 ];
 
 /** The four keys pointing at `auteur` on the dev dataset. */
@@ -489,11 +487,14 @@ export const ReferencedByOnSelfJoin: Story = {
   args: {
     // `SELECT p.id, p.nom, c.id, c.nom FROM categorie c JOIN categorie p ON p.id = c.parent_id`
     rows: [[1, 'Actualité', 2, 'Politique']] as unknown as Array<ResultRow>,
-    fields: ['id', 'nom', 'id', 'nom'].map((name) => ({
-      name,
-      kind: name === 'id' ? FieldKind.Number : FieldKind.String,
-      table: 'categorie',
-    })),
+    fields: ['id', 'nom', 'id', 'nom'].map((name) =>
+      tableField(
+        'shop',
+        'categorie',
+        name,
+        name === 'id' ? FieldKind.Number : FieldKind.String
+      )
+    ),
     rowsAsArray: true,
   },
   decorators: [

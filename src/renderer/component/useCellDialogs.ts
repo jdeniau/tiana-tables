@@ -66,11 +66,11 @@ export function useCellDialogs({
 
     invariant(database, 'A database must be selected to write a cell');
     invariant(rowKey, 'A cell of an unidentified row cannot be written');
-    invariant(column.tableName, 'A cell of no table cannot be written');
+    invariant(column.origin, 'A cell of no table cannot be written');
 
     const outcome = await window.sql.updateCell({
       database,
-      table: column.tableName,
+      table: column.origin.table,
       column: column.name,
       primaryKey: rowKey,
       newValue,

@@ -291,7 +291,9 @@ describe('database-scoped queries', () => {
       primaryKey: ['id'],
     };
     // as mysql2 describes an `INT` column
-    const fields = [{ name: 'id', orgTable: 'orders', type: 3 }];
+    const fields = [
+      { name: 'id', db: 'shop', orgTable: 'orders', orgName: 'id', type: 3 },
+    ];
 
     test('reads the row back by the key AUTO_INCREMENT gave it', async () => {
       query
@@ -306,7 +308,13 @@ describe('database-scoped queries', () => {
       ]);
       expect(query.mock.calls[1][0].values).toEqual({ key0: 7 });
       expect(result).toEqual({
-        fields: [{ name: 'id', table: 'orders', kind: FieldKind.Number }],
+        fields: [
+          {
+            name: 'id',
+            origin: { database: 'shop', table: 'orders', column: 'id' },
+            kind: FieldKind.Number,
+          },
+        ],
         row: { id: 7, label: 'first' },
       });
     });
@@ -371,7 +379,14 @@ describe('database-scoped queries', () => {
     };
     // as mysql2 describes a `VARCHAR` column
     const fields = [
-      { name: 'nom', orgTable: 'auteur', type: 253, characterSet: 224 },
+      {
+        name: 'nom',
+        db: 'tiana_dev',
+        orgTable: 'auteur',
+        orgName: 'nom',
+        type: 253,
+        characterSet: 224,
+      },
     ];
 
     test('sends one SELECT and answers its first row, with its fields', async () => {
@@ -383,7 +398,13 @@ describe('database-scoped queries', () => {
         expect.stringMatching(/^SELECT \* FROM `tiana_dev`.`auteur` WHERE /),
       ]);
       expect(result).toEqual({
-        fields: [{ name: 'nom', table: 'auteur', kind: FieldKind.String }],
+        fields: [
+          {
+            name: 'nom',
+            origin: { database: 'tiana_dev', table: 'auteur', column: 'nom' },
+            kind: FieldKind.String,
+          },
+        ],
         row: { id: 32, nom: 'Bourgeois' },
       });
     });
@@ -394,7 +415,13 @@ describe('database-scoped queries', () => {
       const { result } = await connectionStack.selectRow(request);
 
       expect(result).toEqual({
-        fields: [{ name: 'nom', table: 'auteur', kind: FieldKind.String }],
+        fields: [
+          {
+            name: 'nom',
+            origin: { database: 'tiana_dev', table: 'auteur', column: 'nom' },
+            kind: FieldKind.String,
+          },
+        ],
         row: null,
       });
     });

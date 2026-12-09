@@ -160,8 +160,14 @@ export function useTableRows(
     result: error || !data ? null : rows,
     pinnedCount: error ? 0 : inserted.length,
     fields:
-      lastPage?.fields.map((field) => ({ ...field, table: page.tableName })) ??
-      null,
+      lastPage?.fields.map((field): ResultField => ({
+        ...field,
+        origin: {
+          database: page.database,
+          table: page.tableName,
+          column: field.name,
+        },
+      })) ?? null,
     error,
     loading: isPending || isPlaceholderData,
     loadingMore: isFetchingNextPage,
