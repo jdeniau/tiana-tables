@@ -159,6 +159,69 @@ export function tableEntities(
   });
 }
 
+/** a statement holding one of these answers rows that no single table holds */
+const COMBINING_KEYWORDS: ReadonlySet<string> = new Set([
+  'WITH',
+  'UNION',
+  'INTERSECT',
+  'EXCEPT',
+]);
+
+/** Whether a statement holds more than one query: a `WITH`, a `UNION`, `INTERSECT` or `EXCEPT`, a subquery. */
+export function holdsSeveralQueries(
+  sql: string,
+  engine: DatabaseEngine
+): boolean {
+  const words = getParser(engine)
+    .getAllTokens(sql)
+    .filter((token) => token.channel === CODE_CHANNEL)
+    .map((token) => token.text?.toUpperCase() ?? '');
+
+  return (
+    words.some((word) => COMBINING_KEYWORDS.has(word)) ||
+    words.filter((word) => word === 'SELECT').length > 1
+  );
+}
+
+/**
+ * How many times a statement reads each table of `database`, by its name in lower case,
+ * or `null` when a column's origin may name another row than the one its value comes from:
+ * a statement holding several queries, or one the grammar does not parse.
+ */
+export function countTablesRead(
+  sql: string,
+  engine: DatabaseEngine,
+  database: string
+): Map<string, number> | null {
+  if (holdsSeveralQueries(sql, engine)) {
+    return null;
+  }
+
+  const parser = getParser(engine);
+
+  // one parse: the parser keeps the tree of its last input, and its errors with it
+  if (parser.validate(sql).length > 0) {
+    return null;
+  }
+
+  const counts = new Map<string, number>();
+
+  for (const { entityContextType, text } of parser.getAllEntities(sql) ?? []) {
+    const [table, qualifier] = text.split('.').reverse().map(unquote);
+
+    if (
+      entityContextType === EntityContextType.TABLE &&
+      (qualifier ?? database).toLowerCase() === database.toLowerCase()
+    ) {
+      const name = table.toLowerCase();
+
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+  }
+
+  return counts;
+}
+
 /** by the alias of each table, or by `ownName` of its path when it has none */
 function aliasesOf(
   tables: Array<EntityContext>,

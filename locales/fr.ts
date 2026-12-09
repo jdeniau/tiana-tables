@@ -19,8 +19,10 @@ const fr: Translation = {
     '{reason, select,' +
     ' binary {Lecture seule : une colonne binaire ne peut pas être modifiée comme du texte.}' +
     ' generated {Lecture seule : cette colonne est calculée par le serveur.}' +
+    ' indirectRead {Lecture seule : la requête ne lit pas cette colonne directement dans sa table (vue, sous-requête, UNION ou WITH).}' +
+    ' keyNotInResult {Lecture seule : sélectionnez toute la clé primaire de la table de cette colonne pour la modifier.}' +
     " noPrimaryKey {Lecture seule : aucune clé primaire n'identifie cette ligne.}" +
-    " rawQueryResult {Lecture seule : la modification d'un résultat de requête n'est pas encore prise en charge. Ouvrez la table pour modifier ses lignes.}" +
+    ' tableReadTwice {Lecture seule : la requête lit deux fois la table de cette colonne, sa ligne est ambiguë.}' +
     " unknownColumn {Lecture seule : cette colonne n'appartient à aucune table de cette base.}" +
     ' other {Lecture seule.}}',
   'cell.detail.serverTime':

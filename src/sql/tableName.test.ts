@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { DatabaseEngine } from './engine';
 import {
+  countTablesRead,
   extractOuterTableAliases,
   extractTableAliases,
   generateTableAlias,
@@ -216,3 +217,44 @@ describe.each([DatabaseEngine.MySQL, DatabaseEngine.PostgreSQL])(
     });
   }
 );
+
+describe.each([
+  { engine: DatabaseEngine.MySQL, quote: '`', values: 'VALUES ROW(1)' },
+  { engine: DatabaseEngine.PostgreSQL, quote: '"', values: 'VALUES (1)' },
+])('countTablesRead on $engine', ({ engine, quote, values }) => {
+  test.each([
+    [
+      'SELECT a.id, a.titre, au.nom FROM article a JOIN auteur au ON au.id = a.auteur_id',
+      { article: 1, auteur: 1 },
+    ],
+    [
+      'SELECT a.id, b.titre FROM article a JOIN article b ON b.id = a.parent_id',
+      { article: 2 },
+    ],
+    ['SELECT article.id FROM article', { article: 1 }],
+    ['SELECT id FROM shop.article', { article: 1 }],
+    [
+      `SELECT id FROM ${quote}shop${quote}.${quote}article${quote}`,
+      { article: 1 },
+    ],
+    ['SELECT id FROM other.article', {}],
+    ['SELECT Article.id FROM Article', { article: 1 }],
+    ["SELECT 'union', 'select' FROM article", { article: 1 }],
+  ])('%s reads %j', (sql, expected) => {
+    expect(
+      Object.fromEntries(countTablesRead(sql, engine, 'shop') ?? [])
+    ).toEqual(expected);
+  });
+
+  test.each([
+    `WITH x AS (${values}) SELECT id FROM article`,
+    'SELECT id FROM article UNION TABLE auteur',
+    'SELECT id FROM article INTERSECT TABLE auteur',
+    'SELECT id FROM article EXCEPT TABLE auteur',
+    'SELECT x.id FROM (SELECT id FROM article) x',
+    'SELECT id FROM article WHERE auteur_id IN (SELECT id FROM auteur)',
+    'SELECT id FROM article WHERE',
+  ])('trusts no origin in %s', (sql) => {
+    expect(countTablesRead(sql, engine, 'shop')).toBeNull();
+  });
+});

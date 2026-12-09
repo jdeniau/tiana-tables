@@ -7,16 +7,8 @@ import type { CellDetail } from './CellDetailModal';
 import { type CellWrite, useCellWrite } from './CellWrite';
 
 /** Whether the detail modal would save a NULL in the cell. */
-export function canBeSetNull({
-  column,
-  rowKey,
-  isRawQueryResult,
-}: CellDetail): boolean {
-  const { editable } = getCellEditability(
-    column.detail,
-    rowKey !== null,
-    isRawQueryResult
-  );
+export function canBeSetNull({ column, noKeyReason }: CellDetail): boolean {
+  const { editable } = getCellEditability(column.detail, noKeyReason);
 
   return editable && column.detail?.nullable === true;
 }

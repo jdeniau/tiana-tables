@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import invariant from 'tiny-invariant';
+import type { CellDetail } from '../CellDetailModal';
 import CellConflictModal from './CellConflictModal';
 import {
   type PendingIssue,
@@ -32,11 +33,7 @@ const CellWriteContext = createContext<CellWriteContextValue | null>(null);
 interface CellWriteProviderProps {
   save: SaveCell;
   /** patches the grid with the value the server holds, once the user kept it */
-  onValueUpdated?: (
-    rowIndex: number,
-    columnName: string,
-    value: unknown
-  ) => void;
+  onValueUpdated?: (detail: CellDetail, value: unknown) => void;
   children: ReactNode;
 }
 
@@ -97,11 +94,7 @@ export function CellWriteProvider({
   // cancelling a changed cell keeps the server's value, which the grid then shows
   const close = () => {
     if (pending?.issue.reason === WriteIssueReason.Changed) {
-      onValueUpdated?.(
-        pending.write.detail.rowIndex,
-        pending.write.detail.column.name,
-        pending.issue.currentValue
-      );
+      onValueUpdated?.(pending.write.detail, pending.issue.currentValue);
     }
 
     setPending(null);

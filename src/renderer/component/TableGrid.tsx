@@ -40,6 +40,7 @@ import { useAllColumnsContext } from '../../contexts/AllColumnsContext';
 import { useDatabaseContext } from '../../contexts/DatabaseContext';
 import { useForeignKeysContext } from '../../contexts/ForeignKeysContext';
 import { t as translate, useTranslation } from '../../i18n';
+import { NotEditableReason } from '../../sql/columnEditing';
 import type { ColumnDetail } from '../../sql/dialect/metadata';
 import type { Dialect } from '../../sql/dialect/types';
 import {
@@ -48,6 +49,7 @@ import {
   type ResultField,
   originIn,
 } from '../../sql/resultField';
+import type { TableKey, TableKeys } from '../../sql/tableKeys';
 import type { ResultRow } from '../../sql/types';
 import type { PrimaryKeyPart } from '../../sql/updateCell';
 import { useDialect } from '../hooks/useDialect';
@@ -136,16 +138,14 @@ interface TableGridProps<R extends ResultRow> {
   /** the rows are on their way: the body is a skeleton of the columns, whatever `result` holds */
   loading?: boolean;
   primaryKeys?: Array<string>;
+  /** how the cells of each table a raw result reads reach their row; without it they are read-only */
+  tableKeys?: TableKeys;
   /**
    * Called once a cell has been written, with the value the server now holds.
    * The owner of `result` patches the row with it — without this the grid keeps
-   * showing what was loaded, and cells are read-only.
+   * showing what was loaded.
    */
-  onValueUpdated?: (
-    rowIndex: number,
-    columnName: string,
-    value: unknown
-  ) => void;
+  onValueUpdated?: (detail: CellDetail, value: unknown) => void;
   /**
    * Called with the `WHERE` clause a secondary click built, which replaces the
    * current filter. Providing it is what gives the context menu its filter
@@ -264,6 +264,7 @@ function TableGrid<Row extends ResultRow>({
   result,
   loading = false,
   primaryKeys,
+  tableKeys,
   rowsAsArray = false,
   onValueUpdated,
   onFilterChange,
@@ -382,6 +383,9 @@ function TableGrid<Row extends ResultRow>({
         detail: origin
           ? allColumns.getColumn(origin.table, origin.column)
           : undefined,
+        tableKey: origin
+          ? tableKeys?.byTable[origin.table]
+          : tableKeys && { reason: tableKeys.withoutTable },
         render: extra?.render as ColumnMeta['render'],
       };
     }
@@ -443,7 +447,13 @@ function TableGrid<Row extends ResultRow>({
     if (cell && cellsAtom.get()[cell.row.id]?.includes(cell.column.id)) {
       event.preventDefault();
       showCellDetail(
-        cellDetailOf(cell.row, cell.column, rowsAsArray, primaryKeys)
+        cellDetailOf(
+          cell.row,
+          cell.column,
+          columnsMeta,
+          rowsAsArray,
+          primaryKeys
+        )
       );
     }
   };
@@ -465,7 +475,13 @@ function TableGrid<Row extends ResultRow>({
 
       if (cell) {
         showCellDetail(
-          cellDetailOf(cell.row, cell.column, rowsAsArray, primaryKeys)
+          cellDetailOf(
+            cell.row,
+            cell.column,
+            columnsMeta,
+            rowsAsArray,
+            primaryKeys
+          )
         );
       }
     },
@@ -525,7 +541,7 @@ function TableGrid<Row extends ResultRow>({
     cellsOfSelection(table, cellsAtom.get(), columnsMeta).flatMap(
       ({ row, columns }) =>
         columns.map((column) =>
-          cellDetailOf(row, column, rowsAsArray, primaryKeys)
+          cellDetailOf(row, column, columnsMeta, rowsAsArray, primaryKeys)
         )
     );
 
@@ -791,6 +807,8 @@ export interface ColumnMeta {
    * query, or a table of another schema.
    */
   detail: ColumnDetail | undefined;
+  /** how a cell of a raw result reaches its row, `undefined` on the table page */
+  tableKey?: TableKey;
   /** what an extra column renders, `undefined` for a column of the result */
   render?: (row: ResultRow) => ReactNode;
 }
@@ -801,19 +819,56 @@ const PLAIN_CLICK: SelectionModifiers = { toggle: false, extend: false };
 function cellDetailOf<Row extends ResultRow>(
   row: TanstackRow<typeof features, Row>,
   column: ColumnMeta,
+  columnsMeta: ReadonlyArray<ColumnMeta>,
   rowsAsArray: boolean,
   primaryKeys: Array<string> | undefined
 ): CellDetail {
-  return {
+  const cell = {
     column,
-    rowByColumn: row.original,
     value: columnValue(row.original, column, rowsAsArray),
-    // a raw query result is a list of values, with no column to read a key from
-    // TODO later: handle raw query with possible primary key columns (e.g. `SELECT id, name FROM table`) and use them to identify the row
-    rowKey: rowsAsArray ? null : buildRowKey(row.original, primaryKeys),
-    isRawQueryResult: rowsAsArray,
     rowIndex: row.index,
     rowId: row.id,
+  };
+
+  if (!rowsAsArray) {
+    const rowKey = buildRowKey(row.original, primaryKeys);
+
+    return {
+      ...cell,
+      rowByColumn: row.original,
+      rowKey,
+      noKeyReason: rowKey ? null : NotEditableReason.NoPrimaryKey,
+    };
+  }
+
+  const { origin, tableKey } = column;
+  // the row of the cell's table, by its columns: the first of a column read twice, the same row
+  const rowByColumn: ResultRow = {};
+
+  for (const other of columnsMeta) {
+    if (other.origin && other.origin.table === origin?.table) {
+      rowByColumn[other.origin.column] ??= columnValue(
+        row.original,
+        other,
+        true
+      );
+    }
+  }
+
+  const rowKey = tableKey?.primaryKey
+    ? buildRowKey(rowByColumn, tableKey.primaryKey)
+    : null;
+
+  return {
+    ...cell,
+    rowByColumn,
+    rowKey,
+    noKeyReason: rowKey
+      ? null
+      : (tableKey?.reason ??
+        (origin
+          ? NotEditableReason.NoPrimaryKey
+          : NotEditableReason.UnknownColumn)),
   };
 }
 
@@ -826,7 +881,7 @@ function menuTargetOf<Row extends ResultRow>(
   primaryKeys: Array<string> | undefined
 ): Omit<CellMenuTarget, 'x' | 'y'> {
   return {
-    ...cellDetailOf(row, column, rowsAsArray, primaryKeys),
+    ...cellDetailOf(row, column, columnsMeta, rowsAsArray, primaryKeys),
     // the columns of the result, without the caller's own
     row: columnsMeta
       .filter((other) => !other.render)
@@ -1047,7 +1102,7 @@ function BodyRowInner<Row extends ResultRow>({
               // the first click of the pair deselected the only selected cell: the detail opens on a selected one
               selectAloneUnlessSelected();
               onShowCellDetail(
-                cellDetailOf(row, column, rowsAsArray, primaryKeys)
+                cellDetailOf(row, column, columnsMeta, rowsAsArray, primaryKeys)
               );
             }}
             onContextMenu={(event) => {

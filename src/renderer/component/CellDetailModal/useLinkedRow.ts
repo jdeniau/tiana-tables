@@ -75,7 +75,14 @@ export function useLinkedRow(
       : null;
   const keyOf = (draft: EditableValue) =>
     foreignKey &&
-    linkedRowKey(foreignKey, column.name, draft, column.kind, rowByColumn);
+    column.origin &&
+    linkedRowKey(
+      foreignKey,
+      column.origin.column,
+      draft,
+      column.kind,
+      rowByColumn
+    );
   const key = keyOf(edited);
   const settledKey = keyOf(settled);
 
