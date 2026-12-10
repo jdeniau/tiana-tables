@@ -1,5 +1,5 @@
 import { NotEditableReason } from './columnEditing';
-import { type Relation, RelationKind } from './dialect/metadata';
+import { type Relation, isView } from './dialect/metadata';
 import type { DatabaseEngine } from './engine';
 import { type ColumnOrigin, type ResultField, originIn } from './resultField';
 import { type StatementReads, holdsSeveralQueries, readsOf } from './tableName';
@@ -96,7 +96,7 @@ function viewFieldsOf(
 ): Array<number> {
   const tables = new Set(
     relations
-      .filter(({ kind }) => kind !== RelationKind.View)
+      .filter(({ kind }) => !isView(kind))
       .map(({ name }) => name.toLowerCase())
   );
   const readsTablesOnly =

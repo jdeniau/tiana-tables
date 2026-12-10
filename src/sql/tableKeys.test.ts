@@ -13,13 +13,14 @@ const PRIMARY_KEYS: Record<string, Array<string>> = {
   journal: [],
 };
 
-/** the relations of `shop`: `recent` is a view of `article` */
+/** the relations of `shop`: `recent` is a view of `article`, `audience` a materialized one */
 const RELATIONS = [
   ...Object.keys(PRIMARY_KEYS).map((name) => ({
     name,
     kind: RelationKind.Table,
   })),
   { name: 'recent', kind: RelationKind.View },
+  { name: 'audience', kind: RelationKind.MaterializedView },
 ];
 
 /** the keys of `fields`, read in the database `shop`, and the tables whose primary key was asked */
@@ -165,6 +166,25 @@ describe('tableKeysOf', () => {
         byTable: { article: { reason: NotEditableReason.KeyNotInResult } },
         viewFields: [0],
       });
+    });
+
+    // PostgreSQL names a materialized view as the table of its columns
+    test('refuses the columns of a materialized view without asking its key', async () => {
+      const { keys, asked } = await keysOf(
+        'SELECT a.id, a.titre, m.vues FROM article a JOIN audience m ON m.article_id = a.id',
+        [
+          field('article', 'id'),
+          field('article', 'titre'),
+          tableField('shop', 'audience', 'vues', FieldKind.Number),
+        ],
+        DatabaseEngine.PostgreSQL
+      );
+
+      expect(keys).toMatchObject({
+        byTable: { article: { primaryKey: ['id'] } },
+        viewFields: [2],
+      });
+      expect(asked).toEqual(['article']);
     });
 
     // MariaDB names the view's alias as the table of its columns
