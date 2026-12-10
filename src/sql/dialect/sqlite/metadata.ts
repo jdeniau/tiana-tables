@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { DialectMetadata } from '../metadata';
+import { type DialectMetadata, RelationKind } from '../metadata';
 import { readQuery } from '../readQuery';
 
 /**
@@ -8,6 +8,13 @@ import { readQuery } from '../readQuery';
  * Left out: the shadow tables a virtual one keeps its data in, and SQLite's own (`sqlite_schema`, `sqlite_sequence`…).
  */
 const BROWSED_RELATIONS = `t.type IN ('table', 'view', 'virtual') AND t.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`;
+
+/** The kind of each `type` of `pragma_table_list` browsed. */
+const KIND_BY_TYPE: Partial<Record<string, RelationKind>> = {
+  table: RelationKind.Table,
+  view: RelationKind.View,
+  virtual: RelationKind.VirtualTable,
+};
 
 /** What `pragma_table_xinfo` says of a column in its `hidden` column. */
 enum HiddenColumn {
@@ -30,7 +37,7 @@ const isRowid = (table: string, schema: string): string => `
 const truth = z.union([z.literal(0), z.literal(1)]).transform((t) => t === 1);
 
 const databaseRow = z.object({ name: z.string() });
-const tableRow = z.object({ name: z.string() });
+const tableRow = z.object({ name: z.string(), type: z.string() });
 const columnNameRow = z.object({ name: z.string() });
 
 const foreignKeyRow = z.object({
@@ -127,14 +134,18 @@ export const sqliteMetadata: DialectMetadata = {
   listTables: (databaseName) =>
     readQuery('listTables', {
       sql: `
-        SELECT t.name
+        SELECT t.name, t.type
         FROM pragma_table_list AS t
         WHERE t.schema = :databaseName
           AND ${BROWSED_RELATIONS}
       `,
       values: { databaseName },
       row: tableRow,
-      read: (rows) => rows.map((row) => row.name),
+      read: (rows) =>
+        rows.map((row) => ({
+          name: row.name,
+          kind: KIND_BY_TYPE[row.type] ?? RelationKind.Table,
+        })),
     }),
 
   // a key declared without its columns (`REFERENCES parent`) points at the parent's primary key:

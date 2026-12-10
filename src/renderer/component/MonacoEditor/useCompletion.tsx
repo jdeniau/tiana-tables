@@ -14,6 +14,7 @@ import { useForeignKeysContext } from '../../../contexts/ForeignKeysContext';
 import { useTableListContext } from '../../../contexts/TableListContext';
 import { ColumnDetailHelper } from '../../../sql/ColumnDetailHelper';
 import { ForeignKeysHelper } from '../../../sql/ForeignKeysHelper';
+import type { Relation } from '../../../sql/dialect/metadata';
 import type { DatabaseEngine } from '../../../sql/engine';
 import { HistoryUsage } from '../../../sql/history/HistoryUsage';
 import type { QueryHistoryContent } from '../../../sql/history/recordedStatement';
@@ -68,7 +69,7 @@ function toUsage({ blocks }: QueryHistoryContent): HistoryUsage {
 
 export function buildCompletionProvider(
   engine: DatabaseEngine,
-  tableList: Array<string>,
+  tableList: Array<Relation>,
   foreignKeys: ForeignKeysHelper,
   allColumns: ColumnDetailHelper,
   usage: HistoryUsage
@@ -168,7 +169,7 @@ export function buildCompletionProvider(
 
 /** `FROM ` / `JOIN `: propose every table, aliased and joined when possible, the most joined to the query's tables first, then the most read */
 function tableCompletions(
-  tableList: Array<string>,
+  tableList: Array<Relation>,
   foreignKeys: ForeignKeysHelper,
   tableAliases: Record<string, string>,
   range: CompletionRange,
@@ -181,7 +182,7 @@ function tableCompletions(
     alias,
   }));
 
-  return tableList.map((table): languages.CompletionItem => {
+  return tableList.map(({ name: table }): languages.CompletionItem => {
     const alias = generateTableAlias(table, usedAliases);
     const foreignKey = foreignKeys.getLinkBetweenTables(table, usedTables);
 

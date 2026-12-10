@@ -21,7 +21,7 @@ export default function useQuerySchema(): QuerySchema {
 
   return {
     database,
-    tables: new Set(tableList),
+    tables: new Map(tableList.map(({ name, kind }) => [name, kind])),
     columns,
   };
 }

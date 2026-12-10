@@ -3,6 +3,7 @@ import { action } from 'storybook/actions';
 import reactRouterDecorator from '../../../.storybook/decorators/reactRouterDecorator';
 import { DatabaseListContextProvider } from '../../contexts/DatabaseListContext';
 import { TableListContextProvider } from '../../contexts/TableListContext';
+import { RelationKind } from '../../sql/dialect/metadata';
 import NavigateModal from './NavigateModal';
 
 const meta: Meta<typeof NavigateModal> = {
@@ -28,12 +29,15 @@ export const Primary: Story = {
       <DatabaseListContextProvider databaseList={['mysql', 'users']}>
         <TableListContextProvider
           tableList={[
-            'departments',
-            'dept_emp',
-            'dept_manager',
-            'employees',
-            'salaries',
-            'titles',
+            ...[
+              'departments',
+              'dept_emp',
+              'dept_manager',
+              'employees',
+              'salaries',
+              'titles',
+            ].map((name) => ({ name, kind: RelationKind.Table })),
+            { name: 'current_dept_emp', kind: RelationKind.View },
           ]}
         >
           <Story />

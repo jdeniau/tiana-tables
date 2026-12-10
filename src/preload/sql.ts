@@ -4,6 +4,7 @@ import type { DeleteRowsRequest } from '../sql/deleteRows';
 import type {
   ColumnDetail,
   ForeignKey,
+  Relation,
   ServerTimeZoneName,
   TableStructureRow,
 } from '../sql/dialect/metadata';
@@ -48,14 +49,14 @@ interface Sql {
   ): void;
   listDatabases(): Promise<Array<string>>;
   /**
-   * Tables and views alike: the app browses both.
+   * Tables, views and the other relations alike, each with its kind: the app browses them all.
    *
    * Every database-scoped query takes its database name explicitly: the
    * `connectionNameChanged` event and the loaders that query are not ordered
    * with one another, so the main process cannot be trusted to already know
    * which database the caller means.
    */
-  listTables(databaseName: string): Promise<Array<string>>;
+  listTables(databaseName: string): Promise<Array<Relation>>;
   /** Only the columns that reference another. */
   getForeignKeys(databaseName: string): Promise<Array<ForeignKey>>;
   /** The columns of the primary key, in the order the key declares them. */

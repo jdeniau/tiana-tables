@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { ResultRow } from '../../types';
+import { RelationKind } from '../metadata';
 import { mysqlMetadata } from './metadata';
 
 function toColumnDetails(rows: Array<ResultRow>) {
@@ -31,13 +32,11 @@ describe('a server answering something else', () => {
   // the row is named, so a bad one among thousands can be found
   test('the offending row is named, not just the column', () => {
     expect(() =>
-      mysqlMetadata
-        .listTables('db')
-        .answer([
-          { TABLE_NAME: 'a' },
-          { TABLE_NAME: 'b' },
-          { NOT_A_TABLE_NAME: 'c' },
-        ])
+      mysqlMetadata.listTables('db').answer([
+        { TABLE_NAME: 'a', TABLE_TYPE: 'BASE TABLE' },
+        { TABLE_NAME: 'b', TABLE_TYPE: 'BASE TABLE' },
+        { NOT_A_TABLE_NAME: 'c', TABLE_TYPE: 'BASE TABLE' },
+      ])
     ).toThrow(/row 2, TABLE_NAME/);
   });
 
@@ -46,8 +45,10 @@ describe('a server answering something else', () => {
     expect(
       mysqlMetadata
         .listTables('db')
-        .answer([{ TABLE_NAME: 'article', TABLE_ROWS: 12 }])
-    ).toEqual(['article']);
+        .answer([
+          { TABLE_NAME: 'article', TABLE_TYPE: 'BASE TABLE', TABLE_ROWS: 12 },
+        ])
+    ).toEqual([{ name: 'article', kind: RelationKind.Table }]);
   });
 });
 
@@ -136,12 +137,6 @@ describe('the statements each question sends', () => {
       [{ SCHEMA_NAME: 'information_schema' }, { SCHEMA_NAME: 'tiana_dev' }],
     ],
     [
-      'listTables',
-      mysqlMetadata.listTables(DATABASE),
-      ['article', 'auteur'],
-      [{ TABLE_NAME: 'article' }, { TABLE_NAME: 'auteur' }],
-    ],
-    [
       'listPrimaryKeyColumns',
       mysqlMetadata.listPrimaryKeyColumns(DATABASE, TABLE),
       ['y', 'x'],
@@ -153,6 +148,27 @@ describe('the statements each question sends', () => {
       expect(query.answer(rows)).toEqual(expected);
     }
   );
+
+  // the types measured on MariaDB 11.8: a view of `information_schema` is a `SYSTEM VIEW`
+  test('listTables answers each relation with the kind its type names', () => {
+    expect(
+      mysqlMetadata.listTables(DATABASE).answer([
+        { TABLE_NAME: 'article', TABLE_TYPE: 'BASE TABLE' },
+        { TABLE_NAME: 'vue_article_publie', TABLE_TYPE: 'VIEW' },
+        { TABLE_NAME: 'COLUMNS', TABLE_TYPE: 'SYSTEM VIEW' },
+        { TABLE_NAME: 'facture_seq', TABLE_TYPE: 'SEQUENCE' },
+        { TABLE_NAME: 'prix', TABLE_TYPE: 'SYSTEM VERSIONED' },
+        { TABLE_NAME: 'brouillon', TABLE_TYPE: 'TEMPORARY' },
+      ])
+    ).toEqual([
+      { name: 'article', kind: RelationKind.Table },
+      { name: 'vue_article_publie', kind: RelationKind.View },
+      { name: 'COLUMNS', kind: RelationKind.View },
+      { name: 'facture_seq', kind: RelationKind.Sequence },
+      { name: 'prix', kind: RelationKind.Table },
+      { name: 'brouillon', kind: RelationKind.Table },
+    ]);
+  });
 
   // read in code, not by an `AS`, which PostgreSQL would fold to `referencedtable`
   test('listForeignKeys names the columns as the app knows them', () => {

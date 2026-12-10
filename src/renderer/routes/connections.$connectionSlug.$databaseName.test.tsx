@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_LOCALE } from '../../configuration/locale';
 import { DEFAULT_THEME } from '../../configuration/themes';
 import { Configuration, DatabaseConfig } from '../../configuration/type';
+import { RelationKind } from '../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../sql/engine';
 import { loader as connectionLoader } from './connections.$connectionSlug';
 import { loader as databaseLoader } from './connections.$connectionSlug.$databaseName';
@@ -56,7 +57,12 @@ function load() {
 beforeEach(() => {
   window.sql = {
     listDatabases: vi.fn(() => Promise.resolve(['app', 'public'])),
-    listTables: vi.fn(() => Promise.resolve(['orders', 'users'])),
+    listTables: vi.fn(() =>
+      Promise.resolve([
+        { name: 'orders', kind: RelationKind.Table },
+        { name: 'users', kind: RelationKind.View },
+      ])
+    ),
     getForeignKeys: vi.fn(() => Promise.resolve([])),
     getAllColumns: vi.fn(() => Promise.resolve([])),
     getServerTimeZone: vi.fn(() =>
@@ -80,7 +86,10 @@ describe('loader', () => {
     expect(await load()).toEqual({
       connectionSlug: 'connectionSlug',
       databaseName: 'app',
-      tableList: ['orders', 'users'],
+      tableList: [
+        { name: 'orders', kind: RelationKind.Table },
+        { name: 'users', kind: RelationKind.View },
+      ],
       foreignKeys: [],
       allColumns: [],
       openTables: [],

@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { DialectMetadata } from '../metadata';
+import { type DialectMetadata, RelationKind } from '../metadata';
 import { readQuery } from '../readQuery';
 import {
   isBinary,
@@ -13,8 +13,19 @@ import {
 
 /** The rows each statement selects, in INFORMATION_SCHEMA's own names. */
 const schemaNameRow = z.object({ SCHEMA_NAME: z.string() });
-const tableNameRow = z.object({ TABLE_NAME: z.string() });
+const tableRow = z.object({ TABLE_NAME: z.string(), TABLE_TYPE: z.string() });
 const columnNameRow = z.object({ COLUMN_NAME: z.string() });
+
+/**
+ * The relations `TABLE_TYPE` names other than tables.
+ * Any other is one: `BASE TABLE`, and MariaDB's `SYSTEM VERSIONED` and `TEMPORARY`.
+ */
+const KIND_BY_TABLE_TYPE: Partial<Record<string, RelationKind>> = {
+  VIEW: RelationKind.View,
+  // the views of `information_schema`
+  'SYSTEM VIEW': RelationKind.View,
+  SEQUENCE: RelationKind.Sequence,
+};
 
 const foreignKeyRow = z.object({
   CONSTRAINT_NAME: z.string(),
@@ -70,13 +81,17 @@ export const mysqlMetadata: DialectMetadata = {
   listTables: (databaseName) =>
     readQuery('listTables', {
       sql: `
-        SELECT TABLE_NAME
+        SELECT TABLE_NAME, TABLE_TYPE
         FROM INFORMATION_SCHEMA.TABLES
         WHERE TABLE_SCHEMA = :databaseName
       `,
       values: { databaseName },
-      row: tableNameRow,
-      read: (rows) => rows.map((row) => row.TABLE_NAME),
+      row: tableRow,
+      read: (rows) =>
+        rows.map((row) => ({
+          name: row.TABLE_NAME,
+          kind: KIND_BY_TABLE_TYPE[row.TABLE_TYPE] ?? RelationKind.Table,
+        })),
     }),
 
   listForeignKeys: (databaseName) =>

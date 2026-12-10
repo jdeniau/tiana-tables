@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { ResultRow } from '../../types';
+import { RelationKind } from '../metadata';
 import { postgresMetadata } from './metadata';
 
 /**
@@ -22,6 +23,24 @@ describe('the statements each question sends', () => {
 
     expect(sql).toContain("NOT LIKE 'pg\\_toast%'");
     expect(sql).toContain("NOT LIKE 'pg\\_temp\\_%'");
+  });
+
+  test('each relation is listed with the kind its relkind names', () => {
+    expect(
+      postgresMetadata.listTables('app').answer([
+        { relname: 'orders', relkind: 'r' },
+        { relname: 'events', relkind: 'p' },
+        { relname: 'order_totals', relkind: 'v' },
+        { relname: 'monthly_sales', relkind: 'm' },
+        { relname: 'remote_orders', relkind: 'f' },
+      ])
+    ).toEqual([
+      { name: 'orders', kind: RelationKind.Table },
+      { name: 'events', kind: RelationKind.Table },
+      { name: 'order_totals', kind: RelationKind.View },
+      { name: 'monthly_sales', kind: RelationKind.MaterializedView },
+      { name: 'remote_orders', kind: RelationKind.ForeignTable },
+    ]);
   });
 
   test('views and materialised views are listed with the tables', () => {
@@ -205,9 +224,6 @@ describe('the other questions', () => {
         .listDatabases()
         .answer([{ nspname: 'public' }, { nspname: 'app' }])
     ).toEqual(['public', 'app']);
-    expect(
-      postgresMetadata.listTables('app').answer([{ relname: 'orders' }])
-    ).toEqual(['orders']);
     expect(
       postgresMetadata
         .listPrimaryKeyColumns('app', 'order_lines')

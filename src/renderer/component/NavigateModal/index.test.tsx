@@ -9,6 +9,7 @@ import { ConnectionContext } from '../../../contexts/ConnectionContext';
 import { DatabaseContext } from '../../../contexts/DatabaseContext';
 import { DatabaseListContextProvider } from '../../../contexts/DatabaseListContext';
 import { TableListContextProvider } from '../../../contexts/TableListContext';
+import { RelationKind } from '../../../sql/dialect/metadata';
 import NavigateModalContainer from '.';
 
 (
@@ -33,7 +34,12 @@ async function render(setDatabase: (database: string) => void) {
           >
             <DatabaseContext value={{ database: 'app', setDatabase }}>
               <DatabaseListContextProvider databaseList={['app', 'public']}>
-                <TableListContextProvider tableList={['orders']}>
+                <TableListContextProvider
+                  tableList={[
+                    { name: 'orders', kind: RelationKind.Table },
+                    { name: 'order_totals', kind: RelationKind.View },
+                  ]}
+                >
                   <NavigateModalContainer
                     isNavigateModalOpen
                     setIsNavigateModalOpen={() => {}}
@@ -74,6 +80,22 @@ async function clickItem(name: string): Promise<void> {
 
   await act(async () => item.click());
 }
+
+test('a view is marked by an eye, a table by a grid', async () => {
+  await render(vi.fn());
+
+  expect(
+    [...document.querySelectorAll('li')].map((li) => [
+      li.textContent?.trim(),
+      li.querySelector('[role="img"]')?.getAttribute('aria-label'),
+    ])
+  ).toEqual([
+    ['orders', 'table'],
+    ['order_totals', 'eye'],
+    ['app', 'database'],
+    ['public', 'database'],
+  ]);
+});
 
 test('a table opens its URL', async () => {
   const router = await render(vi.fn());

@@ -1,10 +1,15 @@
 import { type JSX } from 'react';
-import { DatabaseOutlined, TableOutlined } from '@ant-design/icons';
+import {
+  DatabaseOutlined,
+  EyeOutlined,
+  TableOutlined,
+} from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useConnectionContext } from '../../../contexts/ConnectionContext';
 import { useDatabaseContext } from '../../../contexts/DatabaseContext';
 import { useDatabaseListContext } from '../../../contexts/DatabaseListContext';
 import { useTableListContext } from '../../../contexts/TableListContext';
+import { isView } from '../../../sql/dialect/metadata';
 import NavigateModal, { NavigationItem } from './NavigateModal';
 
 type Props = {
@@ -20,14 +25,14 @@ export default function NavigateModalContainer(props: Props): JSX.Element {
   const databaseList = useDatabaseListContext();
 
   const navigationItemList: Array<NavigationItem> = [
-    ...tableList.map((table) => ({
+    ...tableList.map(({ name: table, kind }) => ({
       key: `Table-${table}`,
       name: table,
       open: () =>
         navigate(
           `/connections/${currentConnectionSlug}/${database}/tables/${table}`
         ),
-      Icon: TableOutlined,
+      Icon: isView(kind) ? EyeOutlined : TableOutlined,
     })),
     ...databaseList.map((databaseName) => ({
       key: `Database-${databaseName}`,

@@ -3,9 +3,18 @@ import { expect, waitFor } from 'storybook/test';
 import { AllColumnsContextProvider } from '../../../contexts/AllColumnsContext';
 import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext';
 import { TableListContextProvider } from '../../../contexts/TableListContext';
-import type { ColumnDetail } from '../../../sql/dialect/metadata';
+import {
+  type ColumnDetail,
+  type Relation,
+  RelationKind,
+} from '../../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../../sql/engine';
 import { RawSqlEditor } from './RawSqlEditor';
+
+/** the tables the completion proposes */
+function tables(...names: Array<string>): Array<Relation> {
+  return names.map((name) => ({ name, kind: RelationKind.Table }));
+}
 
 /** the schema the completion reads: a table and a column */
 function column(table: string, name: string): ColumnDetail {
@@ -30,7 +39,7 @@ const meta: Meta<typeof RawSqlEditor> = {
   decorators: [
     (Story) => (
       <ForeignKeysContextProvider foreignKeys={[]} database="db">
-        <TableListContextProvider tableList={['employe', 'title']}>
+        <TableListContextProvider tableList={tables('employe', 'title')}>
           <AllColumnsContextProvider
             allColumns={[
               column('employe', 'id'),
@@ -109,7 +118,9 @@ JOIN
         ]}
         database="db"
       >
-        <TableListContextProvider tableList={['employe', 'title', 'planning']}>
+        <TableListContextProvider
+          tableList={tables('employe', 'title', 'planning')}
+        >
           <Story />
         </TableListContextProvider>
       </ForeignKeysContextProvider>

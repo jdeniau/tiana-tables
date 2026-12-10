@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { RelationKind } from '../metadata';
 import type { ReadQuery } from '../readQuery';
 import { sqliteMetadata } from './metadata';
 
@@ -64,14 +65,18 @@ test('the one database listed is the file the connection opens', () => {
 
 // the shadow tables of `notes` and `sqlite_sequence` are SQLite's, not the user's
 test('tables, views and virtual tables are listed, and nothing SQLite keeps for itself', () => {
-  expect(ask(sqliteMetadata.listTables('main')).sort()).toEqual([
-    'child',
-    'child_view',
-    'descending',
-    'notes',
-    'order',
-    'parent',
-    'we"ird.name',
+  expect(
+    ask(sqliteMetadata.listTables('main')).sort((a, b) =>
+      a.name < b.name ? -1 : 1
+    )
+  ).toEqual([
+    { name: 'child', kind: RelationKind.Table },
+    { name: 'child_view', kind: RelationKind.View },
+    { name: 'descending', kind: RelationKind.Table },
+    { name: 'notes', kind: RelationKind.VirtualTable },
+    { name: 'order', kind: RelationKind.Table },
+    { name: 'parent', kind: RelationKind.Table },
+    { name: 'we"ird.name', kind: RelationKind.Table },
   ]);
 });
 

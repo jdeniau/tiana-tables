@@ -1,7 +1,8 @@
 import { createContext, use } from 'react';
+import type { Relation } from '../sql/dialect/metadata';
 
-/** The tables and views of the current database, by name. */
-export type TableListContext = Array<string>;
+/** The tables, views and other relations of the current database, sorted by name. */
+export type TableListContext = Array<Relation>;
 
 const TableListContext = createContext<TableListContext | null>(null);
 

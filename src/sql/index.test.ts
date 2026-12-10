@@ -12,6 +12,7 @@ import {
   vi,
 } from 'vitest';
 import { ConnectionFailure } from './connectionError';
+import { RelationKind } from './dialect/metadata';
 import { DatabaseEngine } from './engine';
 import { FieldKind } from './resultField';
 import { SslMode } from './sslMode';
@@ -208,20 +209,40 @@ describe('database-scoped queries', () => {
   });
 
   // a server's collation would answer `user, users, user_role`
-  test.each([
-    ['tables', () => connectionStack.listTables('some-database'), 'TABLE_NAME'],
-    ['databases', () => connectionStack.listDatabases(), 'SCHEMA_NAME'],
-  ])('the %s are listed as `SHOW` listed them', async (_label, ask, column) => {
+  test('the databases are listed as `SHOW` listed them', async () => {
     query.mockResolvedValue([
       ['users', 'user_role', 'alpha', 'Zeta', 'user'].map((name) => ({
-        [column]: name,
+        SCHEMA_NAME: name,
       })),
       [],
     ]);
 
-    const { result } = await ask();
+    const { result } = await connectionStack.listDatabases();
 
     expect(result).toEqual(['Zeta', 'alpha', 'user', 'user_role', 'users']);
+  });
+
+  test('the tables are listed as `SHOW` listed them, each with its kind', async () => {
+    query.mockResolvedValue([
+      [
+        { TABLE_NAME: 'users', TABLE_TYPE: 'BASE TABLE' },
+        { TABLE_NAME: 'user_role', TABLE_TYPE: 'VIEW' },
+        { TABLE_NAME: 'alpha', TABLE_TYPE: 'BASE TABLE' },
+        { TABLE_NAME: 'Zeta', TABLE_TYPE: 'SEQUENCE' },
+        { TABLE_NAME: 'user', TABLE_TYPE: 'BASE TABLE' },
+      ],
+      [],
+    ]);
+
+    const { result } = await connectionStack.listTables('some-database');
+
+    expect(result).toEqual([
+      { name: 'Zeta', kind: RelationKind.Sequence },
+      { name: 'alpha', kind: RelationKind.Table },
+      { name: 'user', kind: RelationKind.Table },
+      { name: 'user_role', kind: RelationKind.View },
+      { name: 'users', kind: RelationKind.Table },
+    ]);
   });
 
   describe('writing a cell', () => {
@@ -862,7 +883,10 @@ describe('a connection to an SQLite file', () => {
       error: undefined,
     });
     expect(await connectionStack.listTables('main')).toEqual({
-      result: ['notes', 'tags'],
+      result: [
+        { name: 'notes', kind: RelationKind.Table },
+        { name: 'tags', kind: RelationKind.Table },
+      ],
       error: undefined,
     });
   });
