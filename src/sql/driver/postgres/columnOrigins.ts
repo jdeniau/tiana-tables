@@ -17,22 +17,31 @@ export interface CatalogColumn {
 
 const keyOf = ({ tableID, columnID }: ColumnRef) => `${tableID}.${columnID}`;
 
+/** the command pg reports for a statement that only reads, which renames nothing */
+const SELECT_COMMAND = 'SELECT';
+
 /**
- * The column each column of a result is read from, by its OID and number.
+ * The column each column of a result is read from, by its OID and number, given the command of the statement that answered it.
  *
  * `pg` gives numbers and no name, where the renderer looks columns up by name.
- * Each column is asked of the catalog once per connection — `null` when it names
- * none any more — and a failed lookup costs the columns their origin, never the result.
+ * Each column is asked of the catalog once — `null` when it names none any more —
+ * and again after any statement but a `SELECT`, since a rename keeps the numbers;
+ * a failed lookup costs the columns their origin, never the result.
  */
 export function columnOrigins(
   lookup: (columns: Array<ColumnRef>) => Promise<Array<CatalogColumn>>
 ): (
-  columns: ReadonlyArray<ColumnRef>
+  columns: ReadonlyArray<ColumnRef>,
+  command: string
 ) => Promise<(column: ColumnRef) => ColumnOrigin | null> {
   const known = new Map<string, ColumnOrigin | null>();
   const originOf = (column: ColumnRef) => known.get(keyOf(column)) ?? null;
 
-  return async (columns) => {
+  return async (columns, command) => {
+    if (command !== SELECT_COMMAND) {
+      known.clear();
+    }
+
     // a column computed by the query belongs to no relation: its OID is 0
     const missing = [
       ...new Map(

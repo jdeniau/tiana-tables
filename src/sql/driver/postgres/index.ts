@@ -213,7 +213,7 @@ export const postgresDriver: Driver<ServerConnectionParams> = {
 
         const run = async (): ReturnType<DriverConnection['query']> => {
           const result = await client.query(config);
-          const originOf = await originsOf(result.fields);
+          const originOf = await originsOf(result.fields, result.command);
 
           return [
             toQueryReturn(result),
