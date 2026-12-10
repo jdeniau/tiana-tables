@@ -10,6 +10,7 @@ import {
   testables,
   useConfiguration,
 } from '../../contexts/ConfigurationContext';
+import { RelationKind } from '../../sql/dialect/metadata';
 import { RegionBody } from './Style/Region';
 import TableList from './TableList';
 
@@ -30,7 +31,10 @@ const meta: Meta<typeof TableList> = {
 export default meta;
 type Story = StoryObj<typeof TableList>;
 
-const TABLES = ['foo', 'bar', 'baz'];
+const TABLES = ['foo', 'bar', 'baz'].map((name) => ({
+  name,
+  kind: RelationKind.Table,
+}));
 
 export const Primary: Story = {
   decorators: [openTablesDecorator([]), reactRouterDecorator],

@@ -20,7 +20,7 @@ export default function NavigateModalContainer(props: Props): JSX.Element {
   const databaseList = useDatabaseListContext();
 
   const navigationItemList: Array<NavigationItem> = [
-    ...tableList.map((table) => ({
+    ...tableList.map(({ name: table }) => ({
       key: `Table-${table}`,
       name: table,
       open: () =>

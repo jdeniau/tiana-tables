@@ -17,6 +17,7 @@ import { getDialect } from './dialect';
 import {
   type ColumnDetail,
   type ForeignKey,
+  type Relation,
   type ServerTimeZoneName,
   type TableStructureRow,
 } from './dialect/metadata';
@@ -208,14 +209,14 @@ class ConnectionStack {
     );
   }
 
-  /** Sorted by code unit, as `listDatabases`. */
-  async listTables(databaseName: string): ResultOrError<Array<string>> {
+  /** Sorted by name, by code unit, as `listDatabases`. */
+  async listTables(databaseName: string): ResultOrError<Array<Relation>> {
     invariant(databaseName, 'Database name is required');
 
     return this.#ask(async () =>
       (
         await this.#answer(this.#dialect().metadata.listTables(databaseName))
-      ).sort()
+      ).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     );
   }
 

@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { DialectMetadata } from '../metadata';
+import { type DialectMetadata, RelationKind } from '../metadata';
 import { readQuery } from '../readQuery';
 
 /**
@@ -9,13 +9,22 @@ import { readQuery } from '../readQuery';
  */
 const BROWSED_RELATIONS = `c.relkind IN ('r', 'v', 'm', 'p', 'f')`;
 
+/** The kind of each `relkind` browsed. */
+const KIND_BY_RELKIND: Partial<Record<string, RelationKind>> = {
+  r: RelationKind.Table,
+  p: RelationKind.Table,
+  v: RelationKind.View,
+  m: RelationKind.MaterializedView,
+  f: RelationKind.ForeignTable,
+};
+
 /**
  * The rows each statement selects, in the catalog's own names.
  * An alias is written in lower case where two columns share a name:
  * PostgreSQL folds an unquoted one.
  */
 const namespaceRow = z.object({ nspname: z.string() });
-const relationRow = z.object({ relname: z.string() });
+const relationRow = z.object({ relname: z.string(), relkind: z.string() });
 const attributeRow = z.object({ attname: z.string() });
 
 const foreignKeyRow = z.object({
@@ -126,7 +135,7 @@ export const postgresMetadata: DialectMetadata = {
   listTables: (databaseName) =>
     readQuery('listTables', {
       sql: `
-        SELECT c.relname
+        SELECT c.relname, c.relkind
         FROM pg_catalog.pg_class c
         JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = :databaseName
@@ -134,7 +143,11 @@ export const postgresMetadata: DialectMetadata = {
       `,
       values: { databaseName },
       row: relationRow,
-      read: (rows) => rows.map((row) => row.relname),
+      read: (rows) =>
+        rows.map((row) => ({
+          name: row.relname,
+          kind: KIND_BY_RELKIND[row.relkind] ?? RelationKind.Table,
+        })),
     }),
 
   // `conkey` and `confkey` are parallel: unnested together, they pair each column with its target.

@@ -383,7 +383,7 @@ export default function useCompletion(): void {
         language,
         buildCompletionProvider(
           engine,
-          tableList,
+          tableList.map(({ name }) => name),
           foreignKeys,
           allColumns,
           usage

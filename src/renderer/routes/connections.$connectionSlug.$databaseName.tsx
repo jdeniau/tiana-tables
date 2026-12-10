@@ -15,7 +15,11 @@ import { ForeignKeysContextProvider } from '../../contexts/ForeignKeysContext';
 import { OpenTablesContextProvider } from '../../contexts/OpenTablesContext';
 import { TableListContextProvider } from '../../contexts/TableListContext';
 import { useTranslation } from '../../i18n';
-import type { ColumnDetail, ForeignKey } from '../../sql/dialect/metadata';
+import type {
+  ColumnDetail,
+  ForeignKey,
+  Relation,
+} from '../../sql/dialect/metadata';
 import DatabaseSelector from '../component/DatabaseSelector';
 import {
   KeyboardShortcut,
@@ -75,7 +79,7 @@ interface RouteParams extends LoaderFunctionArgs {
 interface DatabaseLoaderData {
   connectionSlug: string;
   databaseName: string;
-  tableList: Array<string>;
+  tableList: Array<Relation>;
   foreignKeys: Array<ForeignKey>;
   allColumns: Array<ColumnDetail>;
   openTables: Array<string>;
@@ -111,7 +115,7 @@ export async function loader({
   const openTables = pruneOpenTables(
     getDatabaseAppState(configuration, connectionSlug, databaseName)
       ?.openTables ?? [],
-    tableList
+    tableList.map(({ name }) => name)
   );
 
   return {

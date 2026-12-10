@@ -9,6 +9,7 @@ import { ConnectionContext } from '../../../contexts/ConnectionContext';
 import { DatabaseContext } from '../../../contexts/DatabaseContext';
 import { DatabaseListContextProvider } from '../../../contexts/DatabaseListContext';
 import { TableListContextProvider } from '../../../contexts/TableListContext';
+import { RelationKind } from '../../../sql/dialect/metadata';
 import NavigateModalContainer from '.';
 
 (
@@ -33,7 +34,9 @@ async function render(setDatabase: (database: string) => void) {
           >
             <DatabaseContext value={{ database: 'app', setDatabase }}>
               <DatabaseListContextProvider databaseList={['app', 'public']}>
-                <TableListContextProvider tableList={['orders']}>
+                <TableListContextProvider
+                  tableList={[{ name: 'orders', kind: RelationKind.Table }]}
+                >
                   <NavigateModalContainer
                     isNavigateModalOpen
                     setIsNavigateModalOpen={() => {}}

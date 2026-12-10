@@ -5,13 +5,14 @@ import { styled } from 'styled-components';
 import { useConnectionContext } from '../../contexts/ConnectionContext';
 import { useDatabaseContext } from '../../contexts/DatabaseContext';
 import { useOpenTablesContext } from '../../contexts/OpenTablesContext';
+import type { Relation } from '../../sql/dialect/metadata';
 import { useCurrentConnectionTint } from '../hooks/useCurrentConnectionTint';
 import { accent, size, space } from '../theme';
 
 type MenuItem = Required<MenuProps>['items'][number];
 
 type Props = {
-  tableList: Array<string>;
+  tableList: Array<Relation>;
 };
 
 /**
@@ -46,7 +47,7 @@ export default function TableList({ tableList }: Props): ReactElement | null {
   const { tableName } = useParams();
   const selectedBorderColor = useCurrentConnectionTint()?.background;
 
-  const items: Array<MenuItem> = tableList?.map((name) => ({
+  const items: Array<MenuItem> = tableList?.map(({ name }) => ({
     key: name,
     label: (
       // the second click of a double memorises the table; the first navigated to the same place, so there is nothing to undo

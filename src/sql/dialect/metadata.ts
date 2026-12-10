@@ -1,6 +1,27 @@
 import type { ResultRow } from '../types';
 import type { ReadQuery } from './readQuery';
 
+/** What a relation the app browses is, each server's vocabulary brought to one. */
+export enum RelationKind {
+  /** partitioned, versioned or temporary alike */
+  Table = 'table',
+  View = 'view',
+  /** a view whose rows are stored until refreshed (PostgreSQL) */
+  MaterializedView = 'materializedView',
+  /** rows another server holds, through a foreign data wrapper (PostgreSQL) */
+  ForeignTable = 'foreignTable',
+  /** rows a module computes, as `fts5` does (SQLite) */
+  VirtualTable = 'virtualTable',
+  /** a sequence, read as a table of one row (MariaDB) */
+  Sequence = 'sequence',
+}
+
+/** A table, a view or another relation of a database. */
+export interface Relation {
+  name: string;
+  kind: RelationKind;
+}
+
 /** One column that references another, both named as the app knows them. */
 export interface ForeignKey {
   /**
@@ -70,8 +91,8 @@ export interface DialectMetadata {
   /** The databases, which are the schemas on PostgreSQL, in no particular order. */
   listDatabases(): ReadQuery<Array<string>>;
 
-  /** Tables and views alike, in no particular order: the app browses both. */
-  listTables(databaseName: string): ReadQuery<Array<string>>;
+  /** Tables, views and the other relations alike, in no particular order: the app browses them all. */
+  listTables(databaseName: string): ReadQuery<Array<Relation>>;
 
   /** Only the columns that reference another, the rest being of no use here. */
   listForeignKeys(databaseName: string): ReadQuery<Array<ForeignKey>>;

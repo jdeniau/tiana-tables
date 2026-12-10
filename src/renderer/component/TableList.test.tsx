@@ -14,6 +14,7 @@ import { DEFAULT_THEME } from '../../configuration/themes';
 import { testables } from '../../contexts/ConfigurationContext';
 import { ConnectionContext } from '../../contexts/ConnectionContext';
 import { OpenTablesContextProvider } from '../../contexts/OpenTablesContext';
+import { RelationKind } from '../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../sql/engine';
 import TableList from './TableList';
 
@@ -96,7 +97,12 @@ async function render(color?: ConnectionColor): Promise<void> {
                       database="shop"
                       openTables={[]}
                     >
-                      <TableList tableList={['foo', 'bar']} />
+                      <TableList
+                        tableList={[
+                          { name: 'foo', kind: RelationKind.Table },
+                          { name: 'bar', kind: RelationKind.Table },
+                        ]}
+                      />
                     </OpenTablesContextProvider>
                   }
                 />
