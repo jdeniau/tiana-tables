@@ -35,7 +35,10 @@ async function render(setDatabase: (database: string) => void) {
             <DatabaseContext value={{ database: 'app', setDatabase }}>
               <DatabaseListContextProvider databaseList={['app', 'public']}>
                 <TableListContextProvider
-                  tableList={[{ name: 'orders', kind: RelationKind.Table }]}
+                  tableList={[
+                    { name: 'orders', kind: RelationKind.Table },
+                    { name: 'order_totals', kind: RelationKind.View },
+                  ]}
                 >
                   <NavigateModalContainer
                     isNavigateModalOpen
@@ -77,6 +80,22 @@ async function clickItem(name: string): Promise<void> {
 
   await act(async () => item.click());
 }
+
+test('a view is marked by an eye, a table by a grid', async () => {
+  await render(vi.fn());
+
+  expect(
+    [...document.querySelectorAll('li')].map((li) => [
+      li.textContent?.trim(),
+      li.querySelector('[role="img"]')?.getAttribute('aria-label'),
+    ])
+  ).toEqual([
+    ['orders', 'table'],
+    ['order_totals', 'eye'],
+    ['app', 'database'],
+    ['public', 'database'],
+  ]);
+});
 
 test('a table opens its URL', async () => {
   const router = await render(vi.fn());

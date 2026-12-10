@@ -29,13 +29,16 @@ export const Primary: Story = {
       <DatabaseListContextProvider databaseList={['mysql', 'users']}>
         <TableListContextProvider
           tableList={[
-            'departments',
-            'dept_emp',
-            'dept_manager',
-            'employees',
-            'salaries',
-            'titles',
-          ].map((name) => ({ name, kind: RelationKind.Table }))}
+            ...[
+              'departments',
+              'dept_emp',
+              'dept_manager',
+              'employees',
+              'salaries',
+              'titles',
+            ].map((name) => ({ name, kind: RelationKind.Table })),
+            { name: 'current_dept_emp', kind: RelationKind.View },
+          ]}
         >
           <Story />
         </TableListContextProvider>

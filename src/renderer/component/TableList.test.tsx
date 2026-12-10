@@ -101,6 +101,11 @@ async function render(color?: ConnectionColor): Promise<void> {
                         tableList={[
                           { name: 'foo', kind: RelationKind.Table },
                           { name: 'bar', kind: RelationKind.Table },
+                          { name: 'totals', kind: RelationKind.View },
+                          {
+                            name: 'monthly',
+                            kind: RelationKind.MaterializedView,
+                          },
                         ]}
                       />
                     </OpenTablesContextProvider>
@@ -146,5 +151,21 @@ describe('TableList', () => {
     await render({ kind: ConnectionColorKind.Custom, hex: '#123456' });
 
     expect(borderOf('bar')).toBe('3px solid #123456');
+  });
+
+  test('a view ends its row with an eye, a table with its name', async () => {
+    await render();
+
+    expect(
+      [...container.querySelectorAll('a')].map((link) => [
+        link.textContent,
+        link.lastElementChild?.getAttribute('aria-label') ?? null,
+      ])
+    ).toEqual([
+      ['foo', null],
+      ['bar', null],
+      ['totals', 'View'],
+      ['monthly', 'View'],
+    ]);
   });
 });

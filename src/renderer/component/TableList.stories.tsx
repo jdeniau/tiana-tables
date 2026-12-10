@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { expect } from 'storybook/test';
 import connectionDecorator, {
   STORY_CONNECTION,
 } from '../../../.storybook/decorators/connectionDecorator';
@@ -39,6 +40,34 @@ const TABLES = ['foo', 'bar', 'baz'].map((name) => ({
 export const Primary: Story = {
   decorators: [openTablesDecorator([]), reactRouterDecorator],
   args: { tableList: TABLES },
+};
+
+/** a view carries an eye at the end of its row, which a long name gives way to */
+export const WithViews: Story = {
+  decorators: [openTablesDecorator([]), reactRouterDecorator],
+  args: {
+    tableList: [
+      { name: 'article', kind: RelationKind.Table },
+      { name: 'vue_article_publie', kind: RelationKind.View },
+      {
+        name: 'vue_audience_mensuelle_par_categorie',
+        kind: RelationKind.MaterializedView,
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('img', { name: 'View' })).toHaveLength(2);
+
+    const row = canvas.getByRole('link', {
+      name: 'vue_audience_mensuelle_par_categorie View',
+    });
+    const [name, eye] = row.children;
+
+    await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+    await expect(eye.getBoundingClientRect().right).toBeLessThanOrEqual(
+      row.getBoundingClientRect().right
+    );
+  },
 };
 
 /** the route names `bar` */

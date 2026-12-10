@@ -16,6 +16,11 @@ export enum RelationKind {
   Sequence = 'sequence',
 }
 
+/** A view, plain or materialized: its rows are read from other relations. */
+export function isView(kind: RelationKind): boolean {
+  return kind === RelationKind.View || kind === RelationKind.MaterializedView;
+}
+
 /** A table, a view or another relation of a database. */
 export interface Relation {
   name: string;

@@ -417,6 +417,7 @@ const fr: Translation = {
   'table.view.label': 'Vue de la table',
   'tableList.count': '{count, plural, one {# table} other {# tables}}',
   'tableList.navigate': 'Aller à une table…',
+  'tableList.view': 'Vue',
   'tableTabs.close': "Fermer l'onglet",
   'theme.group.dark': 'Sombres',
   'theme.group.light': 'Clairs',
