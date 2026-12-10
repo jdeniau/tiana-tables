@@ -2253,6 +2253,67 @@ describe('setting the selected cells to NULL', () => {
     ]);
   });
 
+  // `SELECT name, id, name AS again, note FROM items`: three cells of the result, two of the table
+  test('a cell of a table shown twice is written once', async () => {
+    window.clipboard = { readText: async () => '', writeText: async () => {} };
+    window.sql = { ...window.sql, updateCell };
+    render(
+      <TableGrid
+        rowsAsArray
+        fields={[
+          tableField('db', 'items', 'name', FieldKind.String),
+          tableField('db', 'items', 'id', FieldKind.Number),
+          {
+            ...tableField('db', 'items', 'name', FieldKind.String),
+            name: 'again',
+          },
+          tableField('db', 'items', 'note', FieldKind.String),
+        ]}
+        result={[['b', 2, 'b', 'n']] as unknown as Array<ResultRow>}
+        tableKeys={{
+          byTable: { items: { primaryKey: ['id'] } },
+          withoutTable: NotEditableReason.UnknownColumn,
+        }}
+        selectionAtom={createAtom<RowSelectionState>({})}
+        onValueUpdated={() => {}}
+      />,
+      [...SCHEMA, { ...SCHEMA[1], name: 'note' }]
+    );
+    const shown = [...container.querySelectorAll('td')].filter((td) =>
+      ['b', 'n'].includes(td.textContent ?? '')
+    );
+
+    expect(shown).toHaveLength(3);
+    act(() => {
+      shown.forEach((cell, index) =>
+        cell.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            detail: 1,
+            ctrlKey: index > 0,
+          })
+        )
+      );
+    });
+
+    await pressDelete();
+
+    expect(confirmation()?.textContent).toContain(
+      'Set these 2 values to NULL?'
+    );
+
+    await act(async () => {
+      [...(confirmation()?.querySelectorAll('button') ?? [])]
+        .find((button) => button.textContent === 'Set to NULL')
+        ?.click();
+    });
+
+    expect(updateCell.mock.calls).toEqual([
+      [expect.objectContaining({ table: 'items', column: 'name' })],
+      [expect.objectContaining({ table: 'items', column: 'note' })],
+    ]);
+  });
+
   test('a cell already NULL is left out of the count and of the writes', async () => {
     renderNullable([
       { id: 1, name: 'a' },

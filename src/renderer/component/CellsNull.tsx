@@ -13,13 +13,24 @@ export function canBeSetNull({ column, noKeyReason }: CellDetail): boolean {
   return editable && column.detail?.nullable === true;
 }
 
-/** The writes that set the cells to NULL, short of those that cannot be or already are. */
+/** The writes that set the cells to NULL, once per cell of a table, short of those that cannot be or already are. */
 export function setNullWrites(
   details: ReadonlyArray<CellDetail>
 ): Array<CellWrite> {
-  return details
-    .filter((detail) => canBeSetNull(detail) && !isNullish(detail.value))
-    .map((detail) => ({ detail, newValue: null, originalValue: detail.value }));
+  // a second write of a cell would find it NULL already: a conflict
+  const byTableCell = Map.groupBy(
+    details.filter(
+      (detail) => canBeSetNull(detail) && !isNullish(detail.value)
+    ),
+    ({ column: { origin }, rowKey }) =>
+      JSON.stringify([origin?.table, origin?.column, rowKey])
+  );
+
+  return [...byTableCell.values()].map(([detail]) => ({
+    detail,
+    newValue: null,
+    originalValue: detail.value,
+  }));
 }
 
 /** Sets the cells to NULL: one at once, several once confirmed through `onAsk`. */
