@@ -1,12 +1,16 @@
 /**
  * @vitest-environment happy-dom
  */
+import { InfiniteQueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_LOCALE } from '../../configuration/locale';
 import { DEFAULT_THEME } from '../../configuration/themes';
 import { Configuration, TableSorting } from '../../configuration/type';
+import { getDialect } from '../../sql/dialect';
 import { DatabaseEngine } from '../../sql/engine';
+import { tableRowsQuery } from '../component/TableLayout/tableRowsQuery';
 import { createQueryClient } from '../queryClient';
+import { queryKeys } from '../queryKeys';
 import { loader } from './connections.$connectionSlug.$databaseName.$tableName';
 
 const params = {
@@ -15,10 +19,7 @@ const params = {
   tableName: 'tableName',
 };
 
-function setStoredFilter(
-  currentFilter: string,
-  sorting?: TableSorting
-): void {
+function setStoredFilter(currentFilter: string, sorting?: TableSorting): void {
   const config: Configuration = {
     version: 1,
     theme: DEFAULT_THEME.name,
@@ -52,6 +53,17 @@ function setStoredFilter(
     setTableFilter: vi.fn(() => Promise.resolve([])),
     setTableSorting: vi.fn(),
   };
+}
+
+/** the rows of the table unfiltered, as the page reads them */
+function shownRowsQuery() {
+  return tableRowsQuery(getDialect(DatabaseEngine.MySQL), 'connectionSlug', {
+    database: 'databaseName',
+    tableName: 'tableName',
+    primaryKeys: ['id'],
+    where: '',
+    sorting: [],
+  });
 }
 
 function loadWith(url: string, queryClient = createQueryClient()) {
@@ -163,6 +175,68 @@ describe('loader', () => {
     await loadWith('http://localhost', queryClient);
 
     expect(window.sql.executeQuery).toHaveBeenCalledTimes(1);
+  });
+
+  test('asks the first page again when the page shows these rows already: the filter applied again', async () => {
+    setStoredFilter('');
+    const queryClient = createQueryClient();
+
+    await loadWith('http://localhost?where=', queryClient);
+    // the page reads the rows, and loaded a second page
+    const page = new InfiniteQueryObserver(queryClient, shownRowsQuery());
+    const unsubscribe = page.subscribe(() => {});
+    await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await page.fetchNextPage();
+    expect(page.getCurrentResult().data?.pages).toHaveLength(2);
+    vi.mocked(window.sql.executeQuery).mockClear();
+
+    await loadWith('http://localhost?where=', queryClient);
+    await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(window.sql.executeQuery).toHaveBeenCalledExactlyOnceWith(
+      'SELECT * FROM `databaseName`.`tableName` ORDER BY `id` LIMIT 100 OFFSET 0;'
+    );
+    unsubscribe();
+  });
+
+  test('marks the labels and counts of the database stale when the page shows these rows already', async () => {
+    setStoredFilter('');
+    const queryClient = createQueryClient();
+    const labelsKey = [
+      ...queryKeys.databaseForeignKeyLabels('connectionSlug', 'databaseName'),
+      'otherTable',
+    ];
+    const countsKey = [
+      ...queryKeys.databaseReferencingCounts('connectionSlug', 'databaseName'),
+      'otherTable',
+    ];
+    queryClient.setQueryData(labelsKey, {});
+    queryClient.setQueryData(countsKey, 0);
+
+    await loadWith('http://localhost?where=', queryClient);
+    const page = new InfiniteQueryObserver(queryClient, shownRowsQuery());
+    const unsubscribe = page.subscribe(() => {});
+
+    await loadWith('http://localhost?where=', queryClient);
+
+    expect(queryClient.getQueryState(labelsKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(countsKey)?.isInvalidated).toBe(true);
+    unsubscribe();
+  });
+
+  test('keeps the labels and counts of a table the page does not show', async () => {
+    setStoredFilter('');
+    const queryClient = createQueryClient();
+    const labelsKey = [
+      ...queryKeys.databaseForeignKeyLabels('connectionSlug', 'databaseName'),
+      'otherTable',
+    ];
+    queryClient.setQueryData(labelsKey, {});
+
+    await loadWith('http://localhost?where=', queryClient);
+    await loadWith('http://localhost?where=', queryClient);
+
+    expect(queryClient.getQueryState(labelsKey)?.isInvalidated).toBe(false);
   });
 
   test('an empty `order` param is a sort removed, and is stored as one', async () => {

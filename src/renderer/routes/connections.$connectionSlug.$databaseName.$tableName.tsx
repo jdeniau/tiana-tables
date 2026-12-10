@@ -1,4 +1,4 @@
-import { QueryClient, noop } from '@tanstack/react-query';
+import { QueryClient, QueryKey, noop } from '@tanstack/react-query';
 import { LoaderFunctionArgs, Params, useLoaderData } from 'react-router';
 import invariant from 'tiny-invariant';
 import {
@@ -10,6 +10,7 @@ import TableLayout from '../component/TableLayout';
 import { tableRowsQuery } from '../component/TableLayout/tableRowsQuery';
 import { readOrderParams } from '../component/TableLayout/tableSearch';
 import { loadDialect } from '../hooks/useDialect';
+import { queryKeys } from '../queryKeys';
 
 interface RouteParams extends LoaderFunctionArgs {
   params: Params<'connectionSlug' | 'databaseName' | 'tableName'>;
@@ -83,18 +84,22 @@ export const loader =
       sorting
     );
 
+    const rowsQuery = tableRowsQuery(dialect, connectionSlug, {
+      database: databaseName,
+      tableName,
+      primaryKeys,
+      where,
+      sorting,
+    });
+
+    // a page observes these rows only when it shows this filter and order already: the user applied it again
+    if (isObserved(queryClient, rowsQuery.queryKey)) {
+      refreshShownTable(queryClient, rowsQuery.queryKey);
+    }
+
     // not awaited, so the page shows its skeleton meanwhile; a table already in the cache sends nothing here
     queryClient
-      .infiniteQuery({
-        ...tableRowsQuery(dialect, connectionSlug, {
-          database: databaseName,
-          tableName,
-          primaryKeys,
-          where,
-          sorting,
-        }),
-        staleTime: 'static',
-      })
+      .infiniteQuery({ ...rowsQuery, staleTime: 'static' })
       .catch(noop);
 
     return {
@@ -106,6 +111,31 @@ export const loader =
       columnWidthByColumn,
     };
   };
+
+function isObserved(queryClient: QueryClient, queryKey: QueryKey): boolean {
+  return (
+    queryClient.getQueryCache().find({ queryKey, exact: true })?.isActive() ??
+    false
+  );
+}
+
+/** asks again the rows of the table shown, from their first page, and the labels and counts its grid shows */
+function refreshShownTable(
+  queryClient: QueryClient,
+  rowsKey: ReturnType<typeof queryKeys.tableRows>
+): void {
+  const [connectionSlug, databaseName] = rowsKey;
+
+  // read from the tables the grid's keys point at, or that point at it: any table of the database
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.databaseForeignKeyLabels(connectionSlug, databaseName),
+  });
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.databaseReferencingCounts(connectionSlug, databaseName),
+  });
+  // a refetch would ask every page loaded again
+  void queryClient.resetQueries({ queryKey: rowsKey, exact: true });
+}
 
 export default function TableNamePage() {
   const {
