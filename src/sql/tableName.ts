@@ -179,7 +179,6 @@ export function tableEntities(
 
 /** a statement holding one of these answers rows that no single table holds */
 const COMBINING_KEYWORDS: ReadonlySet<string> = new Set([
-  'WITH',
   'UNION',
   'INTERSECT',
   'EXCEPT',
@@ -196,8 +195,12 @@ export function holdsSeveralQueries(
     .map((token) => token.text?.toUpperCase() ?? '');
 
   return (
-    words.some((word) => COMBINING_KEYWORDS.has(word)) ||
-    words.filter((word) => word === 'SELECT').length > 1
+    words.some((word, index) =>
+      // a query's `WITH` opens it: `timestamp with time zone` and `WITH ROLLUP` hold none
+      word === 'WITH'
+        ? index === 0 || words[index - 1] === '('
+        : COMBINING_KEYWORDS.has(word)
+    ) || words.filter((word) => word === 'SELECT').length > 1
   );
 }
 

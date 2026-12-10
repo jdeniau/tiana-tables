@@ -264,6 +264,7 @@ describe.each([
     'SELECT id FROM article INTERSECT TABLE auteur',
     'SELECT id FROM article EXCEPT TABLE auteur',
     'SELECT x.id FROM (SELECT id FROM article) x',
+    'SELECT x.id FROM (WITH v AS (TABLE article) TABLE v) x',
     'SELECT id FROM article WHERE auteur_id IN (SELECT id FROM auteur)',
     'SELECT id FROM article WHERE',
   ])('trusts no origin in %s', (sql) => {
@@ -281,6 +282,28 @@ test('countTablesRead counts a table named by a string on SQLite', () => {
     )
   ).toEqual(new Map([['article', 2]]));
 });
+
+test.each([
+  [
+    DatabaseEngine.MySQL,
+    'SELECT auteur_id, COUNT(*) FROM article GROUP BY auteur_id WITH ROLLUP',
+  ],
+  [
+    DatabaseEngine.PostgreSQL,
+    'SELECT id, CAST(publie_le AS timestamp with time zone) FROM article',
+  ],
+  [
+    DatabaseEngine.PostgreSQL,
+    'SELECT a.id, t.n FROM article a, unnest(a.tags) WITH ORDINALITY t(tag, n)',
+  ],
+])(
+  'countTablesRead on %s reads a WITH that opens no query: %s',
+  (engine, sql) => {
+    expect(countTablesRead(sql, engine, 'shop')).toEqual(
+      new Map([['article', 1]])
+    );
+  }
+);
 
 test('countTablesRead counts the tables beside a function', () => {
   expect(
