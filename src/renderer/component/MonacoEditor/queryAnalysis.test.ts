@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { RelationKind } from '../../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../../sql/engine';
 import { QuerySchema, analyzeQuery } from './queryAnalysis';
 
 const SCHEMA: QuerySchema = {
   database: 'db_user',
-  tables: new Set(['users', 'orders', 'my table']),
+  tables: new Map([
+    ['users', RelationKind.Table],
+    ['orders', RelationKind.Table],
+    ['my table', RelationKind.Table],
+  ]),
   columns: new Map([
     ['users', new Set(['id', 'name'])],
     ['orders', new Set(['id', 'user_id'])],

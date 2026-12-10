@@ -6,7 +6,7 @@ import { LanguageIdEnum } from 'monaco-sql-languages';
 import { describe, expect, it } from 'vitest';
 import { ColumnDetailHelper } from '../../../sql/ColumnDetailHelper';
 import { ForeignKeysHelper } from '../../../sql/ForeignKeysHelper';
-import type { ColumnDetail } from '../../../sql/dialect/metadata';
+import { type ColumnDetail, RelationKind } from '../../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../../sql/engine';
 import { HistoryUsage } from '../../../sql/history/HistoryUsage';
 import { Clause } from '../../../sql/history/recordedStatement';
@@ -15,7 +15,10 @@ import { QuerySchema } from './queryAnalysis';
 import { setQueryPrefix } from './queryPrefix';
 import { buildCompletionProvider, validateModel } from './useCompletion';
 
-const TABLE_LIST = ['employee', 'title', 'planning'];
+const TABLE_LIST = ['employee', 'title', 'planning'].map((name) => ({
+  name,
+  kind: RelationKind.Table,
+}));
 
 const FOREIGN_KEYS = new ForeignKeysHelper(
   [
@@ -362,7 +365,11 @@ describe('keywords', () => {
 describe('a query prefix', () => {
   const SCHEMA: QuerySchema = {
     database: 'test_db',
-    tables: new Set(['employee', 'title', 'planning']),
+    tables: new Map([
+      ['employee', RelationKind.Table],
+      ['title', RelationKind.Table],
+      ['planning', RelationKind.Table],
+    ]),
     columns: new Map([
       ['employee', new Set(['id', 'name'])],
       ['title', new Set(['id', 'label'])],
@@ -427,7 +434,7 @@ describe('a query prefix', () => {
 describe('an engine whose grammar is borrowed', () => {
   const SCHEMA: QuerySchema = {
     database: 'main',
-    tables: new Set(['employee']),
+    tables: new Map([['employee', RelationKind.Table]]),
     columns: new Map([['employee', new Set(['id', 'name'])]]),
   };
 

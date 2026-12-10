@@ -2,6 +2,7 @@ import { AttrName } from 'dt-sql-parser/dist/parser/common/entityCollector';
 // type-only imports: this module must not pull the editor into the tests
 import type { IRange } from 'monaco-editor';
 import type { WordRange } from 'monaco-sql-languages';
+import type { RelationKind } from '../../../sql/dialect/metadata';
 import type { DatabaseEngine } from '../../../sql/engine';
 import { type SqlParser, getParser } from '../../../sql/parser';
 import { splitStatements } from '../../../sql/splitStatements';
@@ -26,7 +27,8 @@ interface UnknownColumn {
  */
 export interface QuerySchema {
   readonly database: string | null;
-  readonly tables: ReadonlySet<string>;
+  /** table name -> its kind */
+  readonly tables: ReadonlyMap<string, RelationKind>;
   /** table name -> its column names, lowercased since MySQL ignores their case */
   readonly columns: ReadonlyMap<string, ReadonlySet<string>>;
 }
