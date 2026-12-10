@@ -213,10 +213,11 @@ class ConnectionStack {
   async listTables(databaseName: string): ResultOrError<Array<Relation>> {
     invariant(databaseName, 'Database name is required');
 
+    // no two relations of a database share a name, so no pair compares equal
     return this.#ask(async () =>
       (
         await this.#answer(this.#dialect().metadata.listTables(databaseName))
-      ).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+      ).sort((a, b) => (a.name < b.name ? -1 : 1))
     );
   }
 
