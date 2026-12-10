@@ -9,6 +9,7 @@ import { ThemeProvider } from 'styled-components';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_THEME } from '../../configuration/themes';
 import { NotEditableReason } from '../../sql/columnEditing';
+import { RelationKind } from '../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../sql/engine';
 import type { QueryHistoryContent } from '../../sql/history/recordedStatement';
 import { FieldKind } from '../../sql/resultField';
@@ -145,6 +146,9 @@ describe('action', () => {
       // @ts-expect-error return is OK here, the type is too complex for now
       executeQuery: vi.fn(() => Promise.resolve([[], []])),
       getPrimaryKeyColumns: vi.fn(() => Promise.resolve(['id'])),
+      listTables: vi.fn(() =>
+        Promise.resolve([{ name: 'article', kind: RelationKind.Table }])
+      ),
     };
 
     window.queryHistory = {
@@ -276,6 +280,7 @@ describe('action', () => {
           tableKeys: {
             byTable: { article: { primaryKey: ['id'] } },
             withoutTable: NotEditableReason.UnknownColumn,
+            viewFields: [],
           },
         },
       ],
@@ -284,6 +289,7 @@ describe('action', () => {
       'shop',
       'article'
     );
+    expect(window.sql.listTables).toHaveBeenCalledWith('shop');
   });
 
   test('keeps what the run answered for the next visit of the page', async () => {
@@ -582,6 +588,7 @@ describe('the page', () => {
           tableKeys: {
             byTable: { article: { primaryKey: ['id'] } },
             withoutTable: NotEditableReason.UnknownColumn,
+            viewFields: [],
           },
         },
       ],

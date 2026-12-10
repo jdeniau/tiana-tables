@@ -14,14 +14,19 @@ const field = (table: string, column: string, name = column): ResultField => ({
 /** a statement answering `rows`, as arrays: the page asks for them so */
 function selected(
   fields: Array<ResultField>,
-  rows: Array<Array<unknown>>
+  rows: Array<Array<unknown>>,
+  viewFields: Array<number> = []
 ): StatementOutcome {
   return {
     sql: 'SELECT …',
     result: [rows as Array<unknown> as Array<ResultRow>, fields],
     hasLimit: false,
     durationMs: 1,
-    tableKeys: { byTable: {}, withoutTable: NotEditableReason.UnknownColumn },
+    tableKeys: {
+      byTable: {},
+      withoutTable: NotEditableReason.UnknownColumn,
+      viewFields,
+    },
   };
 }
 
@@ -82,6 +87,39 @@ describe('patchRun', () => {
       [1, 'Le Fil', 'Le Fil', 'presse', 'Le Fil'],
       [2, 'La Chaîne', 'La Chaîne', 'presse', 'La Trame'],
       [1, 'Le Fil', 'Le Fil', 'tissu', 'Le Fil'],
+    ]);
+  });
+
+  // SQLite names `article` as the table of a view's columns: `SELECT v.id, v.titre, a.id, a.titre FROM recent v JOIN article a`
+  test('neither reads the key from a field a view may have answered, nor writes in it', () => {
+    const throughView = selected(
+      [
+        field('article', 'id'),
+        field('article', 'titre'),
+        field('article', 'id'),
+        field('article', 'titre'),
+      ],
+      [
+        [2, 'La Trame', 1, 'Le Fil'],
+        [1, 'Le Fil', 2, 'La Trame'],
+      ],
+      [0, 1]
+    );
+
+    expect(
+      rowsOf(
+        patchRun(
+          { outcomes: [throughView], runId: 'run' },
+          0,
+          'shop',
+          { database: 'shop', table: 'article', column: 'titre' },
+          [{ column: 'id', value: 1 }],
+          'Le Fil rouge'
+        ).outcomes[0]
+      )
+    ).toEqual([
+      [2, 'La Trame', 1, 'Le Fil rouge'],
+      [1, 'Le Fil', 2, 'La Trame'],
     ]);
   });
 

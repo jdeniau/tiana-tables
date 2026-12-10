@@ -383,9 +383,12 @@ function TableGrid<Row extends ResultRow>({
         detail: origin
           ? allColumns.getColumn(origin.table, origin.column)
           : undefined,
-        tableKey: origin
-          ? tableKeys?.byTable[origin.table]
-          : tableKeys && { reason: tableKeys.withoutTable },
+        tableKey:
+          field && tableKeys?.viewFields.includes(fieldIndex)
+            ? { reason: NotEditableReason.IndirectRead }
+            : origin
+              ? tableKeys?.byTable[origin.table]
+              : tableKeys && { reason: tableKeys.withoutTable },
         render: extra?.render as ColumnMeta['render'],
       };
     }
@@ -846,7 +849,12 @@ function cellDetailOf<Row extends ResultRow>(
   const rowByColumn: ResultRow = {};
 
   for (const other of columnsMeta) {
-    if (other.origin && other.origin.table === origin?.table) {
+    if (
+      other.origin &&
+      other.origin.table === origin?.table &&
+      // a column a view may have answered can show another row of the table
+      other.tableKey?.reason !== NotEditableReason.IndirectRead
+    ) {
       rowByColumn[other.origin.column] ??= columnValue(
         row.original,
         other,

@@ -1,7 +1,8 @@
 import { NotEditableReason } from './columnEditing';
+import { type Relation, RelationKind } from './dialect/metadata';
 import type { DatabaseEngine } from './engine';
-import { type ResultField, originIn } from './resultField';
-import { countTablesRead, holdsSeveralQueries } from './tableName';
+import { type ColumnOrigin, type ResultField, originIn } from './resultField';
+import { type StatementReads, holdsSeveralQueries, readsOf } from './tableName';
 
 /** How the cells a result reads from one table reach their row: its primary key, read from the result, or why it cannot be. */
 export type TableKey =
@@ -13,6 +14,8 @@ export interface TableKeys {
   byTable: Record<string, TableKey>;
   /** why a column read from no table of the current database cannot be written */
   withoutTable: NotEditableReason;
+  /** the fields a view may have answered, by position: their origin may name another row than the one read */
+  viewFields: ReadonlyArray<number>;
 }
 
 /** How the cells of a result reach their rows, the primary key asked once per table the statement reads once. */
@@ -21,27 +24,34 @@ export async function tableKeysOf(
   engine: DatabaseEngine,
   fields: ReadonlyArray<ResultField>,
   database: string,
-  primaryKeyColumns: (table: string) => Promise<Array<string>>
+  primaryKeyColumns: (table: string) => Promise<Array<string>>,
+  relations: () => Promise<Array<Relation>>
 ): Promise<TableKeys> {
   const origins = fields.map((field) => originIn(field, database));
-  const tables = new Set(
-    origins.flatMap((origin) => (origin ? [origin.table] : []))
-  );
   // MySQL and PostgreSQL name no table for a column of a `UNION`
   const withoutTable =
     origins.includes(null) && holdsSeveralQueries(sql, engine)
       ? NotEditableReason.IndirectRead
       : NotEditableReason.UnknownColumn;
 
-  if (tables.size === 0) {
-    return { byTable: {}, withoutTable };
+  if (origins.every((origin) => origin === null)) {
+    return { byTable: {}, withoutTable, viewFields: [] };
   }
 
-  const counts = countTablesRead(sql, engine, database);
+  const reads = readsOf(sql, engine, database);
+  const viewFields = reads
+    ? viewFieldsOf(reads, origins, await relations())
+    : [];
+  const trusted = origins.map((origin, index) =>
+    viewFields.includes(index) ? null : origin
+  );
+  const tables = new Set(
+    trusted.flatMap((origin) => (origin ? [origin.table] : []))
+  );
 
   const keyOf = async (table: string): Promise<TableKey> => {
     // SQLite names the table a view reads, which the statement does not
-    const count = counts?.get(table.toLowerCase()) ?? 0;
+    const count = reads?.counts.get(table.toLowerCase()) ?? 0;
 
     if (count === 0) {
       return { reason: NotEditableReason.IndirectRead };
@@ -58,7 +68,7 @@ export async function tableKeysOf(
     }
 
     return primaryKey.every((column) =>
-      origins.some(
+      trusted.some(
         (origin) => origin?.table === table && origin.column === column
       )
     )
@@ -72,5 +82,32 @@ export async function tableKeysOf(
     )
   );
 
-  return { byTable, withoutTable };
+  return { byTable, withoutTable, viewFields };
+}
+
+/**
+ * The fields a view may have answered, by position: those the `SELECT` list ties to a relation that is no table of the database,
+ * and those it ties to none in a statement reading such a relation — MariaDB names the view's alias as their table, SQLite the table the view reads.
+ */
+function viewFieldsOf(
+  { counts, columns, readsElsewhere }: StatementReads,
+  origins: ReadonlyArray<ColumnOrigin | null>,
+  relations: ReadonlyArray<Relation>
+): Array<number> {
+  const tables = new Set(
+    relations
+      .filter(({ kind }) => kind !== RelationKind.View)
+      .map(({ name }) => name.toLowerCase())
+  );
+  const readsTablesOnly =
+    !readsElsewhere && [...counts.keys()].every((name) => tables.has(name));
+  // a `*` stands for several fields, and the list ties none of them then
+  const tied = columns.length === origins.length ? columns : [];
+
+  return origins.flatMap((origin, index) => {
+    const relation = tied[index];
+    const fromTable = relation ? tables.has(relation) : readsTablesOnly;
+
+    return origin && !fromTable ? [index] : [];
+  });
 }

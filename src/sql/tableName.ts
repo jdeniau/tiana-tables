@@ -1,5 +1,8 @@
 import { type EntityContext, EntityContextType } from 'dt-sql-parser';
-import { AttrName } from 'dt-sql-parser/dist/parser/common/entityCollector';
+import {
+  AttrName,
+  type CommonEntityContext,
+} from 'dt-sql-parser/dist/parser/common/entityCollector';
 import type { DatabaseEngine } from './engine';
 import { SQL_RESERVED_KEYWORDS } from './keywords';
 import {
@@ -158,7 +161,14 @@ export function tableEntities(
   parser: SqlParser,
   sql: string
 ): Array<EntityContext> {
-  const tables = collectEntities(parser, sql).filter(
+  return withOwnAliases(collectEntities(parser, sql));
+}
+
+/** The tables among `entities`, each with the alias written after it only. */
+function withOwnAliases(
+  entities: ReadonlyArray<EntityContext>
+): Array<EntityContext> {
+  const tables = entities.filter(
     (entity) => entity.entityContextType === EntityContextType.TABLE
   );
 
@@ -204,16 +214,28 @@ export function holdsSeveralQueries(
   );
 }
 
+/** What a statement reads, its names in lower case. */
+export interface StatementReads {
+  /** how many times it reads each relation of `database`, by its name */
+  counts: Map<string, number>;
+  /**
+   * The relation of `database` each column of its result is read from, in the order of the `SELECT` list:
+   * `null` for a column the list ties to none (a bare column, an expression) or to a relation of another database.
+   */
+  columns: Array<string | null>;
+  /** whether it reads a relation of another database */
+  readsElsewhere: boolean;
+}
+
 /**
- * How many times a statement reads each table of `database`, by its name in lower case,
- * or `null` when a column's origin may name another row than the one its value comes from:
+ * What a statement reads from `database`, or `null` when a column's origin may name another row than the one its value comes from:
  * a statement holding several queries, or one the grammar does not parse.
  */
-export function countTablesRead(
+export function readsOf(
   sql: string,
   engine: DatabaseEngine,
   database: string
-): Map<string, number> | null {
+): StatementReads | null {
   if (holdsSeveralQueries(sql, engine)) {
     return null;
   }
@@ -225,30 +247,60 @@ export function countTablesRead(
     return null;
   }
 
+  const entities = parser.getAllEntities(sql) ?? [];
+  const ofDatabase = (qualifier: string | undefined) =>
+    (qualifier ?? database).toLowerCase() === database.toLowerCase();
   const counts = new Map<string, number>();
+  /** the relation of `database` each alias, or name without an alias, stands for */
+  const byQualifier = new Map<string, string | null>();
 
-  for (const { entityContextType, text } of parser.getAllEntities(sql) ?? []) {
-    if (entityContextType !== EntityContextType.TABLE) {
-      continue;
-    }
-
-    const path = pathOf(parser, text);
+  for (const table of withOwnAliases(entities)) {
+    const path = pathOf(parser, table.text);
 
     // a function, `generate_series(1, 3)`: no column of its rows has an origin
     if (!path) {
       continue;
     }
 
-    const [table, qualifier] = path.toReversed();
+    const [name, qualifier] = path.toReversed().map((n) => n.toLowerCase());
+    const relation = ofDatabase(qualifier) ? name : null;
+    const alias = table[AttrName.alias]?.text;
 
-    if ((qualifier ?? database).toLowerCase() === database.toLowerCase()) {
-      const name = table.toLowerCase();
-
-      counts.set(name, (counts.get(name) ?? 0) + 1);
+    if (relation) {
+      counts.set(relation, (counts.get(relation) ?? 0) + 1);
     }
+
+    byQualifier.set(alias ? unquote(alias).toLowerCase() : name, relation);
   }
 
-  return counts;
+  const selectList =
+    entities.find(
+      (entity): entity is CommonEntityContext =>
+        entity.entityContextType === EntityContextType.QUERY_RESULT
+    )?.columns ?? [];
+  const columns = selectList.map(({ text }) => {
+    // `a.titre`, `a.*` or `shop.article.titre`
+    const [relation, qualifier] = (pathOf(parser, text) ?? [])
+      .slice(0, -1)
+      .toReversed()
+      .map((n) => n.toLowerCase());
+
+    if (relation === undefined) {
+      return null;
+    }
+
+    return qualifier === undefined
+      ? (byQualifier.get(relation) ?? null)
+      : ofDatabase(qualifier)
+        ? relation
+        : null;
+  });
+
+  return {
+    counts,
+    columns,
+    readsElsewhere: [...byQualifier.values()].includes(null),
+  };
 }
 
 /** by the alias of each table, or by `ownName` of its path when it has none */

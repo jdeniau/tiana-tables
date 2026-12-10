@@ -442,7 +442,7 @@ describe('context menu', () => {
           rowsAsArray
           fields={RAW_FIELDS}
           result={[['b', 2, 7]] as unknown as Array<ResultRow>}
-          tableKeys={{ byTable, withoutTable }}
+          tableKeys={{ byTable, withoutTable, viewFields: [] }}
           onValueUpdated={onValueUpdated}
         />,
         SCHEMA
@@ -495,6 +495,41 @@ describe('context menu', () => {
 
       expect(document.querySelector('.ant-modal')?.textContent).toContain(
         'does not read this column straight from its table'
+      );
+    });
+
+    // SQLite names `items` as the table of a view's columns: `SELECT v.name, v.id, i.name, i.id FROM v JOIN items i`
+    test('is read-only when a view may have answered it, and keys no other cell', async () => {
+      window.clipboard = { readText: async () => '', writeText };
+      window.sql = { ...window.sql, updateCell };
+      render(
+        <TableGrid
+          rowsAsArray
+          fields={[...RAW_FIELDS.slice(0, 2), ...RAW_FIELDS.slice(0, 2)]}
+          result={[['v', 9, 'b', 2]] as unknown as Array<ResultRow>}
+          tableKeys={{
+            byTable: { items: { primaryKey: ['id'] } },
+            withoutTable: NotEditableReason.UnknownColumn,
+            viewFields: [0, 1],
+          }}
+          onValueUpdated={() => {}}
+        />,
+        SCHEMA
+      );
+
+      openMenu('v');
+      expect(menuItem('Set to NULL')).toBeUndefined();
+
+      openMenu('b');
+      await choose('Set to NULL');
+
+      expect(updateCell).toHaveBeenCalledWith(
+        expect.objectContaining({
+          table: 'items',
+          column: 'name',
+          primaryKey: [{ column: 'id', value: 2 }],
+          originalValue: 'b',
+        })
       );
     });
   });
@@ -2273,6 +2308,7 @@ describe('setting the selected cells to NULL', () => {
         tableKeys={{
           byTable: { items: { primaryKey: ['id'] } },
           withoutTable: NotEditableReason.UnknownColumn,
+          viewFields: [],
         }}
         selectionAtom={createAtom<RowSelectionState>({})}
         onValueUpdated={() => {}}

@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { DatabaseEngine } from './engine';
 import {
-  countTablesRead,
   extractOuterTableAliases,
   extractTableAliases,
   generateTableAlias,
+  readsOf,
 } from './tableName';
 
 describe('tableName', () => {
@@ -221,7 +221,7 @@ describe.each([DatabaseEngine.MySQL, DatabaseEngine.PostgreSQL])(
 describe.each([
   { engine: DatabaseEngine.MySQL, quote: '`', values: 'VALUES ROW(1)' },
   { engine: DatabaseEngine.PostgreSQL, quote: '"', values: 'VALUES (1)' },
-])('countTablesRead on $engine', ({ engine, quote, values }) => {
+])('readsOf on $engine', ({ engine, quote, values }) => {
   test.each([
     [
       'SELECT a.id, a.titre, au.nom FROM article a JOIN auteur au ON au.id = a.auteur_id',
@@ -254,7 +254,7 @@ describe.each([
     ["SELECT 'union', 'select' FROM article", { article: 1 }],
   ])('%s reads %j', (sql, expected) => {
     expect(
-      Object.fromEntries(countTablesRead(sql, engine, 'shop') ?? [])
+      Object.fromEntries(readsOf(sql, engine, 'shop')?.counts ?? [])
     ).toEqual(expected);
   });
 
@@ -268,18 +268,53 @@ describe.each([
     'SELECT id FROM article WHERE auteur_id IN (SELECT id FROM auteur)',
     'SELECT id FROM article WHERE',
   ])('trusts no origin in %s', (sql) => {
-    expect(countTablesRead(sql, engine, 'shop')).toBeNull();
+    expect(readsOf(sql, engine, 'shop')).toBeNull();
+  });
+
+  test.each([
+    [
+      'SELECT a.id, v.titre AS t, a.*, x, a.id + 1, UPPER(v.titre) FROM article a JOIN vue v ON v.id = a.id',
+      ['article', 'vue', 'article', null, null, null],
+    ],
+    [
+      `SELECT A.id, ${quote}v${quote}.${quote}titre${quote} FROM Article A JOIN vue v ON v.id = A.id`,
+      ['article', 'vue'],
+    ],
+    [
+      'SELECT article.id, shop.vue.titre FROM article JOIN shop.vue ON vue.id = article.id',
+      ['article', 'vue'],
+    ],
+  ])('%s ties its columns to %j', (sql, columns) => {
+    expect(readsOf(sql, engine, 'shop')).toEqual({
+      counts: expect.any(Map),
+      columns,
+      readsElsewhere: false,
+    });
+  });
+
+  test('ties no column to a relation of another database', () => {
+    expect(
+      readsOf(
+        'SELECT a.id, o.titre, other.t.x FROM article a JOIN other.vue o ON o.id = a.id JOIN other.t ON t.id = a.id',
+        engine,
+        'shop'
+      )
+    ).toEqual({
+      counts: new Map([['article', 1]]),
+      columns: ['article', null, null],
+      readsElsewhere: true,
+    });
   });
 });
 
 // SQLite reads a string as a name where a name is expected
-test('countTablesRead counts a table named by a string on SQLite', () => {
+test('readsOf counts a table named by a string on SQLite', () => {
   expect(
-    countTablesRead(
+    readsOf(
       "SELECT a.id, b.titre FROM article a JOIN 'article' b ON b.id = a.parent_id",
       DatabaseEngine.SQLite,
       'main'
-    )
+    )?.counts
   ).toEqual(new Map([['article', 2]]));
 });
 
@@ -296,21 +331,18 @@ test.each([
     DatabaseEngine.PostgreSQL,
     'SELECT a.id, t.n FROM article a, unnest(a.tags) WITH ORDINALITY t(tag, n)',
   ],
-])(
-  'countTablesRead on %s reads a WITH that opens no query: %s',
-  (engine, sql) => {
-    expect(countTablesRead(sql, engine, 'shop')).toEqual(
-      new Map([['article', 1]])
-    );
-  }
-);
+])('readsOf on %s reads a WITH that opens no query: %s', (engine, sql) => {
+  expect(readsOf(sql, engine, 'shop')?.counts).toEqual(
+    new Map([['article', 1]])
+  );
+});
 
-test('countTablesRead counts the tables beside a function', () => {
+test('readsOf counts the tables beside a function', () => {
   expect(
-    countTablesRead(
+    readsOf(
       'SELECT a.id, g FROM article a, generate_series(1, 3) g',
       DatabaseEngine.PostgreSQL,
       'public'
-    )
+    )?.counts
   ).toEqual(new Map([['article', 1]]));
 });

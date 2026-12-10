@@ -31,7 +31,10 @@ export function patchRun(
     fields.flatMap((field, index) => {
       const read = originIn(field, database);
 
-      return read?.table === origin.table && read.column === column
+      // a field a view may have answered can show another row of the table
+      return read?.table === origin.table &&
+        read.column === column &&
+        !outcome.tableKeys.viewFields.includes(index)
         ? [index]
         : [];
     });

@@ -105,8 +105,14 @@ async function runStatement(
     result,
     hasLimit: hasLimitClause(sql, engine),
     durationMs,
-    tableKeys: await tableKeysOf(sql, engine, result[1], database, (table) =>
-      window.sql.getPrimaryKeyColumns(database, table)
+    tableKeys: await tableKeysOf(
+      sql,
+      engine,
+      result[1],
+      database,
+      (table) => window.sql.getPrimaryKeyColumns(database, table),
+      // asked at each run: a statement of the run may have created a view
+      () => window.sql.listTables(database)
     ),
   };
 }

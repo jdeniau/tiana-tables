@@ -43,6 +43,7 @@ const ERROR: SqlError = {
 const NO_TABLE_KEYS = {
   byTable: {},
   withoutTable: NotEditableReason.UnknownColumn,
+  viewFields: [],
 };
 
 const SELECT: StatementOutcome = {
@@ -241,6 +242,7 @@ const BY_TAG: StatementOutcome = {
       tag: { reason: NotEditableReason.KeyNotInResult },
     },
     withoutTable: NotEditableReason.UnknownColumn,
+    viewFields: [],
   },
 };
 

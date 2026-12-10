@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { NotEditableReason } from './columnEditing';
+import { RelationKind } from './dialect/metadata';
 import { DatabaseEngine } from './engine';
 import { FieldKind, type ResultField } from './resultField';
 import { tableField } from './resultField.testing';
@@ -11,6 +12,15 @@ const PRIMARY_KEYS: Record<string, Array<string>> = {
   article_tag: ['article_id', 'tag_id'],
   journal: [],
 };
+
+/** the relations of `shop`: `recent` is a view of `article` */
+const RELATIONS = [
+  ...Object.keys(PRIMARY_KEYS).map((name) => ({
+    name,
+    kind: RelationKind.Table,
+  })),
+  { name: 'recent', kind: RelationKind.View },
+];
 
 /** the keys of `fields`, read in the database `shop`, and the tables whose primary key was asked */
 async function keysOf(
@@ -24,7 +34,8 @@ async function keysOf(
     engine,
     fields,
     'shop',
-    primaryKeyColumns
+    primaryKeyColumns,
+    async () => RELATIONS
   );
 
   return { keys, asked: primaryKeyColumns.mock.calls.map(([table]) => table) };
@@ -51,6 +62,7 @@ describe('tableKeysOf', () => {
           auteur: { primaryKey: ['id'] },
         },
         withoutTable: NotEditableReason.UnknownColumn,
+        viewFields: [],
       },
       asked: ['article', 'auteur'],
     });
@@ -82,11 +94,6 @@ describe('tableKeysOf', () => {
       NotEditableReason.TableReadTwice,
     ],
     [
-      'a table read through a view',
-      'SELECT id, titre FROM recent',
-      NotEditableReason.IndirectRead,
-    ],
-    [
       'a set operation',
       'SELECT id, titre FROM article UNION TABLE recent',
       NotEditableReason.IndirectRead,
@@ -108,9 +115,111 @@ describe('tableKeysOf', () => {
         { name: 'count(*)', origin: null, kind: FieldKind.Number },
       ])
     ).resolves.toEqual({
-      keys: { byTable: {}, withoutTable: NotEditableReason.UnknownColumn },
+      keys: {
+        byTable: {},
+        withoutTable: NotEditableReason.UnknownColumn,
+        viewFields: [],
+      },
       asked: [],
     });
+  });
+
+  // the origins of a view's columns, as each engine names them
+  describe('a view', () => {
+    test("refuses the columns SQLite names after the view's table", async () => {
+      const { keys, asked } = await keysOf(
+        'SELECT id, titre FROM recent',
+        [field('article', 'id'), field('article', 'titre')],
+        DatabaseEngine.SQLite
+      );
+
+      expect(keys).toMatchObject({ byTable: {}, viewFields: [0, 1] });
+      expect(asked).toEqual([]);
+    });
+
+    test('keeps its table editable beside it, keyed on the columns the table answers', async () => {
+      const { keys } = await keysOf(
+        'SELECT a.id, a.titre, v.titre FROM article a JOIN recent v ON v.id = a.id',
+        [
+          field('article', 'id'),
+          field('article', 'titre'),
+          field('article', 'titre'),
+        ],
+        DatabaseEngine.SQLite
+      );
+
+      expect(keys).toMatchObject({
+        byTable: { article: { primaryKey: ['id'] } },
+        viewFields: [2],
+      });
+    });
+
+    test('never reads the key of the table from a column of the view', async () => {
+      const { keys } = await keysOf(
+        'SELECT v.id, a.titre FROM recent v JOIN article a ON a.id = v.id',
+        [field('article', 'id'), field('article', 'titre')],
+        DatabaseEngine.SQLite
+      );
+
+      expect(keys).toMatchObject({
+        byTable: { article: { reason: NotEditableReason.KeyNotInResult } },
+        viewFields: [0],
+      });
+    });
+
+    // MariaDB names the view's alias as the table of its columns
+    test('refuses its columns under the alias of a table', async () => {
+      const { keys } = await keysOf(
+        'SELECT a.id, article.titre FROM article a JOIN recent article ON article.id = a.id',
+        [field('article', 'id'), field('article', 'titre')]
+      );
+
+      expect(keys).toMatchObject({
+        byTable: { article: { primaryKey: ['id'] } },
+        viewFields: [1],
+      });
+    });
+
+    test('refuses every column the SELECT list does not tie, once a view is read', async () => {
+      // `a.*` stands for two fields: the list's positions no longer match theirs
+      const { keys } = await keysOf(
+        'SELECT a.*, v.titre FROM article a JOIN recent v ON v.id = a.id',
+        [
+          field('article', 'id'),
+          field('article', 'titre'),
+          field('article', 'titre'),
+        ],
+        DatabaseEngine.SQLite
+      );
+
+      expect(keys.viewFields).toEqual([0, 1, 2]);
+    });
+  });
+
+  test('trusts every column of a statement reading tables only', async () => {
+    const { keys } = await keysOf('SELECT * FROM article', [
+      field('article', 'id'),
+      field('article', 'titre'),
+    ]);
+
+    expect(keys).toMatchObject({
+      byTable: { article: { primaryKey: ['id'] } },
+      viewFields: [],
+    });
+  });
+
+  // a relation of another database may be a view, whose kind the app does not hold
+  test('refuses the columns it does not tie in a statement reading another database', async () => {
+    const { keys } = await keysOf(
+      'SELECT * FROM article a JOIN other.t o ON o.id = a.id',
+      [
+        field('article', 'id'),
+        field('article', 'titre'),
+        tableField('other', 't', 'id', FieldKind.Number),
+      ]
+    );
+
+    expect(keys.viewFields).toEqual([0, 1]);
   });
 
   // MySQL and PostgreSQL name no table for the columns of a `UNION`
