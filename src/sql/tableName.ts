@@ -5,6 +5,7 @@ import { SQL_RESERVED_KEYWORDS } from './keywords';
 import {
   CODE_CHANNEL,
   type SqlParser,
+  codeTokens,
   collectEntities,
   getParser,
 } from './parser';
@@ -76,6 +77,23 @@ type TableName = string;
 /** `` `t1` `` and `"t1"` both name the table `t1` */
 export function unquote(name: string): string {
   return name.replace(/^[`"[]|[`"\]]$/g, '');
+}
+
+/**
+ * The names of a path, unquoted, as the lexer splits it: `shop . "Article"` is `shop`, `Article`,
+ * and SQLite's `'article'` is `article`; `null` for any other text.
+ */
+function pathOf(parser: SqlParser, text: string): Array<string> | null {
+  const tokens = codeTokens(parser, text);
+  const isPath =
+    tokens.length % 2 === 1 &&
+    tokens.every((token, index) => (index % 2 === 1) === (token.text === '.'));
+
+  return isPath
+    ? tokens
+        .filter((_token, index) => index % 2 === 0)
+        .map((name) => unquote(name.text?.replace(/^'|'$/g, '') ?? ''))
+    : null;
 }
 
 /** `db1.t1` and `` `t1` `` both refer to the table `t1` */
@@ -207,12 +225,20 @@ export function countTablesRead(
   const counts = new Map<string, number>();
 
   for (const { entityContextType, text } of parser.getAllEntities(sql) ?? []) {
-    const [table, qualifier] = text.split('.').reverse().map(unquote);
+    if (entityContextType !== EntityContextType.TABLE) {
+      continue;
+    }
 
-    if (
-      entityContextType === EntityContextType.TABLE &&
-      (qualifier ?? database).toLowerCase() === database.toLowerCase()
-    ) {
+    const path = pathOf(parser, text);
+
+    // a function, `generate_series(1, 3)`: no column of its rows has an origin
+    if (!path) {
+      continue;
+    }
+
+    const [table, qualifier] = path.toReversed();
+
+    if ((qualifier ?? database).toLowerCase() === database.toLowerCase()) {
       const name = table.toLowerCase();
 
       counts.set(name, (counts.get(name) ?? 0) + 1);

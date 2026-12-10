@@ -238,6 +238,18 @@ describe.each([
       { article: 1 },
     ],
     ['SELECT id FROM other.article', {}],
+    // a qualified name is read by the lexer: spaces, a line break or a comment around its dot
+    [
+      'SELECT a.id, b.titre FROM article a JOIN shop . article b ON b.id = a.parent_id',
+      { article: 2 },
+    ],
+    [
+      `SELECT id FROM ${quote}shop${quote} . ${quote}article${quote}`,
+      { article: 1 },
+    ],
+    ['SELECT id FROM shop\n.article', { article: 1 }],
+    ['SELECT id FROM shop./* c */article', { article: 1 }],
+    ['SELECT id FROM other . article', {}],
     ['SELECT Article.id FROM Article', { article: 1 }],
     ["SELECT 'union', 'select' FROM article", { article: 1 }],
   ])('%s reads %j', (sql, expected) => {
@@ -257,4 +269,25 @@ describe.each([
   ])('trusts no origin in %s', (sql) => {
     expect(countTablesRead(sql, engine, 'shop')).toBeNull();
   });
+});
+
+// SQLite reads a string as a name where a name is expected
+test('countTablesRead counts a table named by a string on SQLite', () => {
+  expect(
+    countTablesRead(
+      "SELECT a.id, b.titre FROM article a JOIN 'article' b ON b.id = a.parent_id",
+      DatabaseEngine.SQLite,
+      'main'
+    )
+  ).toEqual(new Map([['article', 2]]));
+});
+
+test('countTablesRead counts the tables beside a function', () => {
+  expect(
+    countTablesRead(
+      'SELECT a.id, g FROM article a, generate_series(1, 3) g',
+      DatabaseEngine.PostgreSQL,
+      'public'
+    )
+  ).toEqual(new Map([['article', 1]]));
 });
