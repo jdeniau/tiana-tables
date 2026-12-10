@@ -7,7 +7,7 @@ import { FieldKind, ResultField } from './resultField';
 
 /**
  * The same nine columns whatever the table, with the kinds MySQL announced for them.
- * No `table`, so the grid never looks links up in a user table named like the catalogue.
+ * No `origin`, so the grid never looks links up in a user table named like the catalogue.
  */
 const TABLE_STRUCTURE_FIELDS: Array<ResultField> = [
   { name: 'Column', origin: null, kind: FieldKind.String },
