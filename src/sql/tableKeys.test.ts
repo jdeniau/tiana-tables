@@ -208,8 +208,7 @@ describe('tableKeysOf', () => {
     });
   });
 
-  // a relation of another database may be a view, whose kind the app does not hold
-  test('refuses the columns it does not tie in a statement reading another database', async () => {
+  test("trusts every column of its tables beside another database's", async () => {
     const { keys } = await keysOf(
       'SELECT * FROM article a JOIN other.t o ON o.id = a.id',
       [
@@ -219,8 +218,39 @@ describe('tableKeysOf', () => {
       ]
     );
 
-    expect(keys.viewFields).toEqual([0, 1]);
+    expect(keys).toMatchObject({
+      byTable: { article: { primaryKey: ['id'] } },
+      viewFields: [],
+    });
   });
+
+  // MariaDB names the alias of a view as the table of its columns, SQLite the table a `temp` view reads
+  test.each([
+    [
+      DatabaseEngine.MySQL,
+      'SELECT * FROM article a JOIN other.recent article ON article.id = a.id',
+    ],
+    [
+      DatabaseEngine.SQLite,
+      'SELECT * FROM article a JOIN temp.recent r ON r.id = a.id',
+    ],
+  ])(
+    'refuses the columns it does not tie on %s once another database may pose as its own: %s',
+    async (engine, sql) => {
+      const { keys } = await keysOf(
+        sql,
+        [
+          field('article', 'id'),
+          field('article', 'titre'),
+          field('article', 'id'),
+          field('article', 'titre'),
+        ],
+        engine
+      );
+
+      expect(keys.viewFields).toEqual([0, 1, 2, 3]);
+    }
+  );
 
   // MySQL and PostgreSQL name no table for the columns of a `UNION`
   test('refuses a column of no table for the queries its statement holds', async () => {

@@ -34,6 +34,8 @@ export const sqliteDialect: Dialect = {
   // `main` is the only database listed, and the user's own file
   isSystemDatabase: () => false,
 
+  databasesViewingOthers: new Set(['temp']),
+
   metadata: sqliteMetadata,
 
   guardedUpdate: sqliteGuardedUpdate,

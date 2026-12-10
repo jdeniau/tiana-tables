@@ -87,10 +87,10 @@ export async function tableKeysOf(
 
 /**
  * The fields a view may have answered, by position: those the `SELECT` list ties to a relation that is no table of the database,
- * and those it ties to none in a statement reading such a relation — MariaDB names the view's alias as their table, SQLite the table the view reads.
+ * and those it ties to none in a statement reading such a relation, or one of another database posing as its own — MariaDB names the view's alias as their table, SQLite the table the view reads.
  */
 function viewFieldsOf(
-  { counts, columns, readsElsewhere }: StatementReads,
+  { counts, columns, readsElsewhereAsOwn }: StatementReads,
   origins: ReadonlyArray<ColumnOrigin | null>,
   relations: ReadonlyArray<Relation>
 ): Array<number> {
@@ -100,7 +100,8 @@ function viewFieldsOf(
       .map(({ name }) => name.toLowerCase())
   );
   const readsTablesOnly =
-    !readsElsewhere && [...counts.keys()].every((name) => tables.has(name));
+    !readsElsewhereAsOwn &&
+    [...counts.keys()].every((name) => tables.has(name));
   // a `*` stands for several fields, and the list ties none of them then
   const tied = columns.length === origins.length ? columns : [];
 

@@ -288,7 +288,7 @@ describe.each([
     expect(readsOf(sql, engine, 'shop')).toEqual({
       counts: expect.any(Map),
       columns,
-      readsElsewhere: false,
+      readsElsewhereAsOwn: false,
     });
   });
 
@@ -302,9 +302,28 @@ describe.each([
     ).toEqual({
       counts: new Map([['article', 1]]),
       columns: ['article', null, null],
-      readsElsewhere: true,
+      readsElsewhereAsOwn: false,
     });
   });
+
+  // MariaDB names the alias of a view as the table of its columns
+  test.each([
+    'SELECT * FROM article a JOIN other.vue article ON article.id = a.id',
+    'SELECT * FROM other.vue article JOIN article a ON article.id = a.id',
+    'SELECT * FROM article a JOIN other.article ON other.article.id = a.id',
+  ])('reads another database under the name of its own in %s', (sql) => {
+    expect(readsOf(sql, engine, 'shop')?.readsElsewhereAsOwn).toBe(true);
+  });
+});
+
+test.each([
+  ['SELECT * FROM article a JOIN temp.recent r ON r.id = a.id', true],
+  ['SELECT * FROM article a JOIN TEMP.recent r ON r.id = a.id', true],
+  ['SELECT * FROM article a JOIN aux.t o ON o.id = a.id', false],
+])('readsOf on SQLite reads %s as its own: %s', (sql, asOwn) => {
+  expect(readsOf(sql, DatabaseEngine.SQLite, 'main')?.readsElsewhereAsOwn).toBe(
+    asOwn
+  );
 });
 
 // SQLite reads a string as a name where a name is expected

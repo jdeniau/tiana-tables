@@ -3,6 +3,7 @@ import {
   AttrName,
   type CommonEntityContext,
 } from 'dt-sql-parser/dist/parser/common/entityCollector';
+import { getDialect } from './dialect';
 import type { DatabaseEngine } from './engine';
 import { SQL_RESERVED_KEYWORDS } from './keywords';
 import {
@@ -223,8 +224,11 @@ export interface StatementReads {
    * `null` for a column the list ties to none (a bare column, an expression) or to a relation of another database.
    */
   columns: Array<string | null>;
-  /** whether it reads a relation of another database */
-  readsElsewhere: boolean;
+  /**
+   * Whether it reads a relation of another database whose columns may name one of `database` as their origin:
+   * one under the name of a relation it reads, MariaDB naming a view's alias, or one of SQLite's `temp`, whose views read `main`.
+   */
+  readsElsewhereAsOwn: boolean;
 }
 
 /**
@@ -253,6 +257,7 @@ export function readsOf(
   const counts = new Map<string, number>();
   /** the relation of `database` each alias, or name without an alias, stands for */
   const byQualifier = new Map<string, string | null>();
+  const otherDatabases = new Set<string>();
 
   for (const table of withOwnAliases(entities)) {
     const path = pathOf(parser, table.text);
@@ -268,6 +273,8 @@ export function readsOf(
 
     if (relation) {
       counts.set(relation, (counts.get(relation) ?? 0) + 1);
+    } else if (qualifier) {
+      otherDatabases.add(qualifier);
     }
 
     byQualifier.set(alias ? unquote(alias).toLowerCase() : name, relation);
@@ -299,7 +306,11 @@ export function readsOf(
   return {
     counts,
     columns,
-    readsElsewhere: [...byQualifier.values()].includes(null),
+    readsElsewhereAsOwn:
+      [...byQualifier].some(
+        ([qualifier, relation]) => relation === null && counts.has(qualifier)
+      ) ||
+      !otherDatabases.isDisjointFrom(getDialect(engine).databasesViewingOthers),
   };
 }
 
