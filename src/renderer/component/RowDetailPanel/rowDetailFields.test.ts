@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { FieldKind, type ResultField } from '../../../sql/resultField';
+import { tableField } from '../../../sql/resultField.testing';
 import type { ResultRow } from '../../../sql/types';
 import {
   filterRowDetailFields,
@@ -7,11 +8,8 @@ import {
   rowKeyText,
 } from './rowDetailFields';
 
-const field = (name: string, kind: FieldKind): ResultField => ({
-  name,
-  kind,
-  table: 'article',
-});
+const field = (name: string, kind: FieldKind): ResultField =>
+  tableField('shop', 'article', name, kind);
 
 const FIELDS: Array<ResultField> = [
   field('title', FieldKind.String),
@@ -35,7 +33,7 @@ const AUTHOR_LABELS = new Map([
 describe('rowDetailFields', () => {
   test('leads with the key, and keeps each field at its position in the result', () => {
     expect(
-      rowDetailFields(ROW, FIELDS, ['id'], false).map(
+      rowDetailFields(ROW, FIELDS, 'shop', ['id'], false).map(
         ({ field, fieldIndex }) => [field.name, fieldIndex]
       )
     ).toEqual([
@@ -54,7 +52,9 @@ describe('rowDetailFields', () => {
     const row = [1, 2] as unknown as ResultRow;
 
     expect(
-      rowDetailFields(row, fields, undefined, true).map(({ value }) => value)
+      rowDetailFields(row, fields, 'shop', undefined, true).map(
+        ({ value }) => value
+      )
     ).toEqual([1, 2]);
   });
 
@@ -63,6 +63,7 @@ describe('rowDetailFields', () => {
       rowDetailFields(
         { ...ROW, author_id: 4 },
         [field('author_id', FieldKind.Number), ...FIELDS],
+        'shop',
         ['id'],
         false,
         AUTHOR_LABELS
@@ -88,21 +89,43 @@ describe('rowDetailFields', () => {
     ]);
 
     expect(
-      rowDetailFields(row, fields, undefined, true, labels).map(
+      rowDetailFields(row, fields, 'shop', undefined, true, labels).map(
         ({ label }) => label
       )
     ).toEqual([undefined, 'Author 5', undefined]);
   });
 
+  // `SELECT id AS article, archive.article.id, 1 AS n FROM article, archive.article`
+  test('gives a field the column it is read from, only in a table of the database', () => {
+    const fields = [
+      { ...field('id', FieldKind.Number), name: 'article' },
+      tableField('archive', 'article', 'id', FieldKind.Number),
+      { name: 'n', kind: FieldKind.Number, origin: null },
+    ];
+    const row = [12, 3, 1] as unknown as ResultRow;
+
+    expect(
+      rowDetailFields(row, fields, 'shop', undefined, true).map(
+        ({ origin }) => origin
+      )
+    ).toEqual([
+      { database: 'shop', table: 'article', column: 'id' },
+      null,
+      null,
+    ]);
+  });
+
   test('gives the text the detail modal shows', () => {
     expect(
-      rowDetailFields(ROW, FIELDS, undefined, false).map(({ text }) => text)
+      rowDetailFields(ROW, FIELDS, 'shop', undefined, false).map(
+        ({ text }) => text
+      )
     ).toEqual(['Tramway', '12', '', '{\n  "a": 1\n}']);
   });
 });
 
 describe('filterRowDetailFields', () => {
-  const all = rowDetailFields(ROW, FIELDS, undefined, false);
+  const all = rowDetailFields(ROW, FIELDS, 'shop', undefined, false);
   const names = (query: string) =>
     filterRowDetailFields(all, query).map(({ field }) => field.name);
 
@@ -123,6 +146,7 @@ describe('filterRowDetailFields', () => {
     const labelled = rowDetailFields(
       { ...ROW, author_id: 4 },
       [...FIELDS, field('author_id', FieldKind.Number)],
+      'shop',
       undefined,
       false,
       AUTHOR_LABELS

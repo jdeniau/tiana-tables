@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import { ForeignKeysHelper } from '../../sql/ForeignKeysHelper';
 import { getDialect } from '../../sql/dialect';
 import { DatabaseEngine } from '../../sql/engine';
-import { FieldKind } from '../../sql/resultField';
 import {
   type ReferencingRowsReader,
   referencedFields,
@@ -119,11 +118,8 @@ describe('referencedFields', () => {
   const rowsOf: ReferencingRowsReader = (keys, valueOf) =>
     referencingRowsOf(mysql, 'le-fil', keys, valueOf);
 
-  const field = (table: string | null, name: string) => ({
-    name,
-    table,
-    kind: FieldKind.Number,
-  });
+  const origin = (table: string | null, column: string) =>
+    table === null ? null : { database: 'tiana_dev', table, column };
 
   /** each field's table and value, with the tables and values its keys count */
   const summary = (referenced: ReturnType<typeof referencedFields>) =>
@@ -139,9 +135,9 @@ describe('referencedFields', () => {
     expect(
       summary(
         referencedFields(rowsOf, foreignKeys, [
-          { field: field('article', 'id'), value: 132 },
-          { field: field('auteur', 'id'), value: 4 },
-          { field: field(null, 'id'), value: 1 },
+          { origin: origin('article', 'id'), value: 132 },
+          { origin: origin('auteur', 'id'), value: 4 },
+          { origin: origin(null, 'id'), value: 1 },
         ])
       )
     ).toEqual(['article 132: commentaire 132', 'auteur 4: article 4']);
@@ -152,8 +148,8 @@ describe('referencedFields', () => {
     expect(
       summary(
         referencedFields(rowsOf, foreignKeys, [
-          { field: field('categorie', 'id'), value: 1 },
-          { field: field('categorie', 'id'), value: 2 },
+          { origin: origin('categorie', 'id'), value: 1 },
+          { origin: origin('categorie', 'id'), value: 2 },
         ])
       )
     ).toEqual([
@@ -167,8 +163,8 @@ describe('referencedFields', () => {
     expect(
       summary(
         referencedFields(rowsOf, foreignKeys, [
-          { field: field('auteur', 'id'), value: 4 },
-          { field: field('auteur', 'id'), value: 4 },
+          { origin: origin('auteur', 'id'), value: 4 },
+          { origin: origin('auteur', 'id'), value: 4 },
         ])
       )
     ).toEqual(['auteur 4: article 4']);
@@ -178,8 +174,8 @@ describe('referencedFields', () => {
   test('gives a field its position among those given, whatever was left out before it', () => {
     expect(
       referencedFields(rowsOf, foreignKeys, [
-        { field: field(null, 'n'), value: 1 },
-        { field: field('auteur', 'id'), value: 4 },
+        { origin: origin(null, 'n'), value: 1 },
+        { origin: origin('auteur', 'id'), value: 4 },
       ]).map(({ position }) => position)
     ).toEqual([1]);
   });
@@ -188,7 +184,7 @@ describe('referencedFields', () => {
   test('offers no key whose column the row lacks', () => {
     expect(
       referencedFields(rowsOf, foreignKeys, [
-        { field: field('auteur', 'nom'), value: 'Laurent' },
+        { origin: origin('auteur', 'nom'), value: 'Laurent' },
       ])
     ).toEqual([]);
   });

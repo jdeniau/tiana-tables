@@ -2,18 +2,19 @@ import type { Duplex } from 'node:stream';
 import log from 'electron-log';
 import pg from 'pg';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import type { Driver, DriverConnection, ServerConnectionParams } from '..';
 import { NetworkErrorCode } from '../../../networkErrorCode';
-import type { ResultField } from '../../resultField';
+import type { ColumnOrigin, ResultField } from '../../resultField';
 import { asSqlError } from '../../sqlError';
 import { SslMode } from '../../sslMode';
 import type { QueryReturnType, ResultRow, SqlBoundValue } from '../../types';
+import { type CatalogColumn, columnOrigins } from './columnOrigins';
 import { toFieldKind } from './fieldKind';
 import { toPositional } from './namedPlaceholders';
-import { relationNames } from './relationNames';
 
-/** The three fields read of a `pg` column, of the seven it ships. */
-type PostgresField = Pick<pg.FieldDef, 'name' | 'tableID' | 'dataTypeID'>;
+/** The two fields read here of a `pg` column, of the seven it ships: `columnOrigins` reads its two numbers. */
+type PostgresField = Pick<pg.FieldDef, 'name' | 'dataTypeID'>;
 
 /**
  * What `pg` answered, in the shape the app reads.
@@ -32,17 +33,35 @@ function toQueryReturn(result: pg.QueryResult): QueryReturnType {
   return { affectedRows: result.rowCount ?? 0, insertId: null };
 }
 
-/** The columns of a result, as the renderer reads them, each table named from its OID. */
+/** The columns of a result, as the renderer reads them, each with the origin of its rank. */
 function toResultFields(
   fields: Array<PostgresField>,
-  tables: ReadonlyMap<number, string | null>
+  origins: ReadonlyArray<ColumnOrigin | null>
 ): Array<ResultField> {
-  return fields.map((field) => ({
+  return fields.map((field, index) => ({
     name: field.name,
-    table: tables.get(field.tableID) ?? null,
+    origin: origins[index],
     kind: toFieldKind(field.dataTypeID),
   }));
 }
+
+/** Each column asked, with the names the catalog gives its schema, its relation and itself. */
+const CATALOG_COLUMNS_SQL =
+  'SELECT a.attrelid, a.attnum, n.nspname, c.relname, a.attname ' +
+  'FROM unnest($1::oid[], $2::int2[]) AS k (relid, num) ' +
+  'JOIN pg_catalog.pg_attribute a ON a.attrelid = k.relid AND a.attnum = k.num ' +
+  'JOIN pg_catalog.pg_class c ON c.oid = a.attrelid ' +
+  'JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace';
+
+const catalogColumnsSchema: z.ZodType<Array<CatalogColumn>> = z.array(
+  z.object({
+    attrelid: z.number(),
+    attnum: z.number(),
+    nspname: z.string(),
+    relname: z.string(),
+    attname: z.string(),
+  })
+);
 
 /** A statement the server refused carries a SQLSTATE `code`, and `pg` builds it as a `DatabaseError`. */
 function asServerError(error: unknown): unknown {
@@ -149,13 +168,16 @@ export const postgresDriver: Driver<ServerConnectionParams> = {
 
     client.on('end', options.onClosed);
 
-    const tablesOf = relationNames(async (oids) => {
+    const originsOf = columnOrigins(async (columns) => {
       const { rows } = await client.query({
-        text: 'SELECT oid, relname FROM pg_catalog.pg_class WHERE oid = ANY ($1)',
-        values: [oids],
+        text: CATALOG_COLUMNS_SQL,
+        values: [
+          columns.map(({ tableID }) => tableID),
+          columns.map(({ columnID }) => columnID),
+        ],
       });
 
-      return rows;
+      return catalogColumnsSchema.parse(rows);
     });
 
     client.on('error', (error) => {
@@ -188,11 +210,12 @@ export const postgresDriver: Driver<ServerConnectionParams> = {
 
         const run = async (): ReturnType<DriverConnection['query']> => {
           const result = await client.query(config);
-          const tables = await tablesOf(
-            result.fields.map((field) => field.tableID)
-          );
+          const origins = await originsOf(result.fields, result.command);
 
-          return [toQueryReturn(result), toResultFields(result.fields, tables)];
+          return [
+            toQueryReturn(result),
+            toResultFields(result.fields, origins),
+          ];
         };
 
         try {

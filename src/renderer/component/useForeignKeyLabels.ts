@@ -13,7 +13,7 @@ import { useConnectionContext } from '../../contexts/ConnectionContext';
 import { useDatabaseContext } from '../../contexts/DatabaseContext';
 import { useDateDisplay } from '../../contexts/DateDisplayContext';
 import { useForeignKeysContext } from '../../contexts/ForeignKeysContext';
-import type { ResultField } from '../../sql/resultField';
+import { type ResultField, originIn } from '../../sql/resultField';
 import type { SelectLabelsRequest } from '../../sql/selectLabels';
 import type { ResultRow } from '../../sql/types';
 import { queryKeys } from '../queryKeys';
@@ -208,7 +208,7 @@ export function useForeignKeyLabels(
       id: columnId({ field, fieldIndex }, rowsAsArray),
       fieldIndex,
       name: field.name,
-      tableName: field.table,
+      origin: originIn(field, database),
     }));
     const labelled =
       displayAfterByTable && database && currentConnectionSlug

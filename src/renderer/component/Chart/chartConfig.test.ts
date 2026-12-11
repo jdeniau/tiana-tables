@@ -8,7 +8,7 @@ import {
 } from './chartConfig';
 
 function field(name: string, kind: FieldKind): ResultField {
-  return { name, kind, table: null };
+  return { name, kind, origin: null };
 }
 
 const DAY = field('day', FieldKind.Date);

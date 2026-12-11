@@ -64,7 +64,7 @@ export type StatementOutcome =
 // unnamed until the server answers: `rowsAsArray` tells them apart by position
 const PLACEHOLDER_FIELDS: Array<ResultField> = Array.from(
   { length: 5 },
-  () => ({ name: '', table: null, kind: FieldKind.Unknown })
+  () => ({ name: '', origin: null, kind: FieldKind.Unknown })
 );
 
 export type SqlActionReturnTypes = { outcomes: Array<StatementOutcome> };

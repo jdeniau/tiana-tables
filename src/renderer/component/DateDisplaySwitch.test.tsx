@@ -10,6 +10,7 @@ import { DateDisplay } from '../../configuration/dateDisplay';
 import { DEFAULT_THEME } from '../../configuration/themes';
 import { testables } from '../../contexts/DateDisplayContext';
 import { FieldKind, type ResultField } from '../../sql/resultField';
+import { tableField } from '../../sql/resultField.testing';
 import type { ServerZone } from '../utils/dateZones';
 import DateDisplaySwitch from './DateDisplaySwitch';
 
@@ -73,11 +74,7 @@ function renderSwitch(
   return renderToStaticMarkup(switchOf(segments, fields));
 }
 
-const DATETIME: ResultField = {
-  name: 'at',
-  table: 't',
-  kind: FieldKind.DateTime,
-};
+const DATETIME = tableField('db', 't', 'at', FieldKind.DateTime);
 
 describe('DateDisplaySwitch', () => {
   test('names each zone, the IANA name as is', () => {

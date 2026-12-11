@@ -9,6 +9,7 @@ import type {
   TableStructureRow,
 } from '../../../sql/dialect/metadata';
 import { FieldKind, type ResultField } from '../../../sql/resultField';
+import { tableField } from '../../../sql/resultField.testing';
 import type { SelectLabelsRequest } from '../../../sql/selectLabels';
 import { InsertRowPanel } from './InsertRowPanel';
 
@@ -60,11 +61,9 @@ const KINDS: Record<string, FieldKind> = {
   publie_le: FieldKind.DateTime,
 };
 
-const FIELDS: Array<ResultField> = STRUCTURE.map(({ Column }) => ({
-  name: Column,
-  kind: KINDS[Column] ?? FieldKind.String,
-  table: 'article',
-}));
+const FIELDS: Array<ResultField> = STRUCTURE.map(({ Column }) =>
+  tableField('shop', 'article', Column, KINDS[Column] ?? FieldKind.String)
+);
 
 const detail = (
   table: string,
