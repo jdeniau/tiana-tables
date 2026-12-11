@@ -21,7 +21,7 @@ const keyOf = ({ tableID, columnID }: ColumnRef) => `${tableID}.${columnID}`;
 const SELECT_COMMAND = 'SELECT';
 
 /**
- * The column each column of a result is read from, by its OID and number, given the command of the statement that answered it.
+ * The column each column of a result is read from, in the order of the result, given the command of the statement that answered it.
  *
  * `pg` gives numbers and no name, where the renderer looks columns up by name.
  * Each column is asked of the catalog once — `null` when it names none any more —
@@ -33,9 +33,8 @@ export function columnOrigins(
 ): (
   columns: ReadonlyArray<ColumnRef>,
   command: string
-) => Promise<(column: ColumnRef) => ColumnOrigin | null> {
+) => Promise<Array<ColumnOrigin | null>> {
   const known = new Map<string, ColumnOrigin | null>();
-  const originOf = (column: ColumnRef) => known.get(keyOf(column)) ?? null;
 
   return async (columns, command) => {
     if (command !== SELECT_COMMAND) {
@@ -51,25 +50,23 @@ export function columnOrigins(
       ).values(),
     ];
 
-    if (missing.length === 0) {
-      return originOf;
-    }
+    if (missing.length > 0) {
+      try {
+        const found = new Map(
+          (await lookup(missing)).map((row) => [
+            keyOf({ tableID: row.attrelid, columnID: row.attnum }),
+            { database: row.nspname, table: row.relname, column: row.attname },
+          ])
+        );
 
-    try {
-      const found = new Map(
-        (await lookup(missing)).map((row) => [
-          keyOf({ tableID: row.attrelid, columnID: row.attnum }),
-          { database: row.nspname, table: row.relname, column: row.attname },
-        ])
-      );
-
-      for (const column of missing) {
-        known.set(keyOf(column), found.get(keyOf(column)) ?? null);
+        for (const column of missing) {
+          known.set(keyOf(column), found.get(keyOf(column)) ?? null);
+        }
+      } catch {
+        // asked again with the next result
       }
-    } catch {
-      // asked again with the next result
     }
 
-    return originOf;
+    return columns.map((column) => known.get(keyOf(column)) ?? null);
   };
 }

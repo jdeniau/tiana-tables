@@ -20,18 +20,15 @@ describe('columnOrigins', () => {
   test('names each column from the catalog', async () => {
     const originsOf = columnOrigins(async (columns) => catalog(columns));
 
-    const originOf = await originsOf(
-      [
-        { tableID: 1, columnID: 2 },
-        { tableID: 2, columnID: 1 },
-      ],
-      'SELECT'
-    );
-
-    expect([
-      originOf({ tableID: 1, columnID: 2 }),
-      originOf({ tableID: 2, columnID: 1 }),
-    ]).toEqual([
+    expect(
+      await originsOf(
+        [
+          { tableID: 1, columnID: 2 },
+          { tableID: 2, columnID: 1 },
+        ],
+        'SELECT'
+      )
+    ).toEqual([
       { database: 'public', table: 'orders', column: 'c2' },
       { database: 'public', table: 'users', column: 'c1' },
     ]);
@@ -40,8 +37,9 @@ describe('columnOrigins', () => {
   test('asks the catalog once per column, and nothing for a computed column', async () => {
     const lookup = vi.fn(async (columns: Array<ColumnRef>) => catalog(columns));
     const originsOf = columnOrigins(lookup);
+    const c1 = { database: 'public', table: 'orders', column: 'c1' };
 
-    const originOf = await originsOf(
+    const origins = await originsOf(
       [
         { tableID: 1, columnID: 1 },
         { tableID: 1, columnID: 1 },
@@ -62,7 +60,7 @@ describe('columnOrigins', () => {
       [[{ tableID: 1, columnID: 1 }]],
       [[{ tableID: 1, columnID: 5 }]],
     ]);
-    expect(originOf({ tableID: 0, columnID: 0 })).toBeNull();
+    expect(origins).toEqual([c1, c1, null]);
   });
 
   // a relation dropped since, or one the user may not see
@@ -70,10 +68,11 @@ describe('columnOrigins', () => {
     const lookup = vi.fn(async () => []);
     const originsOf = columnOrigins(lookup);
 
-    const originOf = await originsOf([{ tableID: 7, columnID: 1 }], 'SELECT');
     await originsOf([{ tableID: 7, columnID: 1 }], 'SELECT');
 
-    expect(originOf({ tableID: 7, columnID: 1 })).toBeNull();
+    expect(await originsOf([{ tableID: 7, columnID: 1 }], 'SELECT')).toEqual([
+      null,
+    ]);
     expect(lookup).toHaveBeenCalledOnce();
   });
 
@@ -85,12 +84,10 @@ describe('columnOrigins', () => {
     const originsOf = columnOrigins(lookup);
     const column = { tableID: 1, columnID: 3 };
 
-    expect((await originsOf([column], 'SELECT'))(column)).toBeNull();
-    expect((await originsOf([column], 'SELECT'))(column)).toEqual({
-      database: 'public',
-      table: 'orders',
-      column: 'c3',
-    });
+    expect(await originsOf([column], 'SELECT')).toEqual([null]);
+    expect(await originsOf([column], 'SELECT')).toEqual([
+      { database: 'public', table: 'orders', column: 'c3' },
+    ]);
   });
 
   test('asks every column again after a statement that may have renamed one', async () => {
@@ -112,7 +109,9 @@ describe('columnOrigins', () => {
     name = 'title';
     await originsOf([], 'ALTER');
 
-    expect((await originsOf([column], 'SELECT'))(column)?.column).toBe('title');
+    expect(await originsOf([column], 'SELECT')).toEqual([
+      { database: 'public', table: 'article', column: 'title' },
+    ]);
     expect(lookup).toHaveBeenCalledTimes(2);
   });
 });

@@ -13,11 +13,8 @@ import { type CatalogColumn, columnOrigins } from './columnOrigins';
 import { toFieldKind } from './fieldKind';
 import { toPositional } from './namedPlaceholders';
 
-/** The four fields read of a `pg` column, of the seven it ships. */
-type PostgresField = Pick<
-  pg.FieldDef,
-  'name' | 'tableID' | 'columnID' | 'dataTypeID'
->;
+/** The two fields read here of a `pg` column, of the seven it ships: `columnOrigins` reads its two numbers. */
+type PostgresField = Pick<pg.FieldDef, 'name' | 'dataTypeID'>;
 
 /**
  * What `pg` answered, in the shape the app reads.
@@ -36,14 +33,14 @@ function toQueryReturn(result: pg.QueryResult): QueryReturnType {
   return { affectedRows: result.rowCount ?? 0, insertId: null };
 }
 
-/** The columns of a result, as the renderer reads them, each origin named from its numbers. */
+/** The columns of a result, as the renderer reads them, each with the origin of its rank. */
 function toResultFields(
   fields: Array<PostgresField>,
-  originOf: (field: PostgresField) => ColumnOrigin | null
+  origins: ReadonlyArray<ColumnOrigin | null>
 ): Array<ResultField> {
-  return fields.map((field) => ({
+  return fields.map((field, index) => ({
     name: field.name,
-    origin: originOf(field),
+    origin: origins[index],
     kind: toFieldKind(field.dataTypeID),
   }));
 }
@@ -213,11 +210,11 @@ export const postgresDriver: Driver<ServerConnectionParams> = {
 
         const run = async (): ReturnType<DriverConnection['query']> => {
           const result = await client.query(config);
-          const originOf = await originsOf(result.fields, result.command);
+          const origins = await originsOf(result.fields, result.command);
 
           return [
             toQueryReturn(result),
-            toResultFields(result.fields, originOf),
+            toResultFields(result.fields, origins),
           ];
         };
 

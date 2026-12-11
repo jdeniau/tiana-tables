@@ -99,15 +99,11 @@ describe('toQueryReturn', () => {
 });
 
 describe('toResultFields', () => {
-  // measured: `SELECT o.id, 1 FROM app.orders o` answers the OID of `orders`, then 0
-  test('names each column with its kind and the origin its numbers name', () => {
+  test('names each column with its kind and the origin of its rank', () => {
     const users = { database: 'app', table: 'users', column: 'email' };
 
     expect(
-      toResultFields(
-        [field('email', 1043), { ...field('one', 23), tableID: 0 }],
-        ({ tableID }) => (tableID === 16400 ? users : null)
-      )
+      toResultFields([field('email', 1043), field('one', 23)], [users, null])
     ).toEqual([
       { name: 'email', origin: users, kind: FieldKind.String },
       { name: 'one', origin: null, kind: FieldKind.Number },
