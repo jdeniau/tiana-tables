@@ -4,6 +4,7 @@ import {
   queryOptions,
   skipToken,
   useQuery,
+  useQueryClient,
 } from '@tanstack/react-query';
 import { Form, Splitter } from 'antd';
 import {
@@ -25,11 +26,15 @@ import { toRecordedStatement } from '../../sql/history/toRecordedStatement';
 import { RunMode, toRunMode } from '../../sql/runMode';
 import { splitStatements, statementAtOffset } from '../../sql/splitStatements';
 import { isSqlError } from '../../sql/sqlError';
+import { tableKeysOf } from '../../sql/tableKeys';
+import type { QueryResult } from '../../sql/types';
+import type { CellDetail } from '../component/CellDetailModal';
 import type { RawSqlEditorHandle } from '../component/MonacoEditor/RawSqlEditor';
 import RawSqlResult, {
   SqlActionReturnTypes,
   StatementOutcome,
 } from '../component/Query/RawSqlResult/RowDataPacketResult';
+import { patchRun } from '../component/Query/RawSqlResult/patchRun';
 import { RunQueryButton } from '../component/Query/RunQueryButton';
 import {
   Region,
@@ -40,6 +45,7 @@ import {
   RegionName,
 } from '../component/Style/Region';
 import { fill } from '../component/Style/fill';
+import { invalidateWrittenTable } from '../component/writtenTable';
 import { loadDialect, useDialect } from '../hooks/useDialect';
 import { usePanelSize } from '../hooks/usePanelSize';
 import { queryKeys } from '../queryKeys';
@@ -76,19 +82,14 @@ function useSqlFileStorage(
 
 async function runStatement(
   sql: string,
-  engine: DatabaseEngine
+  engine: DatabaseEngine,
+  database: string
 ): Promise<StatementOutcome> {
   const started = performance.now();
+  let result: Awaited<QueryResult>;
 
   try {
-    const result = await window.sql.executeQuery(sql, true);
-
-    return {
-      sql,
-      result,
-      hasLimit: hasLimitClause(sql, engine),
-      durationMs: Math.round(performance.now() - started),
-    };
+    result = await window.sql.executeQuery(sql, true);
   } catch (error) {
     if (!isSqlError(error)) {
       throw error;
@@ -96,6 +97,24 @@ async function runStatement(
 
     return { sql, error };
   }
+
+  const durationMs = Math.round(performance.now() - started);
+
+  return {
+    sql,
+    result,
+    hasLimit: hasLimitClause(sql, engine),
+    durationMs,
+    tableKeys: await tableKeysOf(
+      sql,
+      engine,
+      result[1],
+      database,
+      (table) => window.sql.getPrimaryKeyColumns(database, table),
+      // asked at each run: a statement of the run may have created a view
+      () => window.sql.listTables(database)
+    ),
+  };
 }
 
 /** a history this young is loaded again at each run: one run can reorder what the editor proposes */
@@ -204,12 +223,15 @@ export const action =
     invariant(connectionSlug, 'Connection slug is required');
     invariant(databaseName, 'Database name is required');
 
-    const result = await runEditor(
-      queryClient,
-      request,
-      connectionSlug,
-      databaseName
-    );
+    const result = {
+      outcomes: await runEditor(
+        queryClient,
+        request,
+        connectionSlug,
+        databaseName
+      ),
+      runId: crypto.randomUUID(),
+    };
 
     queryClient.setQueryData(
       sqlResultQuery(connectionSlug, databaseName).queryKey,
@@ -231,7 +253,7 @@ async function runEditor(
   request: Request,
   connectionSlug: string,
   databaseName: string
-): Promise<SqlActionReturnTypes> {
+): Promise<Array<StatementOutcome>> {
   const formData = await request.formData();
   const content = formData.get('raw');
   const mode = toRunMode(formData.get('mode'));
@@ -246,7 +268,7 @@ async function runEditor(
     mode === RunMode.All ? statements : caretStatement ? [caretStatement] : [];
 
   if (toRun.length === 0) {
-    return { outcomes: [] };
+    return [];
   }
 
   const useDatabase = dialect.useDatabase?.(databaseName);
@@ -259,14 +281,14 @@ async function runEditor(
         throw error;
       }
 
-      return { outcomes: [{ sql: useDatabase, error }] };
+      return [{ sql: useDatabase, error }];
     }
   }
 
   const outcomes: Array<StatementOutcome> = [];
 
   for (const { sql } of toRun) {
-    const outcome = await runStatement(sql, dialect.engine);
+    const outcome = await runStatement(sql, dialect.engine, databaseName);
 
     outcomes.push(outcome);
 
@@ -285,7 +307,7 @@ async function runEditor(
     );
   }
 
-  return { outcomes };
+  return outcomes;
 }
 
 /** a page per connection: the form of another one starts from its own query */
@@ -305,7 +327,9 @@ function ConnectionSqlPage() {
 
   const { displayAfterByTable } = useLoaderData() as SqlLoaderData;
   const fetcher = useFetcher<SqlActionReturnTypes>();
-  const { data } = useQuery(sqlResultQuery(connectionSlug, databaseName));
+  const queryClient = useQueryClient();
+  const resultQuery = sqlResultQuery(connectionSlug, databaseName);
+  const { data } = useQuery(resultQuery);
   const [sqlQuery, saveSqlQuery] = useSqlFileStorage(connectionSlug);
   const { panelProps, onResizeEnd } = usePanelSize(PANEL.SQL_EDITOR);
   const editorRef = useRef<RawSqlEditorHandle>(null);
@@ -327,6 +351,29 @@ function ConnectionSqlPage() {
         caretOffset: String(editorRef.current?.getCaretOffset() ?? 0),
       },
       { method: 'post' }
+    );
+  };
+
+  // patched in place, not run again: the value is the server's, and a statement may not be safe to repeat
+  const onValueUpdated = (
+    statement: number,
+    { column, rowKey }: CellDetail,
+    value: unknown
+  ): void => {
+    invariant(column.origin && rowKey, 'A written cell has a table and a key');
+
+    const { origin } = column;
+
+    queryClient.setQueryData(
+      resultQuery.queryKey,
+      (run) =>
+        run && patchRun(run, statement, databaseName, origin, rowKey, value)
+    );
+    invalidateWrittenTable(
+      queryClient,
+      connectionSlug,
+      databaseName,
+      origin.table
     );
   };
 
@@ -384,6 +431,7 @@ function ConnectionSqlPage() {
           submitting={state === 'submitting'}
           rowsAsArray
           displayAfterByTable={displayAfterByTable}
+          onValueUpdated={onValueUpdated}
         />
       </Splitter.Panel>
     </Splitter>

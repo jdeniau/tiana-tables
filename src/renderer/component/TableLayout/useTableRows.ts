@@ -5,7 +5,6 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import invariant from 'tiny-invariant';
-import type { CountRowsRequest } from '../../../sql/countRows';
 import type { InsertedValue } from '../../../sql/insertRow';
 import type { ResultField } from '../../../sql/resultField';
 import type { SelectLabelsRequest } from '../../../sql/selectLabels';
@@ -14,6 +13,7 @@ import type { PrimaryKeyPart } from '../../../sql/updateCell';
 import { useDialect } from '../../hooks/useDialect';
 import { queryKeys } from '../../queryKeys';
 import { rowIdOf } from '../rowId';
+import { invalidateWrittenTable } from '../writtenTable';
 import { TablePage } from './tableQuery';
 import { TableRowsPage, tableRowsQuery } from './tableRowsQuery';
 
@@ -97,18 +97,12 @@ export function useTableRows(
           patchRow(previous, rowId, page.primaryKeys, columnName, value)
       );
     }
-    // a label is read from the table its key points at: a write elsewhere changes none
-    void queryClient.invalidateQueries({
-      queryKey: labelsKey,
-      predicate: ({ queryKey }) =>
-        (queryKey[3] as SelectLabelsRequest).table === page.tableName,
-    });
-    // a count is read from the table the key belongs to
-    void queryClient.invalidateQueries({
-      queryKey: countsKey,
-      predicate: ({ queryKey }) =>
-        (queryKey[3] as CountRowsRequest).table === page.tableName,
-    });
+    invalidateWrittenTable(
+      queryClient,
+      connectionSlug,
+      page.database,
+      page.tableName
+    );
   };
 
   const deleteRows = async (rowKeys: Array<Array<PrimaryKeyPart>>) => {

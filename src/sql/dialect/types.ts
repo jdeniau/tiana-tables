@@ -66,6 +66,9 @@ export interface Dialect {
   /** A database the server keeps for itself, which the user did not create. */
   isSystemDatabase(databaseName: string): boolean;
 
+  /** The databases whose views may read another database, naming its tables as their columns' origin: SQLite's `temp`. */
+  databasesViewingOthers: ReadonlySet<string>;
+
   /** What the app asks this server about itself. */
   metadata: DialectMetadata;
 

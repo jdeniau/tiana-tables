@@ -345,7 +345,9 @@ export function TableLayout({
                 loading={loading}
                 primaryKeys={primaryKeys}
                 labels={labels}
-                onValueUpdated={updateValue}
+                onValueUpdated={(detail, value) =>
+                  updateValue(detail.rowIndex, detail.column.name, value)
+                }
                 onFilterChange={handleFilterChange}
                 onGoToId={canGoToId ? openGoToId : undefined}
                 columnWidths={columnWidths}

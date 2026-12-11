@@ -4,6 +4,7 @@ import { action } from 'storybook/actions';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import connectionDecorator from '../../../../.storybook/decorators/connectionDecorator';
 import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext';
+import { NotEditableReason } from '../../../sql/columnEditing';
 import type { ColumnDetail, ForeignKey } from '../../../sql/dialect/metadata';
 import { mysqlDialect } from '../../../sql/dialect/mysql';
 import { FieldKind, type ResultField } from '../../../sql/resultField';
@@ -71,7 +72,7 @@ function makeDetail(
     value,
     rowByColumn: { id: 1, [column.name]: value },
     rowKey,
-    isRawQueryResult: false,
+    noKeyReason: rowKey ? null : NotEditableReason.NoPrimaryKey,
     rowIndex: 0,
     rowId: '0',
   };
@@ -392,8 +393,8 @@ export const ReadOnlyWithoutPrimaryKey: Story = {
   },
 };
 
-// a column of a table that has a primary key, selected in the SQL editor
-export const ReadOnlyRawQueryResult: Story = {
+// a column of a table the SQL editor's statement reads twice, a self-join
+export const ReadOnlyTableReadTwice: Story = {
   args: {
     detail: {
       ...makeDetail(
@@ -401,13 +402,13 @@ export const ReadOnlyRawQueryResult: Story = {
         'read me',
         null
       ),
-      isRawQueryResult: true,
+      noKeyReason: NotEditableReason.TableReadTwice,
     },
   },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
 
-    await body.findByText(/editing a query result is not supported yet/);
+    await body.findByText(/reads this column's table twice/);
   },
 };
 
@@ -762,6 +763,36 @@ export const CompositeForeignKeyPreview: Story = {
     await card.findByText('position');
     expect(card.queryByText('article_id')).toBeNull();
     expect(card.queryByRole('button', { name: /Show/ })).toBeNull();
+  },
+};
+
+/** The same key in a raw result, under an alias: the draft takes the place of the column it is read from. */
+export const CompositeForeignKeyPreviewUnderAnAlias: Story = {
+  parameters: { foreignKeys: LE_FIL_KEYS },
+  beforeEach: answerSelectRow,
+  args: {
+    detail: (() => {
+      const detail = foreignKeyDetail('envoi_newsletter', 'media_une_id', 237, {
+        article_une_id: 9,
+        media_une_id: 237,
+      });
+
+      return { ...detail, column: { ...detail.column, name: 'picture' } };
+    })(),
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const card = within(await body.findByRole('group', { name: 'Linked row' }));
+
+    await card.findByText('position');
+    await userEvent.type(body.getByRole('spinbutton'), '238', {
+      initialSelectionStart: 0,
+      initialSelectionEnd: 3,
+    });
+
+    await card.findByText(
+      'No row of article_media has article_id = 9, media_id = 238'
+    );
   },
 };
 

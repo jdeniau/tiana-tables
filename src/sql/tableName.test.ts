@@ -4,6 +4,7 @@ import {
   extractOuterTableAliases,
   extractTableAliases,
   generateTableAlias,
+  readsOf,
 } from './tableName';
 
 describe('tableName', () => {
@@ -216,3 +217,151 @@ describe.each([DatabaseEngine.MySQL, DatabaseEngine.PostgreSQL])(
     });
   }
 );
+
+describe.each([
+  { engine: DatabaseEngine.MySQL, quote: '`', values: 'VALUES ROW(1)' },
+  { engine: DatabaseEngine.PostgreSQL, quote: '"', values: 'VALUES (1)' },
+])('readsOf on $engine', ({ engine, quote, values }) => {
+  test.each([
+    [
+      'SELECT a.id, a.titre, au.nom FROM article a JOIN auteur au ON au.id = a.auteur_id',
+      { article: 1, auteur: 1 },
+    ],
+    [
+      'SELECT a.id, b.titre FROM article a JOIN article b ON b.id = a.parent_id',
+      { article: 2 },
+    ],
+    ['SELECT article.id FROM article', { article: 1 }],
+    ['SELECT id FROM shop.article', { article: 1 }],
+    [
+      `SELECT id FROM ${quote}shop${quote}.${quote}article${quote}`,
+      { article: 1 },
+    ],
+    ['SELECT id FROM other.article', {}],
+    // a qualified name is read by the lexer: spaces, a line break or a comment around its dot
+    [
+      'SELECT a.id, b.titre FROM article a JOIN shop . article b ON b.id = a.parent_id',
+      { article: 2 },
+    ],
+    [
+      `SELECT id FROM ${quote}shop${quote} . ${quote}article${quote}`,
+      { article: 1 },
+    ],
+    ['SELECT id FROM shop\n.article', { article: 1 }],
+    ['SELECT id FROM shop./* c */article', { article: 1 }],
+    ['SELECT id FROM other . article', {}],
+    ['SELECT Article.id FROM Article', { article: 1 }],
+    ["SELECT 'union', 'select' FROM article", { article: 1 }],
+  ])('%s reads %j', (sql, expected) => {
+    expect(
+      Object.fromEntries(readsOf(sql, engine, 'shop')?.counts ?? [])
+    ).toEqual(expected);
+  });
+
+  test.each([
+    `WITH x AS (${values}) SELECT id FROM article`,
+    'SELECT id FROM article UNION TABLE auteur',
+    'SELECT id FROM article INTERSECT TABLE auteur',
+    'SELECT id FROM article EXCEPT TABLE auteur',
+    'SELECT x.id FROM (SELECT id FROM article) x',
+    'SELECT x.id FROM (WITH v AS (TABLE article) TABLE v) x',
+    'SELECT id FROM article WHERE auteur_id IN (SELECT id FROM auteur)',
+    'SELECT id FROM article WHERE',
+  ])('trusts no origin in %s', (sql) => {
+    expect(readsOf(sql, engine, 'shop')).toBeNull();
+  });
+
+  test.each([
+    [
+      'SELECT a.id, v.titre AS t, a.*, x, a.id + 1, UPPER(v.titre) FROM article a JOIN vue v ON v.id = a.id',
+      ['article', 'vue', 'article', null, null, null],
+    ],
+    [
+      `SELECT A.id, ${quote}v${quote}.${quote}titre${quote} FROM Article A JOIN vue v ON v.id = A.id`,
+      ['article', 'vue'],
+    ],
+    [
+      'SELECT article.id, shop.vue.titre FROM article JOIN shop.vue ON vue.id = article.id',
+      ['article', 'vue'],
+    ],
+  ])('%s ties its columns to %j', (sql, columns) => {
+    expect(readsOf(sql, engine, 'shop')).toEqual({
+      counts: expect.any(Map),
+      columns,
+      readsElsewhereAsOwn: false,
+    });
+  });
+
+  test('ties no column to a relation of another database', () => {
+    expect(
+      readsOf(
+        'SELECT a.id, o.titre, other.t.x FROM article a JOIN other.vue o ON o.id = a.id JOIN other.t ON t.id = a.id',
+        engine,
+        'shop'
+      )
+    ).toEqual({
+      counts: new Map([['article', 1]]),
+      columns: ['article', null, null],
+      readsElsewhereAsOwn: false,
+    });
+  });
+
+  // MariaDB names the alias of a view as the table of its columns
+  test.each([
+    'SELECT * FROM article a JOIN other.vue article ON article.id = a.id',
+    'SELECT * FROM other.vue article JOIN article a ON article.id = a.id',
+    'SELECT * FROM article a JOIN other.article ON other.article.id = a.id',
+  ])('reads another database under the name of its own in %s', (sql) => {
+    expect(readsOf(sql, engine, 'shop')?.readsElsewhereAsOwn).toBe(true);
+  });
+});
+
+test.each([
+  ['SELECT * FROM article a JOIN temp.recent r ON r.id = a.id', true],
+  ['SELECT * FROM article a JOIN TEMP.recent r ON r.id = a.id', true],
+  ['SELECT * FROM article a JOIN aux.t o ON o.id = a.id', false],
+])('readsOf on SQLite reads %s as its own: %s', (sql, asOwn) => {
+  expect(readsOf(sql, DatabaseEngine.SQLite, 'main')?.readsElsewhereAsOwn).toBe(
+    asOwn
+  );
+});
+
+// SQLite reads a string as a name where a name is expected
+test('readsOf counts a table named by a string on SQLite', () => {
+  expect(
+    readsOf(
+      "SELECT a.id, b.titre FROM article a JOIN 'article' b ON b.id = a.parent_id",
+      DatabaseEngine.SQLite,
+      'main'
+    )?.counts
+  ).toEqual(new Map([['article', 2]]));
+});
+
+test.each([
+  [
+    DatabaseEngine.MySQL,
+    'SELECT auteur_id, COUNT(*) FROM article GROUP BY auteur_id WITH ROLLUP',
+  ],
+  [
+    DatabaseEngine.PostgreSQL,
+    'SELECT id, CAST(publie_le AS timestamp with time zone) FROM article',
+  ],
+  [
+    DatabaseEngine.PostgreSQL,
+    'SELECT a.id, t.n FROM article a, unnest(a.tags) WITH ORDINALITY t(tag, n)',
+  ],
+])('readsOf on %s reads a WITH that opens no query: %s', (engine, sql) => {
+  expect(readsOf(sql, engine, 'shop')?.counts).toEqual(
+    new Map([['article', 1]])
+  );
+});
+
+test('readsOf counts the tables beside a function', () => {
+  expect(
+    readsOf(
+      'SELECT a.id, g FROM article a, generate_series(1, 3) g',
+      DatabaseEngine.PostgreSQL,
+      'public'
+    )?.counts
+  ).toEqual(new Map([['article', 1]]));
+});

@@ -41,6 +41,9 @@ export const postgresDialect: Dialect = {
   isSystemDatabase: (schemaName) =>
     schemaName.startsWith('pg_') || schemaName === 'information_schema',
 
+  // a view's columns name the view as their table
+  databasesViewingOthers: new Set(),
+
   metadata: postgresMetadata,
 
   guardedUpdate: postgresGuardedUpdate,

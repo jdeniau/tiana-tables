@@ -34,9 +34,7 @@ export function useCellDialogs({
   scrollElement,
   columnsMeta,
 }: {
-  onValueUpdated:
-    | ((rowIndex: number, columnName: string, value: unknown) => void)
-    | undefined;
+  onValueUpdated: ((detail: CellDetail, value: unknown) => void) | undefined;
   scrollElement: HTMLElement | null;
   columnsMeta: ReadonlyArray<ColumnMeta>;
 }): CellDialogs {
@@ -71,7 +69,7 @@ export function useCellDialogs({
     const outcome = await window.sql.updateCell({
       database,
       table: column.origin.table,
-      column: column.name,
+      column: column.origin.column,
       primaryKey: rowKey,
       newValue,
       originalValue: toBoundValue(originalValue),
@@ -92,7 +90,7 @@ export function useCellDialogs({
         flashCell(cell);
       }
 
-      onValueUpdated?.(detail.rowIndex, column.name, outcome.value);
+      onValueUpdated?.(detail, outcome.value);
     }
 
     return outcome;

@@ -17,8 +17,10 @@ export default {
     '{reason, select,' +
     ' binary {Read-only: a binary column cannot be edited as text.}' +
     ' generated {Read-only: this column is computed by the server.}' +
+    ' indirectRead {Read-only: the statement does not read this column straight from its table (a view, a subquery, a UNION or a WITH).}' +
+    " keyNotInResult {Read-only: select the whole primary key of this column's table to edit it.}" +
     ' noPrimaryKey {Read-only: no primary key identifies this row.}' +
-    ' rawQueryResult {Read-only: editing a query result is not supported yet. Open the table to edit its rows.}' +
+    " tableReadTwice {Read-only: the statement reads this column's table twice, so its row is ambiguous.}" +
     ' unknownColumn {Read-only: this column belongs to no table of this database.}' +
     ' other {Read-only.}}',
   // `zone` is `none` outside a connection

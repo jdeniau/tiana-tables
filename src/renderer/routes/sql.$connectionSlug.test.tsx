@@ -8,10 +8,15 @@ import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_THEME } from '../../configuration/themes';
+import { NotEditableReason } from '../../sql/columnEditing';
+import { RelationKind } from '../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../sql/engine';
 import type { QueryHistoryContent } from '../../sql/history/recordedStatement';
+import { FieldKind } from '../../sql/resultField';
+import { tableField } from '../../sql/resultField.testing';
 import { RunMode } from '../../sql/runMode';
 import type { SqlError } from '../../sql/sqlError';
+import type { CellDetail } from '../component/CellDetailModal';
 import { createQueryClient } from '../queryClient';
 import { queryKeys } from '../queryKeys';
 import SqlPage, { action, loader } from './sql.$connectionSlug';
@@ -22,8 +27,18 @@ vi.mock('../component/MonacoEditor/RawSqlEditor', () => ({
     <output>{defaultValue}</output>
   ),
 }));
+/** what the page hands its result panel */
+const resultPanel = vi.hoisted(() => ({
+  onValueUpdated: undefined as
+    | undefined
+    | ((statement: number, detail: CellDetail, value: unknown) => void),
+}));
 vi.mock('../component/Query/RawSqlResult/RowDataPacketResult', () => ({
-  default: () => null,
+  default: ({ onValueUpdated }: Pick<typeof resultPanel, 'onValueUpdated'>) => {
+    resultPanel.onValueUpdated = onValueUpdated;
+
+    return null;
+  },
 }));
 vi.mock('../hooks/usePanelSize', () => ({
   usePanelSize: () => ({ panelProps: {}, onResizeEnd: () => {} }),
@@ -130,6 +145,10 @@ describe('action', () => {
     window.sql = {
       // @ts-expect-error return is OK here, the type is too complex for now
       executeQuery: vi.fn(() => Promise.resolve([[], []])),
+      getPrimaryKeyColumns: vi.fn(() => Promise.resolve(['id'])),
+      listTables: vi.fn(() =>
+        Promise.resolve([{ name: 'article', kind: RelationKind.Table }])
+      ),
     };
 
     window.queryHistory = {
@@ -233,13 +252,44 @@ describe('action', () => {
   test('reports whether the query limited its result set', async () => {
     await expect(runAction('shop', 'SELECT * FROM orders')).resolves.toEqual({
       outcomes: [expect.objectContaining({ hasLimit: false })],
+      runId: expect.any(String),
     });
 
     await expect(
       runAction('shop', 'SELECT * FROM orders LIMIT 10')
     ).resolves.toEqual({
       outcomes: [expect.objectContaining({ hasLimit: true })],
+      runId: expect.any(String),
     });
+  });
+
+  test('gives each table a result reads the columns its rows are written by', async () => {
+    vi.mocked(window.sql.executeQuery).mockResolvedValue([
+      [{ id: 1, titre: 'Le Fil' }],
+      [
+        tableField('shop', 'article', 'id', FieldKind.Number),
+        tableField('shop', 'article', 'titre', FieldKind.String),
+      ],
+    ]);
+
+    await expect(
+      runAction('shop', 'SELECT id, titre FROM article')
+    ).resolves.toMatchObject({
+      outcomes: [
+        {
+          tableKeys: {
+            byTable: { article: { primaryKey: ['id'] } },
+            withoutTable: NotEditableReason.UnknownColumn,
+            viewFields: [],
+          },
+        },
+      ],
+    });
+    expect(window.sql.getPrimaryKeyColumns).toHaveBeenCalledWith(
+      'shop',
+      'article'
+    );
+    expect(window.sql.listTables).toHaveBeenCalledWith('shop');
   });
 
   test('keeps what the run answered for the next visit of the page', async () => {
@@ -251,6 +301,7 @@ describe('action', () => {
       queryClient.getQueryData(['connectionSlug', 'shop', 'sqlResult'])
     ).toEqual({
       outcomes: [expect.objectContaining({ sql: 'SELECT 1' })],
+      runId: expect.any(String),
     });
   });
 
@@ -421,6 +472,7 @@ describe('action', () => {
 
     await expect(runAction('shop', 'SELECT 1')).resolves.toEqual({
       outcomes: [expect.objectContaining({ sql: 'SELECT 1' })],
+      runId: expect.any(String),
     });
     expect(logError).toHaveBeenCalled();
 
@@ -429,7 +481,7 @@ describe('action', () => {
 
   test('sends nothing at all when the editor holds no statement', async () => {
     await expect(runAction('shop', '-- nothing to run yet\n')).resolves.toEqual(
-      { outcomes: [] }
+      { outcomes: [], runId: expect.any(String) }
     );
 
     expect(window.sql.executeQuery).not.toHaveBeenCalled();
@@ -451,12 +503,18 @@ describe('the page', () => {
     };
   });
 
+  let container: HTMLElement;
+  let unmount: () => void;
+
   afterEach(() => {
+    act(() => unmount());
+    container.remove();
     // @ts-expect-error reset data here, will be re-set in `beforeEach`
     window.sqlFileStorage = undefined;
   });
 
-  test('going straight from the SQL page of a connection to that of another shows the query of the other', async () => {
+  /** the page of the database `shop` of `client-a` */
+  async function renderPage(queryClient = createQueryClient()) {
     const router = createMemoryRouter(
       [
         {
@@ -468,19 +526,26 @@ describe('the page', () => {
       ],
       { initialEntries: ['/connections/client-a/shop/sql'] }
     );
-    const container = document.createElement('div');
+    container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
+    unmount = () => root.unmount();
 
     await act(async () => {
       root.render(
         <ThemeProvider theme={DEFAULT_THEME}>
-          <QueryClientProvider client={createQueryClient()}>
+          <QueryClientProvider client={queryClient}>
             <RouterProvider router={router} />
           </QueryClientProvider>
         </ThemeProvider>
       );
     });
+
+    return router;
+  }
+
+  test('going straight from the SQL page of a connection to that of another shows the query of the other', async () => {
+    const router = await renderPage();
 
     expect(container.querySelector('output')?.textContent).toBe(
       'SELECT 1 AS client_a'
@@ -491,8 +556,79 @@ describe('the page', () => {
     expect(container.querySelector('output')?.textContent).toBe(
       'SELECT 2 AS client_b'
     );
+  });
 
-    act(() => root.unmount());
-    container.remove();
+  test('writes the value of a cell into the run, and asks anew the labels read from its table alone', async () => {
+    const queryClient = createQueryClient();
+    const runKey = queryKeys.sqlResult('client-a', 'shop');
+    const labelsOf = (table: string) =>
+      queryKeys.foreignKeyLabels('client-a', {
+        database: 'shop',
+        table,
+        keyColumn: 'id',
+        labelColumn: 'titre',
+        keys: [1],
+      });
+    queryClient.setQueryData(runKey, {
+      outcomes: [
+        {
+          sql: 'SELECT id, titre FROM article',
+          result: [
+            [
+              [1, 'Le Fil'],
+              [2, 'La Trame'],
+            ],
+            [
+              tableField('shop', 'article', 'id', FieldKind.Number),
+              tableField('shop', 'article', 'titre', FieldKind.String),
+            ],
+          ],
+          hasLimit: false,
+          durationMs: 1,
+          tableKeys: {
+            byTable: { article: { primaryKey: ['id'] } },
+            withoutTable: NotEditableReason.UnknownColumn,
+            viewFields: [],
+          },
+        },
+      ],
+      runId: 'run',
+    });
+    queryClient.setQueryData(labelsOf('article'), { byKey: {} });
+    queryClient.setQueryData(labelsOf('auteur'), { byKey: {} });
+    await renderPage(queryClient);
+
+    act(() =>
+      resultPanel.onValueUpdated?.(
+        0,
+        {
+          column: {
+            origin: { database: 'shop', table: 'article', column: 'titre' },
+          },
+          rowKey: [{ column: 'id', value: 1 }],
+        } as CellDetail,
+        'Le Fil rouge'
+      )
+    );
+
+    expect(queryClient.getQueryData(runKey)).toEqual({
+      outcomes: [
+        expect.objectContaining({
+          result: [
+            [
+              [1, 'Le Fil rouge'],
+              [2, 'La Trame'],
+            ],
+            expect.any(Array),
+          ],
+        }),
+      ],
+      runId: 'run',
+    });
+    expect(
+      [labelsOf('article'), labelsOf('auteur')].map(
+        (key) => queryClient.getQueryState(key)?.isInvalidated
+      )
+    ).toEqual([true, false]);
   });
 });

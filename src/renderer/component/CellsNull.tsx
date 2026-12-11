@@ -7,27 +7,30 @@ import type { CellDetail } from './CellDetailModal';
 import { type CellWrite, useCellWrite } from './CellWrite';
 
 /** Whether the detail modal would save a NULL in the cell. */
-export function canBeSetNull({
-  column,
-  rowKey,
-  isRawQueryResult,
-}: CellDetail): boolean {
-  const { editable } = getCellEditability(
-    column.detail,
-    rowKey !== null,
-    isRawQueryResult
-  );
+export function canBeSetNull({ column, noKeyReason }: CellDetail): boolean {
+  const { editable } = getCellEditability(column.detail, noKeyReason);
 
   return editable && column.detail?.nullable === true;
 }
 
-/** The writes that set the cells to NULL, short of those that cannot be or already are. */
+/** The writes that set the cells to NULL, once per cell of a table, short of those that cannot be or already are. */
 export function setNullWrites(
   details: ReadonlyArray<CellDetail>
 ): Array<CellWrite> {
-  return details
-    .filter((detail) => canBeSetNull(detail) && !isNullish(detail.value))
-    .map((detail) => ({ detail, newValue: null, originalValue: detail.value }));
+  // a second write of a cell would find it NULL already: a conflict
+  const byTableCell = Map.groupBy(
+    details.filter(
+      (detail) => canBeSetNull(detail) && !isNullish(detail.value)
+    ),
+    ({ column: { origin }, rowKey }) =>
+      JSON.stringify([origin?.table, origin?.column, rowKey])
+  );
+
+  return [...byTableCell.values()].map(([detail]) => ({
+    detail,
+    newValue: null,
+    originalValue: detail.value,
+  }));
 }
 
 /** Sets the cells to NULL: one at once, several once confirmed through `onAsk`. */

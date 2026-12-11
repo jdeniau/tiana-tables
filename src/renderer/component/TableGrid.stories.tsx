@@ -412,7 +412,9 @@ function EditableGrid(props: ComponentProps<typeof TableGrid>) {
     <TableGrid
       {...props}
       result={rows}
-      onValueUpdated={(rowIndex, columnName, value) => {
+      onValueUpdated={({ rowIndex, column }, value) => {
+        const columnName = column.name;
+
         action('onValueUpdated')(rowIndex, columnName, value);
         setRows((previous) => {
           const row = previous?.[rowIndex];

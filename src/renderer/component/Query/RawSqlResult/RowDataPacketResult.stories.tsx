@@ -1,17 +1,21 @@
+import { type ComponentProps, useEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import connectionDecorator from '../../../../../.storybook/decorators/connectionDecorator';
 import reactRouterDecorator from '../../../../../.storybook/decorators/reactRouterDecorator';
 import { AllColumnsContextProvider } from '../../../../contexts/AllColumnsContext';
 import { DatabaseContext } from '../../../../contexts/DatabaseContext';
 import { ForeignKeysContextProvider } from '../../../../contexts/ForeignKeysContext';
+import { NotEditableReason } from '../../../../sql/columnEditing';
 import type { ColumnDetail } from '../../../../sql/dialect/metadata';
 import { FieldKind, type ResultField } from '../../../../sql/resultField';
 import { tableField } from '../../../../sql/resultField.testing';
 import type { SelectLabelsRequest } from '../../../../sql/selectLabels';
 import type { SqlError } from '../../../../sql/sqlError';
 import type { ResultRow, WriteResult } from '../../../../sql/types';
+import { UpdateCellStatus } from '../../../../sql/updateCell';
 import RawSqlResult, { StatementOutcome } from './RowDataPacketResult';
+import { patchRun } from './patchRun';
 
 const FIELDS: Array<ResultField> = [
   tableField('db', 'employe', 'id', FieldKind.Number),
@@ -35,11 +39,19 @@ const ERROR: SqlError = {
   sqlState: '42S02',
 };
 
+/** a result nothing of which can be written */
+const NO_TABLE_KEYS = {
+  byTable: {},
+  withoutTable: NotEditableReason.UnknownColumn,
+  viewFields: [],
+};
+
 const SELECT: StatementOutcome = {
   sql: 'SELECT id, name FROM employe LIMIT 10;',
   result: [ROWS, FIELDS],
   hasLimit: true,
   durationMs: 42,
+  tableKeys: NO_TABLE_KEYS,
 };
 
 const UPDATE: StatementOutcome = {
@@ -47,6 +59,7 @@ const UPDATE: StatementOutcome = {
   result: [WRITTEN, []],
   hasLimit: false,
   durationMs: 7,
+  tableKeys: NO_TABLE_KEYS,
 };
 
 const FAILED: StatementOutcome = {
@@ -55,7 +68,7 @@ const FAILED: StatementOutcome = {
 };
 
 function ranWith(outcomes: Array<StatementOutcome>) {
-  return { data: { outcomes }, submitting: false };
+  return { data: { outcomes, runId: 'run' }, submitting: false };
 }
 
 const meta: Meta<typeof RawSqlResult> = {
@@ -127,6 +140,7 @@ const BY_AUTHOR: StatementOutcome = {
   ],
   hasLimit: false,
   durationMs: 12,
+  tableKeys: NO_TABLE_KEYS,
 };
 
 /** the first key of each request for labels, in the order they were sent */
@@ -202,5 +216,111 @@ export const WithForeignKeyLabels: Story = {
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(labelOfRow(canvasElement, 0)).toBe('Auteur 1');
     expect(askedPages).toEqual([1, 501]);
+  },
+};
+
+/** an article per tag it holds: article 1 shows on two rows */
+const BY_TAG: StatementOutcome = {
+  sql: 'SELECT a.id, a.chapo, t.nom AS tag FROM article a JOIN article_tag at ON at.article_id = a.id JOIN tag t ON t.id = at.tag_id;',
+  result: [
+    [
+      [1, 'Un fil', 'presse'],
+      [2, 'Une trame', 'presse'],
+      [1, 'Un fil', 'tissu'],
+    ] as unknown as Array<ResultRow>,
+    [
+      tableField('db', 'article', 'id', FieldKind.Number),
+      tableField('db', 'article', 'chapo', FieldKind.String),
+      { ...tableField('db', 'tag', 'nom', FieldKind.String), name: 'tag' },
+    ],
+  ],
+  hasLimit: false,
+  durationMs: 9,
+  tableKeys: {
+    byTable: {
+      article: { primaryKey: ['id'] },
+      tag: { reason: NotEditableReason.KeyNotInResult },
+    },
+    withoutTable: NotEditableReason.UnknownColumn,
+    viewFields: [],
+  },
+};
+
+/** a result whose writes land, patched into the run as the SQL page does */
+function EditableResult(props: ComponentProps<typeof RawSqlResult>) {
+  const [run, setRun] = useState(props.data);
+
+  useEffect(() => {
+    window.sql = {
+      ...window.sql,
+      updateCell: async ({ newValue }) => ({
+        status: UpdateCellStatus.Updated,
+        value: newValue,
+      }),
+    };
+  }, []);
+
+  return (
+    <RawSqlResult
+      {...props}
+      data={run}
+      onValueUpdated={(statement, { column, rowKey }, value) =>
+        setRun((previous) =>
+          previous && column.origin && rowKey
+            ? patchRun(previous, statement, 'db', column.origin, rowKey, value)
+            : previous
+        )
+      }
+    />
+  );
+}
+
+/**
+ * A cell is written in the column and the row it is read from, whatever its alias:
+ * every row of the result holding that row shows the new value, and the rows selected stay selected.
+ * Right-click a `chapo` to set it to NULL; a `tag` is read-only, its key left out of the result.
+ */
+export const WrittenCell: Story = {
+  args: { ...ranWith([BY_TAG]), rowsAsArray: true },
+  decorators: [
+    (Story) => (
+      <DatabaseContext value={{ database: 'db', setDatabase: () => {} }}>
+        <AllColumnsContextProvider
+          allColumns={[
+            { ...auteurColumn('id'), table: 'article' },
+            { ...auteurColumn('chapo'), table: 'article', nullable: true },
+          ]}
+        >
+          <Story />
+        </AllColumnsContextProvider>
+      </DatabaseContext>
+    ),
+  ],
+  render: (args) => <EditableResult {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // the cell of the first row: a click renders it anew
+    const written = () => canvas.getAllByText('Un fil')[0];
+
+    // Shift selects the rows from the last click: here, that one row
+    const user = userEvent.setup();
+    await user.click(written());
+    await user.keyboard('{Shift>}');
+    await user.click(written());
+    await user.keyboard('{/Shift}');
+    expect(canvas.getByText(/^1 row \/ 3 rows/)).toBeInTheDocument();
+
+    await userEvent.pointer({ keys: '[MouseRight]', target: written() });
+    await userEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /Set to NULL/,
+      })
+    );
+
+    await waitFor(() =>
+      expect(canvas.queryAllByText('(NULL)')).toHaveLength(2)
+    );
+    expect(canvas.getByText('Une trame')).toBeInTheDocument();
+    expect(canvas.getByText(/^1 row \/ 3 rows/)).toBeInTheDocument();
   },
 };

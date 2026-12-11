@@ -7,8 +7,10 @@ import type { DisplayAfterByTable } from '../../../../configuration/columnOrder'
 import { useTranslation } from '../../../../i18n';
 import { FieldKind, type ResultField } from '../../../../sql/resultField';
 import type { SqlError } from '../../../../sql/sqlError';
+import type { TableKeys } from '../../../../sql/tableKeys';
 import { QueryResult, isWriteResult } from '../../../../sql/types';
 import { space } from '../../../theme';
+import type { CellDetail } from '../../CellDetailModal';
 import ChartPanel from '../../Chart/ChartPanel';
 import { chartUnavailableReason } from '../../Chart/chartConfig';
 import DateDisplaySwitch from '../../DateDisplaySwitch';
@@ -51,6 +53,8 @@ export type StatementOutcome =
       hasLimit: boolean;
       /** how long the server took to answer */
       durationMs: number;
+      /** how the cells of each table it reads reach their row, none for a write */
+      tableKeys: TableKeys;
       error?: undefined;
     }
   | {
@@ -59,6 +63,7 @@ export type StatementOutcome =
       result?: undefined;
       hasLimit?: undefined;
       durationMs?: undefined;
+      tableKeys?: undefined;
     };
 
 // unnamed until the server answers: `rowsAsArray` tells them apart by position
@@ -67,7 +72,11 @@ const PLACEHOLDER_FIELDS: Array<ResultField> = Array.from(
   () => ({ name: '', origin: null, kind: FieldKind.Unknown })
 );
 
-export type SqlActionReturnTypes = { outcomes: Array<StatementOutcome> };
+export type SqlActionReturnTypes = {
+  outcomes: Array<StatementOutcome>;
+  /** a new id for each run: a cell written patches the rows of a run, which stays the same run */
+  runId: string;
+};
 
 type Props = {
   rowsAsArray: boolean;
@@ -77,6 +86,12 @@ type Props = {
   submitting: boolean;
   /** the column order of the database's tables, which picks the label of a foreign key; no label without it */
   displayAfterByTable?: DisplayAfterByTable;
+  /** writes into the run what a cell of a statement's result holds once written; without it the grid keeps showing what ran */
+  onValueUpdated?: (
+    statement: number,
+    detail: CellDetail,
+    value: unknown
+  ) => void;
 };
 
 enum View {
@@ -101,8 +116,8 @@ const LABELS_STALE_TIME = 10 * 60 * 1000;
 
 /** The rows selected in each result of one execution of the editor. */
 interface ExecutionSelections {
-  /** the results of that execution */
-  outcomes: Array<StatementOutcome>;
+  /** the run of that execution */
+  runId: string | undefined;
   /** a new number for each execution: as their key, it remounts the grids, which keep their atom for life */
   gridKey: number;
   /** one per result, by position */
@@ -117,11 +132,13 @@ interface ExecutionSelections {
 
 /** Nothing selected yet in the results of a new execution. */
 function emptySelections(
-  outcomes: Array<StatementOutcome>,
+  data: SqlActionReturnTypes | undefined,
   gridKey: number
 ): ExecutionSelections {
+  const outcomes = data?.outcomes ?? NO_OUTCOMES;
+
   return {
-    outcomes,
+    runId: data?.runId,
     gridKey,
     atoms: outcomes.map(() => createAtom<RowSelectionState>({})),
     cursors: outcomes.map(() => createAtom<RowCursor>(NO_CURSOR)),
@@ -181,6 +198,7 @@ function OutcomePane({
   onCopied,
   labels,
   onRowsShown,
+  onValueUpdated,
 }: {
   outcome: StatementOutcome;
   view: View;
@@ -194,6 +212,7 @@ function OutcomePane({
   /** the labels of the active statement's foreign keys, absent on the others */
   labels: LabelsByColumn | undefined;
   onRowsShown: ((first: number, last: number) => void) | undefined;
+  onValueUpdated: ((detail: CellDetail, value: unknown) => void) | undefined;
 }): ReactElement {
   const { t } = useTranslation();
   const { result, error } = outcome;
@@ -220,6 +239,8 @@ function OutcomePane({
             panelOpenAtom={panelOpenAtom}
             labels={labels}
             onRowsShown={onRowsShown}
+            tableKeys={outcome.tableKeys}
+            onValueUpdated={onValueUpdated}
             ref={gridRef}
           />
         </Pane>
@@ -261,6 +282,7 @@ export default function RawSqlResult({
   submitting,
   rowsAsArray = false,
   displayAfterByTable,
+  onValueUpdated,
 }: Props) {
   const { t } = useTranslation();
   const outcomes = data?.outcomes ?? NO_OUTCOMES;
@@ -270,13 +292,11 @@ export default function RawSqlResult({
   const [chosen, setChosen] = useState<number | null>(null);
   const [view, setView] = useState<View>(View.Data);
 
-  // a result is selected by position, which means nothing in the next one
-  const [selections, setSelections] = useState(() =>
-    emptySelections(outcomes, 0)
-  );
+  // a result is selected by position, which means nothing in the next run
+  const [selections, setSelections] = useState(() => emptySelections(data, 0));
 
-  if (selections.outcomes !== outcomes) {
-    setSelections(emptySelections(outcomes, selections.gridKey + 1));
+  if (selections.runId !== data?.runId) {
+    setSelections(emptySelections(data, selections.gridKey + 1));
     setChosen(null);
   }
 
@@ -288,7 +308,9 @@ export default function RawSqlResult({
   const rows = outcome ? rowsOf(outcome) : null;
   const fields = outcome?.result?.[1] ?? NO_FIELDS;
 
-  const { pages, onRowsShown } = useSeenPages(rows);
+  const { pages, onRowsShown } = useSeenPages(
+    rows && `${data?.runId}/${active}`
+  );
   const labels = useForeignKeyLabels(
     rows,
     fields,
@@ -365,6 +387,10 @@ export default function RawSqlResult({
               onCopied={onCopied}
               labels={index === active ? labels : undefined}
               onRowsShown={index === active ? onRowsShown : undefined}
+              onValueUpdated={
+                onValueUpdated &&
+                ((detail, value) => onValueUpdated(index, detail, value))
+              }
             />
           </Pane>
         ))}
