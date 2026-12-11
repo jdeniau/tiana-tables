@@ -7,7 +7,7 @@ import {
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import type { Driver, FileConnectionParams } from '..';
-import type { ResultField } from '../../resultField';
+import { type ResultField, columnOrigin } from '../../resultField';
 import { asSqlError } from '../../sqlError';
 import type { SqlBoundValues, WriteResult } from '../../types';
 import { toFieldKind } from './fieldKind';
@@ -88,14 +88,7 @@ function toResultFields(
   return columns.map((column) => ({
     name: column.name,
     // the table itself, not its alias, as PostgreSQL answers it
-    origin:
-      column.database && column.table && column.column
-        ? {
-            database: column.database,
-            table: column.table,
-            column: column.column,
-          }
-        : null,
+    origin: columnOrigin(column.database, column.table, column.column),
     kind: toFieldKind(column.type),
   }));
 }

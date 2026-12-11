@@ -29,6 +29,15 @@ export interface ColumnOrigin {
   column: string;
 }
 
+/** The origin its three parts name, or `null` when a driver gives one of them none: `null`, `undefined` or an empty string. */
+export function columnOrigin(
+  database: string | null | undefined,
+  table: string | null | undefined,
+  column: string | null | undefined
+): ColumnOrigin | null {
+  return database && table && column ? { database, table, column } : null;
+}
+
 /** One column of a result, as the renderer sees it. */
 export interface ResultField {
   /** the name the result gives it, its alias when it has one */

@@ -5,7 +5,7 @@ import type {
   SslOptions,
 } from 'mysql2/promise';
 import type { Driver, ServerConnectionParams } from '..';
-import type { ResultField } from '../../resultField';
+import { type ResultField, columnOrigin } from '../../resultField';
 import { asSqlError } from '../../sqlError';
 import { SslMode } from '../../sslMode';
 import type { QueryReturnType, ResultRow } from '../../types';
@@ -50,10 +50,7 @@ function toResultFields(
     // `orgTable` and not `table`, which holds the alias where the query gave one.
     // mysql2 spells "none" as an empty string: an expression has no table, and a
     // column a view computes has no database on MariaDB
-    origin:
-      field.orgTable && field.db
-        ? { database: field.db, table: field.orgTable, column: field.orgName }
-        : null,
+    origin: columnOrigin(field.db, field.orgTable, field.orgName),
     kind: toFieldKind(field.type, field.characterSet, field.extendedFormat),
     // measured: a UUID column carries the type name, a JSON one the format
     extendedType: field.extendedTypeName ?? field.extendedFormat,
