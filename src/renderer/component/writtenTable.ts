@@ -3,7 +3,10 @@ import type { CountRowsRequest } from '../../sql/countRows';
 import type { SelectLabelsRequest } from '../../sql/selectLabels';
 import { queryKeys } from '../queryKeys';
 
-/** Asks again what a cell written in `table` can change: the labels and the counts read from that table. */
+/**
+ * Asks again what a cell written in `table` can change: the labels and the counts read from that table.
+ * Its rows are the caller's: the table page patches its own, the SQL page invalidates them.
+ */
 export function invalidateWrittenTable(
   queryClient: QueryClient,
   connectionSlug: string,

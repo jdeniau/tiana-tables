@@ -375,6 +375,14 @@ function ConnectionSqlPage() {
       databaseName,
       origin.table
     );
+    // the table page keeps its rows a while: it would show the value it read
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.everyTableRows(
+        connectionSlug,
+        databaseName,
+        origin.table
+      ),
+    });
   };
 
   if (sqlQuery === null) {

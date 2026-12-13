@@ -558,7 +558,7 @@ describe('the page', () => {
     );
   });
 
-  test('writes the value of a cell into the run, and asks anew the labels read from its table alone', async () => {
+  test('writes the value of a cell into the run, and asks anew the labels and the rows read from its table alone', async () => {
     const queryClient = createQueryClient();
     const runKey = queryKeys.sqlResult('client-a', 'shop');
     const labelsOf = (table: string) =>
@@ -596,6 +596,10 @@ describe('the page', () => {
     });
     queryClient.setQueryData(labelsOf('article'), { byKey: {} });
     queryClient.setQueryData(labelsOf('auteur'), { byKey: {} });
+    const rowsOf = (table: string) =>
+      queryKeys.tableRows('client-a', 'shop', table, `SELECT * FROM ${table}`);
+    queryClient.setQueryData(rowsOf('article'), { pages: [], pageParams: [] });
+    queryClient.setQueryData(rowsOf('auteur'), { pages: [], pageParams: [] });
     await renderPage(queryClient);
 
     act(() =>
@@ -627,6 +631,11 @@ describe('the page', () => {
     });
     expect(
       [labelsOf('article'), labelsOf('auteur')].map(
+        (key) => queryClient.getQueryState(key)?.isInvalidated
+      )
+    ).toEqual([true, false]);
+    expect(
+      [rowsOf('article'), rowsOf('auteur')].map(
         (key) => queryClient.getQueryState(key)?.isInvalidated
       )
     ).toEqual([true, false]);
