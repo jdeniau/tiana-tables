@@ -21,6 +21,7 @@ const fr: Translation = {
     ' generated {Lecture seule : cette colonne est calculée par le serveur.}' +
     ' indirectRead {Lecture seule : la requête ne lit pas cette colonne directement dans sa table (vue, sous-requête, UNION ou WITH).}' +
     ' keyNotInResult {Lecture seule : sélectionnez toute la clé primaire de la table de cette colonne pour la modifier.}' +
+    " keysUnread {Lecture seule : la clé primaire de la table de cette colonne n'a pas pu être lue.}" +
     " noPrimaryKey {Lecture seule : aucune clé primaire n'identifie cette ligne.}" +
     ' tableReadTwice {Lecture seule : la requête lit deux fois la table de cette colonne, sa ligne est ambiguë.}' +
     " unknownColumn {Lecture seule : cette colonne n'appartient à aucune table de cette base.}" +

@@ -18,7 +18,10 @@ export interface TableKeys {
   viewFields: ReadonlyArray<number>;
 }
 
-/** How the cells of a result reach their rows, the primary key asked once per table the statement reads once. */
+/**
+ * How the cells of a result reach their rows, the primary key asked once per table the statement reads once.
+ * A question the server does not answer holds read-only the tables it was about, rather than the whole run failing.
+ */
 export async function tableKeysOf(
   sql: string,
   engine: DatabaseEngine,
@@ -39,9 +42,30 @@ export async function tableKeysOf(
   }
 
   const reads = readsOf(sql, engine, database);
-  const viewFields = reads
-    ? viewFieldsOf(reads, origins, await relations())
-    : [];
+  let viewFields: Array<number> = [];
+
+  if (reads) {
+    let known: Array<Relation>;
+
+    try {
+      known = await relations();
+    } catch (error) {
+      console.error('The relations of the database could not be read', error);
+
+      const unread = { reason: NotEditableReason.KeysUnread } as const;
+
+      return {
+        byTable: Object.fromEntries(
+          origins.flatMap((origin) => (origin ? [[origin.table, unread]] : []))
+        ),
+        withoutTable,
+        viewFields: [],
+      };
+    }
+
+    viewFields = viewFieldsOf(reads, origins, known);
+  }
+
   const trusted = origins.map((origin, index) =>
     viewFields.includes(index) ? null : origin
   );
@@ -61,7 +85,15 @@ export async function tableKeysOf(
       return { reason: NotEditableReason.TableReadTwice };
     }
 
-    const primaryKey = await primaryKeyColumns(table);
+    let primaryKey: Array<string>;
+
+    try {
+      primaryKey = await primaryKeyColumns(table);
+    } catch (error) {
+      console.error(`The primary key of ${table} could not be read`, error);
+
+      return { reason: NotEditableReason.KeysUnread };
+    }
 
     if (primaryKey.length === 0) {
       return { reason: NotEditableReason.NoPrimaryKey };

@@ -292,6 +292,34 @@ describe('action', () => {
     expect(window.sql.listTables).toHaveBeenCalledWith('shop');
   });
 
+  test('runs on, its result read-only, when the server does not answer the key of a table it reads', async () => {
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(window.sql.executeQuery).mockResolvedValue([
+      [{ id: 1 }],
+      [tableField('shop', 'article', 'id', FieldKind.Number)],
+    ]);
+    vi.mocked(window.sql.getPrimaryKeyColumns).mockRejectedValue(
+      new Error('denied')
+    );
+
+    const run = await runAction(
+      'shop',
+      'SELECT id FROM article; SELECT id FROM article',
+      { mode: RunMode.All }
+    );
+
+    expect(run.outcomes).toEqual([
+      expect.objectContaining({
+        tableKeys: expect.objectContaining({
+          byTable: { article: { reason: NotEditableReason.KeysUnread } },
+        }),
+      }),
+      expect.objectContaining({ sql: 'SELECT id FROM article' }),
+    ]);
+    expect(window.queryHistory.record).toHaveBeenCalledTimes(2);
+    logError.mockRestore();
+  });
+
   test('keeps what the run answered for the next visit of the page', async () => {
     const queryClient = createQueryClient();
 

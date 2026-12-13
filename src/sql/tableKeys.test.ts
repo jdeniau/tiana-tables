@@ -299,4 +299,58 @@ describe('tableKeysOf', () => {
 
     expect(keys.withoutTable).toBe(NotEditableReason.UnknownColumn);
   });
+
+  describe('a question the server does not answer', () => {
+    const SQL =
+      'SELECT a.titre, a.id AS article, au.id AS auteur FROM article a JOIN auteur au ON au.id = a.auteur_id';
+    const FIELDS = [
+      field('article', 'titre'),
+      { ...field('article', 'id'), name: 'article' },
+      { ...field('auteur', 'id'), name: 'auteur' },
+    ];
+
+    test('holds read-only the table whose key it is about, and it alone', async () => {
+      const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const keys = await tableKeysOf(
+        SQL,
+        DatabaseEngine.MySQL,
+        FIELDS,
+        'shop',
+        async (table) =>
+          table === 'auteur'
+            ? Promise.reject(new Error('denied'))
+            : PRIMARY_KEYS[table],
+        async () => RELATIONS
+      );
+
+      expect(keys.byTable).toEqual({
+        article: { primaryKey: ['id'] },
+        auteur: { reason: NotEditableReason.KeysUnread },
+      });
+      expect(logError).toHaveBeenCalled();
+      logError.mockRestore();
+    });
+
+    test('holds every table read-only when the relations of the database are unknown', async () => {
+      const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const keys = await tableKeysOf(
+        SQL,
+        DatabaseEngine.MySQL,
+        FIELDS,
+        'shop',
+        async (table) => PRIMARY_KEYS[table],
+        () => Promise.reject(new Error('denied'))
+      );
+
+      expect(keys).toEqual({
+        byTable: {
+          article: { reason: NotEditableReason.KeysUnread },
+          auteur: { reason: NotEditableReason.KeysUnread },
+        },
+        withoutTable: NotEditableReason.UnknownColumn,
+        viewFields: [],
+      });
+      logError.mockRestore();
+    });
+  });
 });

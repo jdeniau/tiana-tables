@@ -16,6 +16,8 @@ export enum NotEditableReason {
   TableReadTwice = 'tableReadTwice',
   /** the result leaves out a column of its table's primary key */
   KeyNotInResult = 'keyNotInResult',
+  /** the server did not answer the primary key of its table, or which of its relations are views */
+  KeysUnread = 'keysUnread',
 }
 
 /** Why no row of a table can be reached from a cell: every reason but those of the column itself. */
