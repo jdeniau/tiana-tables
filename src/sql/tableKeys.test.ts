@@ -228,9 +228,9 @@ describe('tableKeysOf', () => {
     });
   });
 
-  test("trusts every column of its tables beside another database's", async () => {
+  test("trusts a column its list ties to a table beside another database's", async () => {
     const { keys } = await keysOf(
-      'SELECT * FROM article a JOIN other.t o ON o.id = a.id',
+      'SELECT a.id, a.titre, o.id FROM article a JOIN other.t o ON o.id = a.id',
       [
         field('article', 'id'),
         field('article', 'titre'),
@@ -251,11 +251,19 @@ describe('tableKeysOf', () => {
       'SELECT * FROM article a JOIN other.recent article ON article.id = a.id',
     ],
     [
+      DatabaseEngine.MySQL,
+      'SELECT * FROM other.article JOIN article a ON other.article.id = a.id',
+    ],
+    [
+      DatabaseEngine.MySQL,
+      'SELECT * FROM article a JOIN other.t o ON o.id = a.id',
+    ],
+    [
       DatabaseEngine.SQLite,
       'SELECT * FROM article a JOIN temp.recent r ON r.id = a.id',
     ],
   ])(
-    'refuses the columns it does not tie on %s once another database may pose as its own: %s',
+    'refuses the columns it does not tie on %s once it reads another database: %s',
     async (engine, sql) => {
       const { keys } = await keysOf(
         sql,

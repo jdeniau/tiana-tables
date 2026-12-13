@@ -288,7 +288,7 @@ describe.each([
     expect(readsOf(sql, engine, 'shop')).toEqual({
       counts: expect.any(Map),
       columns,
-      readsElsewhereAsOwn: false,
+      readsAnotherDatabase: false,
     });
   });
 
@@ -302,7 +302,7 @@ describe.each([
     ).toEqual({
       counts: new Map([['article', 1]]),
       columns: ['article', null, null],
-      readsElsewhereAsOwn: false,
+      readsAnotherDatabase: true,
     });
   });
 
@@ -311,19 +311,28 @@ describe.each([
     'SELECT * FROM article a JOIN other.vue article ON article.id = a.id',
     'SELECT * FROM other.vue article JOIN article a ON article.id = a.id',
     'SELECT * FROM article a JOIN other.article ON other.article.id = a.id',
-  ])('reads another database under the name of its own in %s', (sql) => {
-    expect(readsOf(sql, engine, 'shop')?.readsElsewhereAsOwn).toBe(true);
+    'SELECT * FROM other.article JOIN article a ON other.article.id = a.id',
+    'SELECT * FROM article a JOIN other.t o ON o.id = a.id',
+  ])('reads another database in %s', (sql) => {
+    expect(readsOf(sql, engine, 'shop')?.readsAnotherDatabase).toBe(true);
+  });
+
+  test.each([
+    'SELECT article.titre FROM other.article JOIN article ON other.article.id = article.id',
+    'SELECT article.titre FROM article JOIN other.article ON other.article.id = article.id',
+  ])('ties a column to no relation two of them name alike in %s', (sql) => {
+    expect(readsOf(sql, engine, 'shop')?.columns).toEqual([null]);
   });
 });
 
 test.each([
   ['SELECT * FROM article a JOIN temp.recent r ON r.id = a.id', true],
   ['SELECT * FROM article a JOIN TEMP.recent r ON r.id = a.id', true],
-  ['SELECT * FROM article a JOIN aux.t o ON o.id = a.id', false],
-])('readsOf on SQLite reads %s as its own: %s', (sql, asOwn) => {
-  expect(readsOf(sql, DatabaseEngine.SQLite, 'main')?.readsElsewhereAsOwn).toBe(
-    asOwn
-  );
+  ['SELECT * FROM article a JOIN aux.t o ON o.id = a.id', true],
+])('readsOf on SQLite reads another database in %s: %s', (sql, other) => {
+  expect(
+    readsOf(sql, DatabaseEngine.SQLite, 'main')?.readsAnotherDatabase
+  ).toBe(other);
 });
 
 // SQLite reads a string as a name where a name is expected

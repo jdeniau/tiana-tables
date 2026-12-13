@@ -51,9 +51,6 @@ export const mysqlDialect: Dialect = {
 
   isSystemDatabase: (databaseName) => SYSTEM_DATABASES.has(databaseName),
 
-  // MariaDB names a view's alias as its columns' table, which `readsOf` checks itself
-  databasesViewingOthers: new Set(),
-
   metadata: mysqlMetadata,
 
   guardedUpdate: mysqlGuardedUpdate,
