@@ -1,4 +1,4 @@
-import { NotEditableReason } from './columnEditing';
+import { type NoKeyReason, NotEditableReason } from './columnEditing';
 import { type Relation, isView } from './dialect/metadata';
 import type { DatabaseEngine } from './engine';
 import { type ColumnOrigin, type ResultField, originIn } from './resultField';
@@ -7,13 +7,13 @@ import { type StatementReads, holdsSeveralQueries, readsOf } from './tableName';
 /** How the cells a result reads from one table reach their row: its primary key, read from the result, or why it cannot be. */
 export type TableKey =
   | { primaryKey: Array<string>; reason?: undefined }
-  | { reason: NotEditableReason; primaryKey?: undefined };
+  | { reason: NoKeyReason; primaryKey?: undefined };
 
 export interface TableKeys {
   /** by table name, for each table of the current database the result reads */
   byTable: Record<string, TableKey>;
   /** why a column read from no table of the current database cannot be written */
-  withoutTable: NotEditableReason;
+  withoutTable: NoKeyReason;
   /** the fields a view may have answered, by position: their origin may name another row than the one read */
   viewFields: ReadonlyArray<number>;
 }

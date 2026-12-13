@@ -12,6 +12,7 @@ import { FieldKind, type ResultField } from '../../../../sql/resultField';
 import { tableField } from '../../../../sql/resultField.testing';
 import type { SelectLabelsRequest } from '../../../../sql/selectLabels';
 import type { SqlError } from '../../../../sql/sqlError';
+import type { TableKeys } from '../../../../sql/tableKeys';
 import type { ResultRow, WriteResult } from '../../../../sql/types';
 import { UpdateCellStatus } from '../../../../sql/updateCell';
 import RawSqlResult, { StatementOutcome } from './RowDataPacketResult';
@@ -40,7 +41,7 @@ const ERROR: SqlError = {
 };
 
 /** a result nothing of which can be written */
-const NO_TABLE_KEYS = {
+const NO_TABLE_KEYS: TableKeys = {
   byTable: {},
   withoutTable: NotEditableReason.UnknownColumn,
   viewFields: [],

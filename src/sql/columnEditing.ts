@@ -18,6 +18,12 @@ export enum NotEditableReason {
   KeyNotInResult = 'keyNotInResult',
 }
 
+/** Why no row of a table can be reached from a cell: every reason but those of the column itself. */
+export type NoKeyReason = Exclude<
+  NotEditableReason,
+  NotEditableReason.Generated | NotEditableReason.Binary
+>;
+
 export type CellEditability =
   { editable: true } | { editable: false; reason: NotEditableReason };
 
@@ -26,7 +32,7 @@ const EDITABLE: CellEditability = { editable: true };
 export function getCellEditability(
   column: ColumnDetail | undefined,
   /** why no primary key identifies the row, `null` when one does */
-  missingKey: NotEditableReason | null
+  missingKey: NoKeyReason | null
 ): CellEditability {
   if (missingKey) {
     return { editable: false, reason: missingKey };

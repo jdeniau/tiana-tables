@@ -21,7 +21,7 @@ import { AllColumnsContextProvider } from '../../contexts/AllColumnsContext';
 import { DatabaseContext } from '../../contexts/DatabaseContext';
 import { testables as dateDisplayTestables } from '../../contexts/DateDisplayContext';
 import { ForeignKeysContextProvider } from '../../contexts/ForeignKeysContext';
-import { NotEditableReason } from '../../sql/columnEditing';
+import { type NoKeyReason, NotEditableReason } from '../../sql/columnEditing';
 import type { ColumnDetail, ForeignKey } from '../../sql/dialect/metadata';
 import { mysqlDialect } from '../../sql/dialect/mysql';
 import { FieldKind } from '../../sql/resultField';
@@ -432,7 +432,7 @@ describe('context menu', () => {
     function renderRaw(
       byTable: TableKeys['byTable'],
       onValueUpdated: (detail: CellDetail, value: unknown) => void = () => {},
-      withoutTable = NotEditableReason.UnknownColumn
+      withoutTable: NoKeyReason = NotEditableReason.UnknownColumn
     ): void {
       window.clipboard = { readText: async () => '', writeText };
       window.sql = { ...window.sql, updateCell };
