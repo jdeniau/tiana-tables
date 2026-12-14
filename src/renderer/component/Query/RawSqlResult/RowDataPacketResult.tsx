@@ -287,7 +287,7 @@ function OutcomePane({
 
 /**
  * The result region of the SQL page: one header row holding the name, the
- * statements of the last run as a strip, what the active one answered in
+ * statements that answered as a strip, what the active one answered in
  * numbers, and the Data / Chart switch. The body shows the active statement.
  */
 export default function RawSqlResult({
