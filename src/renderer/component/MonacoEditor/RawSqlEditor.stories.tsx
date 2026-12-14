@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type monaco from 'monaco-editor';
 import { expect, waitFor } from 'storybook/test';
 import { AllColumnsContextProvider } from '../../../contexts/AllColumnsContext';
 import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext';
@@ -28,6 +29,25 @@ function column(table: string, name: string): ColumnDetail {
     allowedValues: [],
     multiValued: false,
   };
+}
+
+/** the editor of the story, once Monaco has loaded and mounted it */
+async function findEditor(): Promise<monaco.editor.ICodeEditor> {
+  const { editor } = await import('monaco-editor');
+
+  return waitFor(
+    () => {
+      const [mounted] = editor.getEditors();
+
+      if (!mounted) {
+        throw new Error('Monaco has not mounted yet');
+      }
+
+      return mounted;
+    },
+    // its first load takes a few seconds
+    { timeout: 10_000 }
+  );
 }
 
 const meta: Meta<typeof RawSqlEditor> = {
@@ -144,20 +164,7 @@ export const AutoFocus: Story = {
     defaultValue: `${'SELECT * FROM employe;\n'.repeat(40)}SELECT * FROM title;`,
   },
   play: async () => {
-    const monaco = await import('monaco-editor');
-    const editor = await waitFor(
-      () => {
-        const [mounted] = monaco.editor.getEditors();
-
-        if (!mounted) {
-          throw new Error('Monaco has not mounted yet');
-        }
-
-        return mounted;
-      },
-      // its first load takes a few seconds
-      { timeout: 10_000 }
-    );
+    const editor = await findEditor();
 
     await expect(editor.hasTextFocus()).toBe(true);
     await expect(editor.getPosition()).toEqual({ lineNumber: 41, column: 21 });
