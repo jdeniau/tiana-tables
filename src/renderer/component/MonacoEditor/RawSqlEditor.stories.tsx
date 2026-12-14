@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type monaco from 'monaco-editor';
 import { expect, waitFor } from 'storybook/test';
+import { styled } from 'styled-components';
 import { AllColumnsContextProvider } from '../../../contexts/AllColumnsContext';
 import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext';
 import { TableListContextProvider } from '../../../contexts/TableListContext';
@@ -10,7 +11,14 @@ import {
   RelationKind,
 } from '../../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../../sql/engine';
+import { size } from '../../theme';
+import { RegionBody } from '../Style/Region';
 import { RawSqlEditor } from './RawSqlEditor';
+
+/** a region two lines high, as short as the filters of a table page */
+const ShortRegion = styled.div`
+  height: calc(2 * ${size.line});
+`;
 
 /** the tables the completion proposes */
 function tables(...names: Array<string>): Array<Relation> {
@@ -154,6 +162,39 @@ export const AsATableFilter: Story = {
     defaultValue: `e.gender = 'F'`,
     queryPrefix: 'SELECT * FROM `employe` e WHERE ',
     monacoOptions: { lineNumbers: 'off' },
+  },
+};
+
+/** the suggestions overflow a region shorter than them, over what follows it */
+export const SuggestionsOverflowTheRegion: Story = {
+  args: {
+    autoFocus: true,
+    defaultValue: 'SELECT * FROM employe WHERE ',
+    style: { height: '100%' },
+  },
+  decorators: [
+    (Story) => (
+      <ShortRegion>
+        <RegionBody>
+          <Story />
+        </RegionBody>
+      </ShortRegion>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    const editor = await findEditor();
+
+    editor.trigger('keyboard', 'editor.action.triggerSuggest', {});
+
+    const list = await canvas.findByRole('listbox');
+    const options = await canvas.findAllByRole('option');
+    const { x, y, width, height } =
+      options[options.length - 1].getBoundingClientRect();
+
+    await expect(options.length).toBeGreaterThan(3);
+    await expect(
+      list.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+    ).toBe(true);
   },
 };
 

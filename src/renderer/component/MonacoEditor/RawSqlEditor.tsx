@@ -91,6 +91,8 @@ const BASE_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
   hideCursorInOverviewRuler: true,
   scrollBeyondLastLine: false,
   scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8 },
+  // the suggestions and the hovers overflow the editor, past the `overflow: auto` of the region holding it
+  fixedOverflowWidgets: true,
 };
 
 export type RawSqlEditorHandle = {
