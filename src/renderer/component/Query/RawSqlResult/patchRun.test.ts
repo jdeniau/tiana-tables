@@ -218,6 +218,30 @@ describe('patchRun', () => {
       ).toEqual({ 0: [2] });
     });
 
+    test('those of a table named like the written one, in another database', () => {
+      // SELECT a.id, a.archive_id, aa.titre FROM article a JOIN archive.article aa ON aa.id = a.archive_id
+      const BY_ARCHIVE = selected(
+        [
+          field('article', 'id'),
+          field('article', 'archive_id'),
+          tableField('archive', 'article', 'titre', FieldKind.String),
+        ],
+        [[2, 7, 'Le Fil']]
+      );
+
+      expect(
+        patchRun(
+          { outcomes: [BY_ARCHIVE], runId: 'run' },
+          0,
+          'shop',
+          { database: 'shop', table: 'article', column: 'archive_id' },
+          [{ column: 'id', value: 2 }],
+          8,
+          [{ database: 'archive', table: 'article' }]
+        ).outcomes[0]?.staleFields
+      ).toEqual({ 0: [2] });
+    });
+
     test('keeps the marks of the rows written before, as they were', () => {
       const once = moveToCategory5(
         { outcomes: [BY_CATEGORY], runId: 'run' },

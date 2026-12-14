@@ -212,7 +212,6 @@ describe('ForeignKeysHelper', () => {
     });
   });
 
-  // the keys of "Le Fil" pointing at `auteur`, `article_media` and `categorie`
   describe('getTablesReachedFrom', () => {
     const key = (
       constraintName: string,
@@ -270,6 +269,7 @@ describe('ForeignKeysHelper', () => {
     });
   });
 
+  // the keys of "Le Fil" pointing at `auteur`, `article_media` and `categorie`
   describe('getReferencingKeys', () => {
     const key = (
       constraintName: string,

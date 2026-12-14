@@ -50,7 +50,7 @@ export function patchRun(
   const writtenIndexes = indexesOf(origin.column);
   const staleIndexes = fields.flatMap(({ origin: read }, index) =>
     read === null ||
-    (read.table !== origin.table &&
+    (!(read.database === origin.database && read.table === origin.table) &&
       reached.some(
         ({ database: reachedDatabase, table }) =>
           read.database === reachedDatabase && read.table === table
