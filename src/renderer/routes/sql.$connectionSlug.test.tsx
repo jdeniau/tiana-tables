@@ -8,8 +8,9 @@ import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_THEME } from '../../configuration/themes';
+import { ForeignKeysContextProvider } from '../../contexts/ForeignKeysContext';
 import { NotEditableReason } from '../../sql/columnEditing';
-import { RelationKind } from '../../sql/dialect/metadata';
+import { type ForeignKey, RelationKind } from '../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../sql/engine';
 import type { QueryHistoryContent } from '../../sql/history/recordedStatement';
 import { FieldKind } from '../../sql/resultField';
@@ -542,7 +543,10 @@ describe('the page', () => {
   });
 
   /** the page of the database `shop` of `client-a` */
-  async function renderPage(queryClient = createQueryClient()) {
+  async function renderPage(
+    queryClient = createQueryClient(),
+    foreignKeys: Array<ForeignKey> = []
+  ) {
     const router = createMemoryRouter(
       [
         {
@@ -563,7 +567,12 @@ describe('the page', () => {
       root.render(
         <ThemeProvider theme={DEFAULT_THEME}>
           <QueryClientProvider client={queryClient}>
-            <RouterProvider router={router} />
+            <ForeignKeysContextProvider
+              foreignKeys={foreignKeys}
+              database="shop"
+            >
+              <RouterProvider router={router} />
+            </ForeignKeysContextProvider>
           </QueryClientProvider>
         </ThemeProvider>
       );
@@ -667,5 +676,68 @@ describe('the page', () => {
         (key) => queryClient.getQueryState(key)?.isInvalidated
       )
     ).toEqual([true, false]);
+  });
+
+  test('marks the fields of the table that the written foreign key joins', async () => {
+    const queryClient = createQueryClient();
+    const runKey = queryKeys.sqlResult('client-a', 'shop');
+    queryClient.setQueryData(runKey, {
+      outcomes: [
+        {
+          sql: 'SELECT a.id, a.categorie_id, c.nom FROM article a JOIN categorie c ON c.id = a.categorie_id',
+          result: [
+            [[2, 4, 'International']],
+            [
+              tableField('shop', 'article', 'id', FieldKind.Number),
+              tableField('shop', 'article', 'categorie_id', FieldKind.Number),
+              tableField('shop', 'categorie', 'nom', FieldKind.String),
+            ],
+          ],
+          hasLimit: false,
+          durationMs: 1,
+          tableKeys: {
+            byTable: {
+              article: { primaryKey: ['id'] },
+              categorie: { primaryKey: ['id'] },
+            },
+            withoutTable: NotEditableReason.UnknownColumn,
+            viewFields: [],
+          },
+        },
+      ],
+      runId: 'run',
+    });
+    await renderPage(queryClient, [
+      {
+        constraintName: 'fk_article_categorie',
+        table: 'article',
+        column: 'categorie_id',
+        referencedDatabase: 'shop',
+        referencedTable: 'categorie',
+        referencedColumn: 'id',
+      },
+    ]);
+
+    act(() =>
+      resultPanel.onValueUpdated?.(
+        0,
+        {
+          column: {
+            origin: {
+              database: 'shop',
+              table: 'article',
+              column: 'categorie_id',
+            },
+          },
+          rowKey: [{ column: 'id', value: 2 }],
+        } as CellDetail,
+        5
+      )
+    );
+
+    expect(queryClient.getQueryData(runKey)).toEqual({
+      outcomes: [expect.objectContaining({ staleFields: { 0: [2] } })],
+      runId: 'run',
+    });
   });
 });

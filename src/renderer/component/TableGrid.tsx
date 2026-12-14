@@ -131,6 +131,9 @@ enum SortDirection {
   Desc = 'desc',
 }
 
+/** the indexes of fields in `fields`, for each row by its position in `result` */
+export type StaleFields = Readonly<Record<number, ReadonlyArray<number>>>;
+
 interface TableGridProps<R extends ResultRow> {
   rowsAsArray?: boolean;
   result: null | Array<R>;
@@ -140,6 +143,8 @@ interface TableGridProps<R extends ResultRow> {
   primaryKeys?: Array<string>;
   /** how the cells of each table a raw result reads reach their row; without it they are read-only */
   tableKeys?: TableKeys;
+  /** the cells drawn faded, with a tooltip: read before a write changed what they show */
+  staleFields?: StaleFields;
   /**
    * Called once a cell has been written, with the value the server now holds.
    * The owner of `result` patches the row with it — without this the grid keeps
@@ -265,6 +270,7 @@ function TableGrid<Row extends ResultRow>({
   loading = false,
   primaryKeys,
   tableKeys,
+  staleFields,
   rowsAsArray = false,
   onValueUpdated,
   onFilterChange,
@@ -676,6 +682,7 @@ function TableGrid<Row extends ResultRow>({
               onShowRow={showRow}
               pinnedRowCount={pinnedRowCount}
               onRowsShown={onRowsShown}
+              staleFields={staleFields}
             />
           )}
         </StyledTable>
@@ -917,6 +924,7 @@ interface TableBodyProps<Row extends ResultRow> {
   onShowRow: ShowRow<Row> | undefined;
   pinnedRowCount: number;
   onRowsShown: ((first: number, last: number) => void) | undefined;
+  staleFields: StaleFields | undefined;
 }
 
 // keep the virtualizer in the lowest component possible: it re-renders on
@@ -936,6 +944,7 @@ function TableBody<Row extends ResultRow>({
   onShowRow,
   pinnedRowCount,
   onRowsShown,
+  staleFields,
 }: TableBodyProps<Row>): ReactElement {
   const { rows } = table.getRowModel();
   const selection = useSelector(table.atoms.rowSelection);
@@ -974,6 +983,7 @@ function TableBody<Row extends ResultRow>({
             onCellContextMenu={onCellContextMenu}
             selected={selection[row.id] === true}
             selectedColumns={cells[row.id]}
+            staleFields={staleFields?.[row.index]}
             onSelectCell={onSelectCell}
             shown={shownId === row.id}
             onShowRow={onShowRow}
@@ -1005,6 +1015,8 @@ interface BodyRowProps<Row extends ResultRow> {
   selected: boolean;
   /** the ids of the columns whose cell is selected, `undefined` for a row with none */
   selectedColumns: ReadonlyArray<string> | undefined;
+  /** the indexes of the fields read before a write, `undefined` for a row with none */
+  staleFields: ReadonlyArray<number> | undefined;
   onSelectCell: SelectCell<Row> | undefined;
   /** the row the side panel shows */
   shown: boolean;
@@ -1021,6 +1033,7 @@ function BodyRowInner<Row extends ResultRow>({
   onCellContextMenu,
   selected,
   selectedColumns,
+  staleFields,
   onSelectCell,
   shown,
   onShowRow,
@@ -1062,6 +1075,7 @@ function BodyRowInner<Row extends ResultRow>({
         }
 
         const cellSelected = selectedColumns?.includes(column.id) ?? false;
+        const stale = staleFields?.includes(column.fieldIndex) ?? false;
         // a gesture on a cell out of the selection selects it alone first
         const selectAloneUnlessSelected = (): void => {
           if (onSelectCell && !selected && !cellSelected) {
@@ -1075,6 +1089,8 @@ function BodyRowInner<Row extends ResultRow>({
             className={className}
             data-selected={cellSelected || undefined}
             data-last-pinned={column.isLastPinned || undefined}
+            data-stale={stale || undefined}
+            title={stale ? translate('table.cell.stale') : undefined}
             style={{
               width: column.width,
               left: column.pinnedLeft ?? undefined,
@@ -1191,6 +1207,7 @@ const BodyRow = memo(
     prevProps.onCellContextMenu === nextProps.onCellContextMenu &&
     prevProps.selected === nextProps.selected &&
     prevProps.selectedColumns === nextProps.selectedColumns &&
+    prevProps.staleFields === nextProps.staleFields &&
     prevProps.onSelectCell === nextProps.onSelectCell &&
     prevProps.shown === nextProps.shown &&
     prevProps.onShowRow === nextProps.onShowRow
@@ -1293,6 +1310,11 @@ const ScrollContainer = styled.div`
   /* inset: a border would shift the cell's content */
   .tg-cell[data-selected] {
     box-shadow: inset 0 0 0 1px ${foreground};
+  }
+
+  /* the value and its links, not the cell, whose selection stays whole */
+  .tg-cell[data-stale] > * {
+    opacity: 0.3;
   }
 
   .tg-row:hover .tg-cell {

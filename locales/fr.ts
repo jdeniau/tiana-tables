@@ -320,6 +320,7 @@ const fr: Translation = {
   'settings.queryHistory.confirm.title': 'Effacer l’historique des requêtes ?',
   'settings.title': 'Réglages',
   'sqlPanel.callerButton': 'SQL',
+  'table.cell.stale': 'Lue avant la dernière écriture : relancez la requête',
   'table.columns.count': '{count, plural, one {# colonne} other {# colonnes}}',
   'table.contextMenu.copy':
     '{count, plural, one {Copier la valeur} other {Copier les # valeurs}}',

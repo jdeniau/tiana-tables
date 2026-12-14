@@ -29,7 +29,10 @@ import {
 import { RegionSegmented } from '../../Style/RegionSegmented';
 import { TabStrip, TabStripItem } from '../../Style/TabStrip';
 import { fill } from '../../Style/fill';
-import TableGrid, { type TableGridHandle } from '../../TableGrid';
+import TableGrid, {
+  type StaleFields,
+  type TableGridHandle,
+} from '../../TableGrid';
 import { NO_CURSOR, type RowCursor } from '../../gridSelectionGesture';
 import {
   type LabelsByColumn,
@@ -55,6 +58,8 @@ export type StatementOutcome =
       durationMs: number;
       /** how the cells of each table it reads reach their row, none for a write */
       tableKeys: TableKeys;
+      /** the fields a cell written since the run may have changed, by row */
+      staleFields?: StaleFields;
       error?: undefined;
     }
   | {
@@ -64,6 +69,7 @@ export type StatementOutcome =
       hasLimit?: undefined;
       durationMs?: undefined;
       tableKeys?: undefined;
+      staleFields?: undefined;
     };
 
 // unnamed until the server answers: `rowsAsArray` tells them apart by position
@@ -240,6 +246,7 @@ function OutcomePane({
             labels={labels}
             onRowsShown={onRowsShown}
             tableKeys={outcome.tableKeys}
+            staleFields={outcome.staleFields}
             onValueUpdated={onValueUpdated}
             ref={gridRef}
           />

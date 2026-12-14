@@ -323,6 +323,7 @@ export default {
   'settings.queryHistory.confirm.title': 'Clear the query history?',
   'settings.title': 'Settings',
   'sqlPanel.callerButton': 'SQL',
+  'table.cell.stale': 'Read before the last write: run the query again',
   'table.columns.count': '{count, plural, one {# column} other {# columns}}',
   'table.contextMenu.copy':
     '{count, plural, one {Copy value} other {Copy # values}}',
