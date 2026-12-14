@@ -21,6 +21,7 @@ export default {
     " keyNotInResult {Read-only: select the whole primary key of this column's table to edit it.}" +
     " keysUnread {Read-only: the primary key of this column's table could not be read.}" +
     ' noPrimaryKey {Read-only: no primary key identifies this row.}' +
+    ' stale {Read-only: read before the last write to its row. Run the query again to edit it.}' +
     " tableReadTwice {Read-only: the statement reads this column's table twice, so its row is ambiguous.}" +
     ' unknownColumn {Read-only: this column belongs to no table of this database.}' +
     ' other {Read-only.}}',
@@ -323,6 +324,7 @@ export default {
   'settings.queryHistory.confirm.title': 'Clear the query history?',
   'settings.title': 'Settings',
   'sqlPanel.callerButton': 'SQL',
+  'table.cell.stale': 'Read before the last write: run the query again',
   'table.columns.count': '{count, plural, one {# column} other {# columns}}',
   'table.contextMenu.copy':
     '{count, plural, one {Copy value} other {Copy # values}}',

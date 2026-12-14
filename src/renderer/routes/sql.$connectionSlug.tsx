@@ -19,6 +19,7 @@ import invariant from 'tiny-invariant';
 import { getDisplayAfterByTable } from '../../configuration/appState';
 import type { DisplayAfterByTable } from '../../configuration/columnOrder';
 import { PANEL } from '../../configuration/panels';
+import { useForeignKeysContext } from '../../contexts/ForeignKeysContext';
 import { useTranslation } from '../../i18n';
 import type { DatabaseEngine } from '../../sql/engine';
 import { hasLimitClause } from '../../sql/hasLimitClause';
@@ -328,6 +329,7 @@ function ConnectionSqlPage() {
   const { displayAfterByTable } = useLoaderData() as SqlLoaderData;
   const fetcher = useFetcher<SqlActionReturnTypes>();
   const queryClient = useQueryClient();
+  const foreignKeys = useForeignKeysContext();
   const resultQuery = sqlResultQuery(connectionSlug, databaseName);
   const { data } = useQuery(resultQuery);
   const [sqlQuery, saveSqlQuery] = useSqlFileStorage(connectionSlug);
@@ -367,7 +369,16 @@ function ConnectionSqlPage() {
     queryClient.setQueryData(
       resultQuery.queryKey,
       (run) =>
-        run && patchRun(run, statement, databaseName, origin, rowKey, value)
+        run &&
+        patchRun(
+          run,
+          statement,
+          databaseName,
+          origin,
+          rowKey,
+          value,
+          foreignKeys.getTablesReachedFrom(origin)
+        )
     );
     invalidateWrittenTable(
       queryClient,

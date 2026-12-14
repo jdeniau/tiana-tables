@@ -3,7 +3,10 @@ import { NotEditableReason } from '../../../../sql/columnEditing';
 import { FieldKind, type ResultField } from '../../../../sql/resultField';
 import { tableField } from '../../../../sql/resultField.testing';
 import type { ResultRow } from '../../../../sql/types';
-import type { StatementOutcome } from './RowDataPacketResult';
+import type {
+  SqlActionReturnTypes,
+  StatementOutcome,
+} from './RowDataPacketResult';
 import { patchRun } from './patchRun';
 
 const field = (table: string, column: string, name = column): ResultField => ({
@@ -60,7 +63,8 @@ describe('patchRun', () => {
           'shop',
           { database: 'shop', table: 'article', column: 'titre' },
           [{ column: 'id', value: 1 }],
-          'Le Fil rouge'
+          'Le Fil rouge',
+          []
         ).outcomes[0]
       )
     ).toEqual([
@@ -78,7 +82,8 @@ describe('patchRun', () => {
       'shop',
       { database: 'shop', table: 'article', column: 'titre' },
       [{ column: 'id', value: 2 }],
-      'La Chaîne'
+      'La Chaîne',
+      []
     );
 
     expect(patched.runId).toBe('run');
@@ -114,7 +119,8 @@ describe('patchRun', () => {
           'shop',
           { database: 'shop', table: 'article', column: 'titre' },
           [{ column: 'id', value: 1 }],
-          'Le Fil rouge'
+          'Le Fil rouge',
+          []
         ).outcomes[0]
       )
     ).toEqual([
@@ -143,12 +149,114 @@ describe('patchRun', () => {
             { column: 'article_id', value: 1 },
             { column: 'tag_id', value: 8 },
           ],
-          9
+          9,
+          []
         ).outcomes[0]
       )
     ).toEqual([
       [1, 7],
       [1, 9],
     ]);
+  });
+
+  describe('marks the fields that may show the value it replaced', () => {
+    // SELECT a.id, a.categorie_id, count(*) AS total, c.id, c.nom FROM article a JOIN categorie c ON c.id = a.categorie_id GROUP BY a.id
+    const BY_CATEGORY = selected(
+      [
+        field('article', 'id'),
+        field('article', 'categorie_id'),
+        { name: 'total', origin: null, kind: FieldKind.Number },
+        field('categorie', 'id'),
+        field('categorie', 'nom'),
+      ],
+      [
+        [2, 4, 1, 4, 'International'],
+        [3, 18, 1, 18, 'Numérique'],
+      ]
+    );
+    // categorie behind another table: every table reached counts, not the first alone
+    const CATEGORIE = [
+      { database: 'shop', table: 'auteur' },
+      { database: 'shop', table: 'categorie' },
+    ];
+    const moveToCategory5 = (
+      run: SqlActionReturnTypes,
+      article: number,
+      reached: Parameters<typeof patchRun>[6]
+    ) =>
+      patchRun(
+        run,
+        0,
+        'shop',
+        { database: 'shop', table: 'article', column: 'categorie_id' },
+        [{ column: 'id', value: article }],
+        5,
+        reached
+      );
+
+    test('in the written rows: those of the tables its foreign keys reach, and those without a table', () => {
+      expect(
+        moveToCategory5({ outcomes: [BY_CATEGORY], runId: 'run' }, 2, CATEGORIE)
+          .outcomes[0]?.staleFields
+      ).toEqual({ 0: [2, 3, 4] });
+    });
+
+    test.each([
+      ['no foreign key', []],
+      [
+        'a foreign key to its own table',
+        [{ database: 'shop', table: 'article' }],
+      ],
+      [
+        'a foreign key to another database',
+        [{ database: 'archive', table: 'categorie' }],
+      ],
+    ])('only those without a table, for a column of %s', (_, reached) => {
+      expect(
+        moveToCategory5({ outcomes: [BY_CATEGORY], runId: 'run' }, 2, reached)
+          .outcomes[0]?.staleFields
+      ).toEqual({ 0: [2] });
+    });
+
+    test('those of a table named like the written one, in another database', () => {
+      // SELECT a.id, a.archive_id, aa.titre FROM article a JOIN archive.article aa ON aa.id = a.archive_id
+      const BY_ARCHIVE = selected(
+        [
+          field('article', 'id'),
+          field('article', 'archive_id'),
+          tableField('archive', 'article', 'titre', FieldKind.String),
+        ],
+        [[2, 7, 'Le Fil']]
+      );
+
+      expect(
+        patchRun(
+          { outcomes: [BY_ARCHIVE], runId: 'run' },
+          0,
+          'shop',
+          { database: 'shop', table: 'article', column: 'archive_id' },
+          [{ column: 'id', value: 2 }],
+          8,
+          [{ database: 'archive', table: 'article' }]
+        ).outcomes[0]?.staleFields
+      ).toEqual({ 0: [2] });
+    });
+
+    test('keeps the marks of the rows written before, as they were', () => {
+      const once = moveToCategory5(
+        { outcomes: [BY_CATEGORY], runId: 'run' },
+        2,
+        CATEGORIE
+      );
+      const twice = moveToCategory5(once, 3, CATEGORIE);
+
+      expect(twice.outcomes[0]?.staleFields).toEqual({
+        0: [2, 3, 4],
+        1: [2, 3, 4],
+      });
+      expect(twice.outcomes[0]?.staleFields?.[0]).toBe(
+        once.outcomes[0]?.staleFields?.[0]
+      );
+    });
   });
 });

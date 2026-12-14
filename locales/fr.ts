@@ -23,6 +23,7 @@ const fr: Translation = {
     ' keyNotInResult {Lecture seule : sélectionnez toute la clé primaire de la table de cette colonne pour la modifier.}' +
     " keysUnread {Lecture seule : la clé primaire de la table de cette colonne n'a pas pu être lue.}" +
     " noPrimaryKey {Lecture seule : aucune clé primaire n'identifie cette ligne.}" +
+    ' stale {Lecture seule : lue avant la dernière écriture dans sa ligne. Relancez la requête pour la modifier.}' +
     ' tableReadTwice {Lecture seule : la requête lit deux fois la table de cette colonne, sa ligne est ambiguë.}' +
     " unknownColumn {Lecture seule : cette colonne n'appartient à aucune table de cette base.}" +
     ' other {Lecture seule.}}',
@@ -320,6 +321,7 @@ const fr: Translation = {
   'settings.queryHistory.confirm.title': 'Effacer l’historique des requêtes ?',
   'settings.title': 'Réglages',
   'sqlPanel.callerButton': 'SQL',
+  'table.cell.stale': 'Lue avant la dernière écriture : relancez la requête',
   'table.columns.count': '{count, plural, one {# colonne} other {# colonnes}}',
   'table.contextMenu.copy':
     '{count, plural, one {Copier la valeur} other {Copier les # valeurs}}',

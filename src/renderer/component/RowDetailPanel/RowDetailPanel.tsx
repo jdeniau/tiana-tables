@@ -36,7 +36,7 @@ import {
   RegionTools,
 } from '../Style/Region';
 import { RegionSegmented } from '../Style/RegionSegmented';
-import type { TableGridHandle } from '../TableGrid';
+import type { StaleFields, TableGridHandle } from '../TableGrid';
 import type { RowCursor } from '../gridSelectionGesture';
 import { rowIdOf } from '../rowId';
 import type { LabelsByColumn } from '../useForeignKeyLabels';
@@ -74,6 +74,8 @@ interface RowDetailPanelProps<Row extends ResultRow> {
   labels?: LabelsByColumn;
   /** the grid, whose modal and menu a double or secondary click on a field opens */
   gridRef?: RefObject<TableGridHandle | null>;
+  /** the fields the grid draws faded */
+  staleFields?: StaleFields;
 }
 
 /** A grid's region, and beside it, while a row is shown, the region of that row's fields. */
@@ -88,6 +90,7 @@ export function WithRowDetailPanel<Row extends ResultRow>({
   panelOpenAtom,
   labels,
   gridRef,
+  staleFields,
   insertPanel,
 }: RowDetailPanelProps<Row> & {
   children: ReactNode;
@@ -123,6 +126,7 @@ export function WithRowDetailPanel<Row extends ResultRow>({
       panelOpenAtom={panelOpenAtom}
       labels={labels}
       gridRef={gridRef}
+      staleFields={staleFields}
       index={index}
     />
   );
@@ -156,6 +160,7 @@ function RowDetailPanel<Row extends ResultRow>({
   panelOpenAtom,
   labels,
   gridRef,
+  staleFields,
   index,
 }: RowDetailPanelProps<Row> & { index: number }): ReactElement {
   const { t } = useTranslation();
@@ -305,6 +310,7 @@ function RowDetailPanel<Row extends ResultRow>({
             <FieldRow
               key={`${shownId}:${entry.fieldIndex}`}
               entry={entry}
+              stale={staleFields?.[index]?.includes(entry.fieldIndex) ?? false}
               onEdit={
                 gridRef &&
                 (() => gridRef.current?.editCell(shownId, entry.columnId))

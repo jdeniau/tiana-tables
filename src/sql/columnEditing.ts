@@ -18,6 +18,8 @@ export enum NotEditableReason {
   KeyNotInResult = 'keyNotInResult',
   /** the server did not answer the primary key of its table, or which of its relations are views */
   KeysUnread = 'keysUnread',
+  /** read before a write to its row, whose key may lead to another row since */
+  Stale = 'stale',
 }
 
 /** Why no row of a table can be reached from a cell: every reason but those of the column itself. */

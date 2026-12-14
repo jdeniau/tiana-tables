@@ -5,7 +5,10 @@ import connectionDecorator from '../../../../../.storybook/decorators/connection
 import reactRouterDecorator from '../../../../../.storybook/decorators/reactRouterDecorator';
 import { AllColumnsContextProvider } from '../../../../contexts/AllColumnsContext';
 import { DatabaseContext } from '../../../../contexts/DatabaseContext';
-import { ForeignKeysContextProvider } from '../../../../contexts/ForeignKeysContext';
+import {
+  ForeignKeysContextProvider,
+  useForeignKeysContext,
+} from '../../../../contexts/ForeignKeysContext';
 import { NotEditableReason } from '../../../../sql/columnEditing';
 import type { ColumnDetail } from '../../../../sql/dialect/metadata';
 import { FieldKind, type ResultField } from '../../../../sql/resultField';
@@ -250,6 +253,7 @@ const BY_TAG: StatementOutcome = {
 /** a result whose writes land, patched into the run as the SQL page does */
 function EditableResult(props: ComponentProps<typeof RawSqlResult>) {
   const [run, setRun] = useState(props.data);
+  const foreignKeys = useForeignKeysContext();
 
   useEffect(() => {
     window.sql = {
@@ -268,7 +272,15 @@ function EditableResult(props: ComponentProps<typeof RawSqlResult>) {
       onValueUpdated={(statement, { column, rowKey }, value) =>
         setRun((previous) =>
           previous && column.origin && rowKey
-            ? patchRun(previous, statement, 'db', column.origin, rowKey, value)
+            ? patchRun(
+                previous,
+                statement,
+                'db',
+                column.origin,
+                rowKey,
+                value,
+                foreignKeys.getTablesReachedFrom(column.origin)
+              )
             : previous
         )
       }
@@ -323,5 +335,143 @@ export const WrittenCell: Story = {
     );
     expect(canvas.getByText('Une trame')).toBeInTheDocument();
     expect(canvas.getByText(/^1 row \/ 3 rows/)).toBeInTheDocument();
+  },
+};
+
+/** an article beside its category, and how many rows it groups */
+const BY_CATEGORY: StatementOutcome = {
+  sql: 'SELECT a.id, a.categorie_id, count(*) AS total, c.id, c.nom FROM article a JOIN categorie c ON c.id = a.categorie_id GROUP BY a.id;',
+  result: [
+    [
+      [2, 4, 1, 4, 'International'],
+      [3, 18, 1, 18, 'Numérique'],
+    ] as unknown as Array<ResultRow>,
+    [
+      tableField('db', 'article', 'id', FieldKind.Number),
+      tableField('db', 'article', 'categorie_id', FieldKind.Number),
+      { name: 'total', origin: null, kind: FieldKind.Number },
+      tableField('db', 'categorie', 'id', FieldKind.Number),
+      tableField('db', 'categorie', 'nom', FieldKind.String),
+    ],
+  ],
+  hasLimit: false,
+  durationMs: 7,
+  tableKeys: {
+    byTable: {
+      article: { primaryKey: ['id'] },
+      categorie: { primaryKey: ['id'] },
+    },
+    withoutTable: NotEditableReason.UnknownColumn,
+    viewFields: [],
+  },
+};
+
+/**
+ * Writing a foreign key leaves the rest of the row as it ran: the category it pointed to, and the count.
+ * Those cells are faded, with a tooltip, until the query runs again. Right-click the first `categorie_id` to set it to NULL.
+ */
+export const StaleJoinedCells: Story = {
+  args: { ...ranWith([BY_CATEGORY]), rowsAsArray: true },
+  decorators: [
+    (Story) => (
+      <DatabaseContext value={{ database: 'db', setDatabase: () => {} }}>
+        <ForeignKeysContextProvider
+          foreignKeys={[
+            {
+              constraintName: 'fk_article_categorie',
+              table: 'article',
+              column: 'categorie_id',
+              referencedDatabase: 'db',
+              referencedTable: 'categorie',
+              referencedColumn: 'id',
+            },
+          ]}
+          database="db"
+        >
+          <AllColumnsContextProvider
+            allColumns={[
+              { ...auteurColumn('id'), table: 'article' },
+              {
+                ...auteurColumn('categorie_id'),
+                table: 'article',
+                nullable: true,
+              },
+            ]}
+          >
+            <Story />
+          </AllColumnsContextProvider>
+        </ForeignKeysContextProvider>
+      </DatabaseContext>
+    ),
+  ],
+  render: (args) => <EditableResult {...args} />,
+  play: async ({ canvasElement }) => {
+    const staleCells = () =>
+      [...canvasElement.querySelectorAll<HTMLElement>('td[data-stale]')].map(
+        (cell) => ({
+          row: cell.closest('tr')?.dataset.rowId,
+          text: cell.textContent,
+          title: cell.title,
+          opacity: getComputedStyle(cell.firstElementChild ?? cell).opacity,
+        })
+      );
+    const categoryOfFirstRow = canvasElement.querySelectorAll<HTMLElement>(
+      'tr[data-row-id="0"] td'
+    )[1];
+
+    expect(staleCells()).toEqual([]);
+
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: categoryOfFirstRow,
+    });
+    await userEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /Set to NULL/,
+      })
+    );
+
+    await waitFor(() => expect(staleCells()).toHaveLength(3));
+    const tooltip = 'Read before the last write: run the query again';
+    expect(staleCells()).toEqual([
+      { row: '0', text: '1', title: tooltip, opacity: '0.3' },
+      { row: '0', text: '4', title: tooltip, opacity: '0.3' },
+      { row: '0', text: 'International', title: tooltip, opacity: '0.3' },
+    ]);
+    expect(categoryOfFirstRow).toHaveTextContent('(NULL)');
+
+    // the key of categorie, read before the write, may lead to another row
+    await userEvent.dblClick(
+      canvasElement.querySelectorAll<HTMLElement>('tr[data-row-id="0"] td')[4]
+    );
+    expect(
+      await within(document.body).findByText(
+        /Read-only: read before the last write to its row/
+      )
+    ).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(
+      canvasElement.querySelector<HTMLElement>(
+        'tr[data-row-id="0"] button[aria-pressed]'
+      ) as HTMLElement
+    );
+    const panel = await waitFor(() => {
+      const aside = canvasElement.querySelector('aside');
+      expect(aside).not.toBeNull();
+
+      return aside as HTMLElement;
+    });
+    expect(
+      [...panel.querySelectorAll<HTMLElement>('[data-stale]')].map((value) => ({
+        text: value.textContent,
+        title: value.title,
+        opacity: getComputedStyle(value).opacity,
+      }))
+    ).toEqual([
+      { text: '1', title: tooltip, opacity: '0.3' },
+      { text: '4', title: tooltip, opacity: '0.3' },
+      { text: 'International', title: tooltip, opacity: '0.3' },
+    ]);
   },
 };

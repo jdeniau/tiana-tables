@@ -212,6 +212,63 @@ describe('ForeignKeysHelper', () => {
     });
   });
 
+  describe('getTablesReachedFrom', () => {
+    const key = (
+      constraintName: string,
+      table: string,
+      column: string,
+      referencedTable: string,
+      referencedDatabase = 'shop'
+    ): ForeignKey => ({
+      constraintName,
+      table,
+      column,
+      referencedDatabase,
+      referencedTable,
+      referencedColumn: 'id',
+    });
+    const helper = new ForeignKeysHelper(
+      [
+        key('fk_commentaire_article', 'commentaire', 'article_id', 'article'),
+        key('fk_commentaire_lecteur', 'commentaire', 'lecteur_id', 'lecteur'),
+        key('fk_article_categorie', 'article', 'categorie_id', 'categorie'),
+        key('fk_article_auteur', 'article', 'auteur_id', 'auteur', 'archive'),
+        key('fk_categorie_parent', 'categorie', 'parent_id', 'categorie'),
+        // the local `auteur`, whose key the one of `archive` must not lend
+        key('fk_auteur_ville', 'auteur', 'ville_id', 'ville'),
+        key('fk_envoi_article', 'envoi', 'article_une_id', 'article'),
+        key('fk_envoi_media', 'envoi', 'article_une_id', 'article_media'),
+      ],
+      'shop'
+    );
+    const from = (table: string, column: string, database = 'shop') =>
+      helper.getTablesReachedFrom({ database, table, column });
+
+    test('follows the keys of each table reached, once each, and those of the column alone', () => {
+      expect(from('commentaire', 'article_id')).toEqual([
+        { database: 'shop', table: 'article' },
+        { database: 'shop', table: 'categorie' },
+        { database: 'archive', table: 'auteur' },
+      ]);
+    });
+
+    test('follows every key holding the column', () => {
+      expect(from('envoi', 'article_une_id')).toEqual([
+        { database: 'shop', table: 'article' },
+        { database: 'shop', table: 'categorie' },
+        { database: 'archive', table: 'auteur' },
+        { database: 'shop', table: 'article_media' },
+      ]);
+    });
+
+    test.each([
+      ['a column of no key', 'commentaire', 'texte', 'shop'],
+      ['a column of another database', 'commentaire', 'article_id', 'archive'],
+    ])('reaches nothing from %s', (_case, table, column, database) => {
+      expect(from(table, column, database)).toEqual([]);
+    });
+  });
+
   // the keys of "Le Fil" pointing at `auteur`, `article_media` and `categorie`
   describe('getReferencingKeys', () => {
     const key = (
