@@ -52,6 +52,16 @@ export default function useCurrentStatementHighlight(
     let reportedCount: number | null = null;
     // `null` until reported: `undefined` is an editor without statements
     let reportedStatement: string | undefined | null = null;
+    let caretStatement: string | undefined;
+    // a selection dragged with the mouse reports where it ends, not each statement it crosses
+    let dragging = false;
+
+    const reportCaret = (): void => {
+      if (!dragging && caretStatement !== reportedStatement) {
+        reportedStatement = caretStatement;
+        reportCaretStatement(caretStatement);
+      }
+    };
 
     // Show what Ctrl+Enter would run, but only once there is a choice to make:
     // on a single statement the decoration would just repaint the whole editor.
@@ -69,12 +79,8 @@ export default function useCurrentStatementHighlight(
         model && position
           ? statementAtOffset(statements, model.getOffsetAt(position))
           : undefined;
-      const caretStatement = atCaret && statementIdentity(atCaret);
-
-      if (caretStatement !== reportedStatement) {
-        reportedStatement = caretStatement;
-        reportCaretStatement(caretStatement);
-      }
+      caretStatement = atCaret && statementIdentity(atCaret);
+      reportCaret();
 
       const current = statements.length > 1 ? atCaret : undefined;
 
@@ -104,11 +110,26 @@ export default function useCurrentStatementHighlight(
       highlightCurrentStatement
     );
 
+    // the release Monaco ends its drag on, seen on the window wherever the drag ends
+    const endDrag = (): void => {
+      dragging = false;
+      reportCaret();
+    };
+    const mouseDownListener = editor.onMouseDown(() => {
+      dragging = true;
+      window.addEventListener('pointerup', endDrag, {
+        capture: true,
+        once: true,
+      });
+    });
+
     highlightCurrentStatement();
 
     return () => {
       cursorListener.dispose();
       contentListener.dispose();
+      mouseDownListener.dispose();
+      window.removeEventListener('pointerup', endDrag, { capture: true });
       decorations.clear();
     };
   }, [monacoInstance, editor, engine]);
