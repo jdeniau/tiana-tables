@@ -40,7 +40,7 @@ function cell(
       id: name,
       fieldIndex: 0,
       name,
-      tableName: 'items',
+      origin: { database: 'shop', table: 'items', column: name },
       kind,
       width: '',
       pinnedLeft: null,
@@ -182,6 +182,20 @@ describe('rowsToInsert', () => {
     ).toBe('INSERT INTO `shop`.`items` (`id`) VALUES (1);');
   });
 
+  // `SELECT id, name AS title FROM items`
+  it('names each column by the column it is read from, not by its alias', () => {
+    expect(
+      rowsToInsert(mysqlDialect, 'shop', [
+        [
+          cell('id', FieldKind.Number, 1),
+          cell('title', FieldKind.String, 'x', {
+            origin: { database: 'shop', table: 'items', column: 'name' },
+          }),
+        ],
+      ])
+    ).toBe("INSERT INTO `shop`.`items` (`id`, `name`) VALUES (1, 'x');");
+  });
+
   it('offers nothing for a column no table of the schema holds', () => {
     expect(
       rowsToInsert(mysqlDialect, 'shop', [
@@ -198,7 +212,9 @@ describe('rowsToInsert', () => {
       rowsToInsert(mysqlDialect, 'shop', [
         [
           cell('id', FieldKind.Number, 1),
-          cell('label', FieldKind.String, 'x', { tableName: 'categories' }),
+          cell('label', FieldKind.String, 'x', {
+            origin: { database: 'shop', table: 'categories', column: 'label' },
+          }),
         ],
       ])
     ).toBeUndefined();

@@ -22,7 +22,7 @@ import type {
 import { useAllColumnsContext } from '../../../contexts/AllColumnsContext';
 import { useTranslation } from '../../../i18n';
 import type { InsertedValue } from '../../../sql/insertRow';
-import { FieldKind } from '../../../sql/resultField';
+import { FieldKind, type ResultField } from '../../../sql/resultField';
 import type { ResultRow } from '../../../sql/types';
 import { useDialect } from '../../hooks/useDialect';
 import { usePanelSize } from '../../hooks/usePanelSize';
@@ -165,9 +165,9 @@ export function TableLayout({
   // until the first page answers, the schema's columns: their kind comes with the rows
   const shownFields =
     fields ??
-    allColumns.getColumnsForTable(tableName).map(({ name }) => ({
+    allColumns.getColumnsForTable(tableName).map(({ name }): ResultField => ({
       name,
-      table: tableName,
+      origin: { database, table: tableName, column: name },
       kind: FieldKind.Unknown,
     }));
 
@@ -345,7 +345,9 @@ export function TableLayout({
                 loading={loading}
                 primaryKeys={primaryKeys}
                 labels={labels}
-                onValueUpdated={updateValue}
+                onValueUpdated={(detail, value) =>
+                  updateValue(detail.rowIndex, detail.column.name, value)
+                }
                 onFilterChange={handleFilterChange}
                 onGoToId={canGoToId ? openGoToId : undefined}
                 columnWidths={columnWidths}

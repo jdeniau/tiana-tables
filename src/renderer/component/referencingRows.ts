@@ -5,7 +5,7 @@ import type {
 import type { CountRowsRequest } from '../../sql/countRows';
 import type { Dialect } from '../../sql/dialect/types';
 import { FilterOperator, buildFilterClause } from '../../sql/filterClause';
-import type { ResultField } from '../../sql/resultField';
+import type { ColumnOrigin } from '../../sql/resultField';
 import { cellValueToSqlLiteral } from './CellContextMenu/cellValueToSqlLiteral';
 import { filteredTableUrl } from './databaseUrl';
 
@@ -77,23 +77,25 @@ export interface ReferencedField {
   referencing: Array<ReferencingRows>;
 }
 
-/** A field of a result with its value in one row. */
-export type RowField = { field: ResultField; value: unknown };
+/** A field of a result with its value in one row, `origin` resolved in the database of the foreign keys. */
+export type RowField = { origin: ColumnOrigin | null; value: unknown };
 
 /**
- * Reads a column of the table `field` belongs to, in its row:
- * its own value for its own column, since a self-join holds two fields of that name.
+ * Reads a column of the table `origin` belongs to, in its row:
+ * its own value for its own column, since a self-join holds two fields of that column.
  */
 function valueBesideField(
   fields: ReadonlyArray<RowField>,
-  { field, value }: RowField
+  origin: ColumnOrigin,
+  value: unknown
 ): (column: string) => unknown {
   return (column) =>
-    column === field.name
+    column === origin.column
       ? value
       : fields.find(
           (other) =>
-            other.field.table === field.table && other.field.name === column
+            other.origin?.table === origin.table &&
+            other.origin.column === column
         )?.value;
 }
 
@@ -119,22 +121,20 @@ export function referencedFields(
   fields: ReadonlyArray<RowField>
 ): Array<ReferencedField> {
   return withoutRepeatedRows(
-    fields.flatMap((rowField, position) => {
-      const { table, name } = rowField.field;
-
-      return table === null
+    fields.flatMap(({ origin, value }, position) =>
+      origin === null
         ? []
         : [
             {
               position,
-              table,
-              value: rowField.value,
+              table: origin.table,
+              value,
               referencing: rowsOf(
-                foreignKeys.getReferencingKeysAt(table, name),
-                valueBesideField(fields, rowField)
+                foreignKeys.getReferencingKeysAt(origin.table, origin.column),
+                valueBesideField(fields, origin, value)
               ),
             },
-          ];
-    })
+          ]
+    )
   );
 }

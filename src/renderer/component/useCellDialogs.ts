@@ -34,9 +34,7 @@ export function useCellDialogs({
   scrollElement,
   columnsMeta,
 }: {
-  onValueUpdated:
-    | ((rowIndex: number, columnName: string, value: unknown) => void)
-    | undefined;
+  onValueUpdated: ((detail: CellDetail, value: unknown) => void) | undefined;
   scrollElement: HTMLElement | null;
   columnsMeta: ReadonlyArray<ColumnMeta>;
 }): CellDialogs {
@@ -66,12 +64,12 @@ export function useCellDialogs({
 
     invariant(database, 'A database must be selected to write a cell');
     invariant(rowKey, 'A cell of an unidentified row cannot be written');
-    invariant(column.tableName, 'A cell of no table cannot be written');
+    invariant(column.origin, 'A cell of no table cannot be written');
 
     const outcome = await window.sql.updateCell({
       database,
-      table: column.tableName,
-      column: column.name,
+      table: column.origin.table,
+      column: column.origin.column,
       primaryKey: rowKey,
       newValue,
       originalValue: toBoundValue(originalValue),
@@ -92,7 +90,7 @@ export function useCellDialogs({
         flashCell(cell);
       }
 
-      onValueUpdated?.(detail.rowIndex, column.name, outcome.value);
+      onValueUpdated?.(detail, outcome.value);
     }
 
     return outcome;

@@ -67,12 +67,22 @@ export function useLinkedRow(
 
   const { column, rowByColumn } = detail;
   const foreignKey =
-    isEditable && column.tableName
-      ? foreignKeys.getWholeForeignKey(column.tableName, column.name)
+    isEditable && column.origin
+      ? foreignKeys.getWholeForeignKey(
+          column.origin.table,
+          column.origin.column
+        )
       : null;
   const keyOf = (draft: EditableValue) =>
     foreignKey &&
-    linkedRowKey(foreignKey, column.name, draft, column.kind, rowByColumn);
+    column.origin &&
+    linkedRowKey(
+      foreignKey,
+      column.origin.column,
+      draft,
+      column.kind,
+      rowByColumn
+    );
   const key = keyOf(edited);
   const settledKey = keyOf(settled);
 

@@ -21,9 +21,13 @@ import { AllColumnsContextProvider } from '../../contexts/AllColumnsContext';
 import { DatabaseContext } from '../../contexts/DatabaseContext';
 import { testables as dateDisplayTestables } from '../../contexts/DateDisplayContext';
 import { ForeignKeysContextProvider } from '../../contexts/ForeignKeysContext';
-import type { ColumnDetail } from '../../sql/dialect/metadata';
+import { type NoKeyReason, NotEditableReason } from '../../sql/columnEditing';
+import type { ColumnDetail, ForeignKey } from '../../sql/dialect/metadata';
 import { mysqlDialect } from '../../sql/dialect/mysql';
 import { FieldKind } from '../../sql/resultField';
+import { tableField } from '../../sql/resultField.testing';
+import type { TableKeys } from '../../sql/tableKeys';
+import type { ResultRow } from '../../sql/types';
 import {
   ConflictReason,
   type UpdateCellOutcome,
@@ -32,6 +36,7 @@ import {
 import { createQueryClient } from '../queryClient';
 import { selectAllFromMenu } from '../selectAll';
 import { columnNamesAtom } from './CellContextMenu/rowsCopyItem';
+import type { CellDetail } from './CellDetailModal';
 import TableGrid, { type TableGridHandle } from './TableGrid';
 import { NO_CURSOR, type RowCursor } from './gridSelectionGesture';
 import { mountRows } from './mountRows.testing';
@@ -43,8 +48,8 @@ vi.mock('../hooks/useDialect', () => ({ useDialect: () => mysqlDialect }));
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const FIELDS = [
-  { name: 'id', kind: FieldKind.Number, table: 'items' },
-  { name: 'name', kind: FieldKind.String, table: 'items' },
+  tableField('db', 'items', 'id', FieldKind.Number),
+  tableField('db', 'items', 'name', FieldKind.String),
 ];
 
 const ROWS = [
@@ -77,7 +82,8 @@ function renderSortable(): Atom<SortingState> {
 
 function render(
   element: ReactElement,
-  allColumns: Array<ColumnDetail> = []
+  allColumns: Array<ColumnDetail> = [],
+  foreignKeys: Array<ForeignKey> = []
 ): void {
   container = document.createElement('div');
   document.body.append(container);
@@ -91,7 +97,10 @@ function render(
         <ThemeProvider theme={DEFAULT_THEME}>
           <MemoryRouter>
             <DatabaseContext value={{ database: 'db', setDatabase: () => {} }}>
-              <ForeignKeysContextProvider foreignKeys={[]} database="db">
+              <ForeignKeysContextProvider
+                foreignKeys={foreignKeys}
+                database="db"
+              >
                 <AllColumnsContextProvider allColumns={allColumns}>
                   {element}
                 </AllColumnsContextProvider>
@@ -109,6 +118,14 @@ async function clipboardOf(type: string): Promise<string> {
   const [item] = await navigator.clipboard.read();
 
   return item ? (await item.getType(type)).text() : '';
+}
+
+/** the cell a write was made in, as the grid hands it to its owner */
+function writtenCell(rowIndex: number, name: string): CellDetail {
+  return expect.objectContaining({
+    rowIndex,
+    column: expect.objectContaining({ name }),
+  });
 }
 
 function header(name: string): HTMLTableCellElement {
@@ -257,7 +274,7 @@ describe('context menu', () => {
   }: {
     primaryKeys?: Array<string>;
     rows?: typeof ROWS | Array<{ id: number; name: string | null }>;
-    onValueUpdated?: (row: number, column: string, value: unknown) => void;
+    onValueUpdated?: (detail: CellDetail, value: unknown) => void;
   } = {}): void {
     window.clipboard = { readText: async () => '', writeText };
     // only the write is called
@@ -377,7 +394,7 @@ describe('context menu', () => {
         force: false,
       })
     );
-    expect(onValueUpdated).toHaveBeenCalledWith(1, 'name', null);
+    expect(onValueUpdated).toHaveBeenCalledWith(writtenCell(1, 'name'), null);
   });
 
   test('offers NULL only where the detail modal would save it', () => {
@@ -402,6 +419,119 @@ describe('context menu', () => {
     openMenu('(NULL)');
     expect(menuItem('Copy value')?.getAttribute('aria-disabled')).toBe('true');
     expect(menuItem('Set to NULL')?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  describe('a cell of a raw result', () => {
+    // `label` and `item` are the aliases of `name` and `id`, the key of `items`; `total` is read from no table
+    const RAW_FIELDS = [
+      { ...tableField('db', 'items', 'name', FieldKind.String), name: 'label' },
+      { ...tableField('db', 'items', 'id', FieldKind.Number), name: 'item' },
+      { name: 'total', origin: null, kind: FieldKind.Number },
+    ];
+
+    function renderRaw(
+      byTable: TableKeys['byTable'],
+      onValueUpdated: (detail: CellDetail, value: unknown) => void = () => {},
+      withoutTable: NoKeyReason = NotEditableReason.UnknownColumn
+    ): void {
+      window.clipboard = { readText: async () => '', writeText };
+      window.sql = { ...window.sql, updateCell };
+
+      render(
+        <TableGrid
+          rowsAsArray
+          fields={RAW_FIELDS}
+          result={[['b', 2, 7]] as unknown as Array<ResultRow>}
+          tableKeys={{ byTable, withoutTable, viewFields: [] }}
+          onValueUpdated={onValueUpdated}
+        />,
+        SCHEMA
+      );
+    }
+
+    test('is written in the column it is read from, by the key of its table', async () => {
+      const onValueUpdated = vi.fn();
+      renderRaw({ items: { primaryKey: ['id'] } }, onValueUpdated);
+
+      openMenu('b');
+      await choose('Set to NULL');
+
+      expect(updateCell).toHaveBeenCalledWith(
+        expect.objectContaining({
+          table: 'items',
+          column: 'name',
+          primaryKey: [{ column: 'id', value: 2 }],
+          originalValue: 'b',
+        })
+      );
+      expect(onValueUpdated).toHaveBeenCalledWith(
+        writtenCell(0, 'label'),
+        null
+      );
+    });
+
+    test('is read-only for the reason its table gives', async () => {
+      renderRaw({ items: { reason: NotEditableReason.TableReadTwice } });
+
+      openMenu('b');
+      expect(menuItem('Set to NULL')).toBeUndefined();
+      await choose('View…Enter / Double-click');
+
+      expect(document.querySelector('.ant-modal')?.textContent).toContain(
+        "reads this column's table twice"
+      );
+    });
+
+    test('is read-only for the reason its statement gives when read from no table', async () => {
+      renderRaw(
+        { items: { primaryKey: ['id'] } },
+        undefined,
+        NotEditableReason.IndirectRead
+      );
+
+      openMenu('7');
+      expect(menuItem('Set to NULL')).toBeUndefined();
+      await choose('View…Enter / Double-click');
+
+      expect(document.querySelector('.ant-modal')?.textContent).toContain(
+        'does not read this column straight from its table'
+      );
+    });
+
+    // SQLite names `items` as the table of a view's columns: `SELECT v.name, v.id, i.name, i.id FROM v JOIN items i`
+    test('is read-only when a view may have answered it, and keys no other cell', async () => {
+      window.clipboard = { readText: async () => '', writeText };
+      window.sql = { ...window.sql, updateCell };
+      render(
+        <TableGrid
+          rowsAsArray
+          fields={[...RAW_FIELDS.slice(0, 2), ...RAW_FIELDS.slice(0, 2)]}
+          result={[['v', 9, 'b', 2]] as unknown as Array<ResultRow>}
+          tableKeys={{
+            byTable: { items: { primaryKey: ['id'] } },
+            withoutTable: NotEditableReason.UnknownColumn,
+            viewFields: [0, 1],
+          }}
+          onValueUpdated={() => {}}
+        />,
+        SCHEMA
+      );
+
+      openMenu('v');
+      expect(menuItem('Set to NULL')).toBeUndefined();
+
+      openMenu('b');
+      await choose('Set to NULL');
+
+      expect(updateCell).toHaveBeenCalledWith(
+        expect.objectContaining({
+          table: 'items',
+          column: 'name',
+          primaryKey: [{ column: 'id', value: 2 }],
+          originalValue: 'b',
+        })
+      );
+    });
   });
 
   describe('a write that meets a conflict', () => {
@@ -458,7 +588,7 @@ describe('context menu', () => {
       expect(updateCell).toHaveBeenLastCalledWith(
         expect.objectContaining({ newValue: null, force: true })
       );
-      expect(onValueUpdated).toHaveBeenCalledWith(1, 'name', null);
+      expect(onValueUpdated).toHaveBeenCalledWith(writtenCell(1, 'name'), null);
     });
 
     test('reopens on a row deleted before the overwrite', async () => {
@@ -491,8 +621,7 @@ describe('context menu', () => {
 
       expect(updateCell).toHaveBeenCalledTimes(1);
       expect(onValueUpdated).toHaveBeenCalledWith(
-        1,
-        'name',
+        writtenCell(1, 'name'),
         'changed elsewhere'
       );
     });
@@ -576,8 +705,8 @@ describe('the head of a date-time column', () => {
         <TableGrid
           fields={[
             ...FIELDS,
-            { name: 'at', kind: FieldKind.DateTime, table: 'items' },
-            { name: 'day', kind: FieldKind.Date, table: 'items' },
+            tableField('db', 'items', 'at', FieldKind.DateTime),
+            tableField('db', 'items', 'day', FieldKind.Date),
           ]}
           result={[
             { id: 1, name: 'a', at: '2025-12-23 01:02:26', day: '2025-12-23' },
@@ -602,6 +731,43 @@ describe('the head of a date-time column', () => {
   });
 });
 
+describe('the link of a foreign key', () => {
+  mountRows();
+
+  // `SELECT a.auteur_id AS auteur, x.auteur_id FROM article a, archive.article x`
+  test('follows the key of the column a field is read from, in a table of the database only', () => {
+    render(
+      <TableGrid
+        fields={[
+          {
+            ...tableField('db', 'article', 'auteur_id', FieldKind.Number),
+            name: 'auteur',
+          },
+          tableField('archive', 'article', 'auteur_id', FieldKind.Number),
+        ]}
+        result={[{ auteur: 4, auteur_id: 5 }]}
+      />,
+      [],
+      [
+        {
+          constraintName: 'fk_article_auteur',
+          table: 'article',
+          column: 'auteur_id',
+          referencedDatabase: 'db',
+          referencedTable: 'auteur',
+          referencedColumn: 'id',
+        },
+      ]
+    );
+
+    expect(
+      [...container.querySelectorAll('a')].map((link) =>
+        new URL(link.href, 'http://app').searchParams.get('where')
+      )
+    ).toEqual(['`id` = 4']);
+  });
+});
+
 describe('the primary key columns', () => {
   mountRows();
 
@@ -621,11 +787,9 @@ describe('the primary key columns', () => {
   ): Array<[string | null, string | null]> {
     render(
       <TableGrid
-        fields={names.map((name) => ({
-          name,
-          kind: FieldKind.String,
-          table: 'tag_cart',
-        }))}
+        fields={names.map((name) =>
+          tableField('db', 'tag_cart', name, FieldKind.String)
+        )}
         result={[Object.fromEntries(names.map((name) => [name, `${name}!`]))]}
         primaryKeys={primaryKeys}
       />
@@ -2121,6 +2285,68 @@ describe('setting the selected cells to NULL', () => {
     expect(updateCell.mock.calls).toEqual([
       [expect.objectContaining({ originalValue: 'a', newValue: null })],
       [expect.objectContaining({ originalValue: 'c', newValue: null })],
+    ]);
+  });
+
+  // `SELECT name, id, name AS again, note FROM items`: three cells of the result, two of the table
+  test('a cell of a table shown twice is written once', async () => {
+    window.clipboard = { readText: async () => '', writeText: async () => {} };
+    window.sql = { ...window.sql, updateCell };
+    render(
+      <TableGrid
+        rowsAsArray
+        fields={[
+          tableField('db', 'items', 'name', FieldKind.String),
+          tableField('db', 'items', 'id', FieldKind.Number),
+          {
+            ...tableField('db', 'items', 'name', FieldKind.String),
+            name: 'again',
+          },
+          tableField('db', 'items', 'note', FieldKind.String),
+        ]}
+        result={[['b', 2, 'b', 'n']] as unknown as Array<ResultRow>}
+        tableKeys={{
+          byTable: { items: { primaryKey: ['id'] } },
+          withoutTable: NotEditableReason.UnknownColumn,
+          viewFields: [],
+        }}
+        selectionAtom={createAtom<RowSelectionState>({})}
+        onValueUpdated={() => {}}
+      />,
+      [...SCHEMA, { ...SCHEMA[1], name: 'note' }]
+    );
+    const shown = [...container.querySelectorAll('td')].filter((td) =>
+      ['b', 'n'].includes(td.textContent ?? '')
+    );
+
+    expect(shown).toHaveLength(3);
+    act(() => {
+      shown.forEach((cell, index) =>
+        cell.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            detail: 1,
+            ctrlKey: index > 0,
+          })
+        )
+      );
+    });
+
+    await pressDelete();
+
+    expect(confirmation()?.textContent).toContain(
+      'Set these 2 values to NULL?'
+    );
+
+    await act(async () => {
+      [...(confirmation()?.querySelectorAll('button') ?? [])]
+        .find((button) => button.textContent === 'Set to NULL')
+        ?.click();
+    });
+
+    expect(updateCell.mock.calls).toEqual([
+      [expect.objectContaining({ table: 'items', column: 'name' })],
+      [expect.objectContaining({ table: 'items', column: 'note' })],
     ]);
   });
 

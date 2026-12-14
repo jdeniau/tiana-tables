@@ -57,11 +57,7 @@ export default function CellDetailForm({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<ErrorLike | null>(null);
 
-  const editability = getCellEditability(
-    columnDetail,
-    detail.rowKey !== null,
-    detail.isRawQueryResult
-  );
+  const editability = getCellEditability(columnDetail, detail.noKeyReason);
   const linkedRow = useLinkedRow(detail, edited, editability.editable);
 
   if (!editability.editable) {

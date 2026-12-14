@@ -5,6 +5,7 @@ import type { RowSelectionState } from '@tanstack/react-table';
 import { Button, Input, Splitter } from 'antd';
 import { styled } from 'styled-components';
 import { PANEL } from '../../../configuration/panels';
+import { useDatabaseContext } from '../../../contexts/DatabaseContext';
 import { useTranslation } from '../../../i18n';
 import type { Dialect } from '../../../sql/dialect/types';
 import type { ResultField } from '../../../sql/resultField';
@@ -159,6 +160,7 @@ function RowDetailPanel<Row extends ResultRow>({
 }: RowDetailPanelProps<Row> & { index: number }): ReactElement {
   const { t } = useTranslation();
   const dialect = useDialect();
+  const { database } = useDatabaseContext();
   const referencedOf = useReferencedFieldsOf();
   const [query, setQuery] = useState('');
   const [view, setView] = useState<PanelView>(PanelView.Fields);
@@ -170,6 +172,7 @@ function RowDetailPanel<Row extends ResultRow>({
   const rowFields = rowDetailFields(
     row,
     fields,
+    database,
     primaryKeys,
     rowsAsArray,
     labels
@@ -343,15 +346,15 @@ function PanelFieldTools({
   onCopy: (entry: RowDetailField) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const { field, value } = entry;
+  const { origin, value } = entry;
 
   return (
     <>
-      {field.table && (
+      {origin && (
         <ForeignKeyLink
           dialect={dialect}
-          tableName={field.table}
-          columnName={field.name}
+          tableName={origin.table}
+          columnName={origin.column}
           value={value}
         />
       )}

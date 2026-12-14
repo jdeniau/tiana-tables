@@ -18,6 +18,7 @@ import { ForeignKeysContextProvider } from '../../contexts/ForeignKeysContext';
 import type { ColumnDetail, ForeignKey } from '../../sql/dialect/metadata';
 import { mysqlDialect } from '../../sql/dialect/mysql';
 import { FieldKind } from '../../sql/resultField';
+import { tableField } from '../../sql/resultField.testing';
 import type { SelectLabelsRequest } from '../../sql/selectLabels';
 import type { ResultRow } from '../../sql/types';
 import { createQueryClient } from '../queryClient';
@@ -45,9 +46,9 @@ mountRows();
 const TABLE = 'envoi_newsletter';
 
 const FIELDS = [
-  { name: 'id', kind: FieldKind.Number, table: TABLE },
-  { name: 'article_une_id', kind: FieldKind.Number, table: TABLE },
-  { name: 'media_une_id', kind: FieldKind.Number, table: TABLE },
+  tableField('tiana_dev', TABLE, 'id', FieldKind.Number),
+  tableField('tiana_dev', TABLE, 'article_une_id', FieldKind.Number),
+  tableField('tiana_dev', TABLE, 'media_une_id', FieldKind.Number),
 ];
 
 const foreignKey = (
@@ -454,8 +455,8 @@ describe('the pages a grid has shown', () => {
   /** what the hook handed back, render after render */
   const seen: Array<SeenPages> = [];
 
-  function Seen({ result }: { result: Array<ResultRow> }) {
-    seen.push(useSeenPages(result));
+  function Seen({ source }: { source: string }) {
+    seen.push(useSeenPages(source));
 
     return null;
   }
@@ -464,9 +465,8 @@ describe('the pages a grid has shown', () => {
     act(() => seen.at(-1)?.onRowsShown(first, last));
   const pages = () => [...(seen.at(-1)?.pages ?? [])];
 
-  test('start at the first page, add every page a report spans, and start again with other rows', () => {
-    const result = rows(500);
-    act(() => root.render(<Seen result={result} />));
+  test('start at the first page, add every page a report spans, and start again for other rows', () => {
+    act(() => root.render(<Seen source="run/0" />));
     expect(pages()).toEqual([0]);
 
     report(95, 210);
@@ -477,7 +477,11 @@ describe('the pages a grid has shown', () => {
     // the same set: the labels rebuild nothing
     expect(seen.at(-1)?.pages).toBe(before);
 
-    act(() => root.render(<Seen result={rows(500)} />));
+    // a cell written renews the rows, not the run they come from
+    act(() => root.render(<Seen source="run/0" />));
+    expect(pages()).toEqual([0, 1, 2]);
+
+    act(() => root.render(<Seen source="run/1" />));
     expect(pages()).toEqual([0]);
   });
 });

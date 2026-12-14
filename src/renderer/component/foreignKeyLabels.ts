@@ -17,7 +17,7 @@ import { columnValue } from './useGridCopy';
 /** What the grid knows of one of its columns, in the order it shows them. */
 export type GridColumn = Pick<
   ColumnMeta,
-  'id' | 'fieldIndex' | 'name' | 'tableName'
+  'id' | 'fieldIndex' | 'name' | 'origin'
 >;
 
 /** A column of the grid holding a foreign key of its own, and where the label of the row it points at is read. */
@@ -67,12 +67,15 @@ export function labelledKeys(
   displayAfterOf: (table: string) => DisplayAfterByColumn | undefined
 ): Array<LabelledKey> {
   return columns.flatMap((column) => {
-    const foreignKey = foreignKeys
-      .getWholeForeignKeys(column.tableName ?? '')
-      .find(
-        ({ columns: [first, ...others] }) =>
-          others.length === 0 && first.column === column.name
-      );
+    const { origin } = column;
+    const foreignKey =
+      origin &&
+      foreignKeys
+        .getWholeForeignKeys(origin.table)
+        .find(
+          ({ columns: [first, ...others] }) =>
+            others.length === 0 && first.column === origin.column
+        );
 
     if (!foreignKey || foreignKey.referencedDatabase !== database) {
       return [];

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { WholeForeignKey } from '../../../sql/ForeignKeysHelper';
 import { FieldKind, type ResultField } from '../../../sql/resultField';
+import { tableField } from '../../../sql/resultField.testing';
 import { linkedRowFields, linkedRowKey, linkedRowKeyText } from './linkedRow';
 
 const AUTEUR: WholeForeignKey = {
@@ -104,11 +105,8 @@ describe('linkedRowKey', () => {
 });
 
 describe('linkedRowFields', () => {
-  const field = (name: string): ResultField => ({
-    name,
-    table: 'auteur',
-    kind: FieldKind.String,
-  });
+  const field = (name: string): ResultField =>
+    tableField('tiana_dev', 'auteur', name, FieldKind.String);
   const FIELDS = ['id', 'nom', 'prenom', 'email'].map(field);
   const ROW = { id: 32, nom: 'Bourgeois', prenom: 'Valerie', email: 'v@b.fr' };
 

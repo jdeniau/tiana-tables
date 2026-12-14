@@ -13,7 +13,7 @@ import { useConnectionContext } from '../../contexts/ConnectionContext';
 import { useDatabaseContext } from '../../contexts/DatabaseContext';
 import { useDateDisplay } from '../../contexts/DateDisplayContext';
 import { useForeignKeysContext } from '../../contexts/ForeignKeysContext';
-import type { ResultField } from '../../sql/resultField';
+import { type ResultField, originIn } from '../../sql/resultField';
 import type { SelectLabelsRequest } from '../../sql/selectLabels';
 import type { ResultRow } from '../../sql/types';
 import { queryKeys } from '../queryKeys';
@@ -208,7 +208,7 @@ export function useForeignKeyLabels(
       id: columnId({ field, fieldIndex }, rowsAsArray),
       fieldIndex,
       name: field.name,
-      tableName: field.table,
+      origin: originIn(field, database),
     }));
     const labelled =
       displayAfterByTable && database && currentConnectionSlug
@@ -277,14 +277,14 @@ export interface SeenPages {
 const FIRST_PAGE: ReadonlySet<number> = new Set([0]);
 
 /**
- * The pages of `rows` its grid has shown so far.
+ * The pages of the rows `source` names its grid has shown so far, from the first one again for another source.
  * A page seen stays asked: a row scrolled away keeps its label in the side panel.
  */
-export function useSeenPages(rows: ReadonlyArray<ResultRow> | null): SeenPages {
-  const [seen, setSeen] = useState({ rows, pages: FIRST_PAGE });
+export function useSeenPages(source: string | null): SeenPages {
+  const [seen, setSeen] = useState({ source, pages: FIRST_PAGE });
 
-  if (seen.rows !== rows) {
-    setSeen({ rows, pages: FIRST_PAGE });
+  if (seen.source !== source) {
+    setSeen({ source, pages: FIRST_PAGE });
   }
 
   const onRowsShown = (first: number, last: number) => {
@@ -298,7 +298,7 @@ export function useSeenPages(rows: ReadonlyArray<ResultRow> | null): SeenPages {
       // the same state when nothing is new: the labels ask nothing again
       return pages.size === previous.pages.size
         ? previous
-        : { rows: previous.rows, pages };
+        : { source: previous.source, pages };
     });
   };
 

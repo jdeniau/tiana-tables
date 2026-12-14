@@ -37,11 +37,19 @@ import { Empty } from 'antd';
 import { styled } from 'styled-components';
 import type { ColumnWidthByColumn } from '../../configuration/type';
 import { useAllColumnsContext } from '../../contexts/AllColumnsContext';
+import { useDatabaseContext } from '../../contexts/DatabaseContext';
 import { useForeignKeysContext } from '../../contexts/ForeignKeysContext';
 import { t as translate, useTranslation } from '../../i18n';
+import { NotEditableReason } from '../../sql/columnEditing';
 import type { ColumnDetail } from '../../sql/dialect/metadata';
 import type { Dialect } from '../../sql/dialect/types';
-import { FieldKind, type ResultField } from '../../sql/resultField';
+import {
+  type ColumnOrigin,
+  FieldKind,
+  type ResultField,
+  originIn,
+} from '../../sql/resultField';
+import type { TableKey, TableKeys } from '../../sql/tableKeys';
 import type { ResultRow } from '../../sql/types';
 import type { PrimaryKeyPart } from '../../sql/updateCell';
 import { useDialect } from '../hooks/useDialect';
@@ -130,16 +138,14 @@ interface TableGridProps<R extends ResultRow> {
   /** the rows are on their way: the body is a skeleton of the columns, whatever `result` holds */
   loading?: boolean;
   primaryKeys?: Array<string>;
+  /** how the cells of each table a raw result reads reach their row; without it they are read-only */
+  tableKeys?: TableKeys;
   /**
    * Called once a cell has been written, with the value the server now holds.
    * The owner of `result` patches the row with it — without this the grid keeps
-   * showing what was loaded, and cells are read-only.
+   * showing what was loaded.
    */
-  onValueUpdated?: (
-    rowIndex: number,
-    columnName: string,
-    value: unknown
-  ) => void;
+  onValueUpdated?: (detail: CellDetail, value: unknown) => void;
   /**
    * Called with the `WHERE` clause a secondary click built, which replaces the
    * current filter. Providing it is what gives the context menu its filter
@@ -258,6 +264,7 @@ function TableGrid<Row extends ResultRow>({
   result,
   loading = false,
   primaryKeys,
+  tableKeys,
   rowsAsArray = false,
   onValueUpdated,
   onFilterChange,
@@ -292,6 +299,7 @@ function TableGrid<Row extends ResultRow>({
 
   const foreignKeys = useForeignKeysContext();
   const allColumns = useAllColumnsContext();
+  const { database } = useDatabaseContext();
   const dialect = useDialect();
 
   // the list of the keys pointing at a row, opened by the arrow of one of its cells
@@ -343,19 +351,20 @@ function TableGrid<Row extends ResultRow>({
     ({ field, fieldIndex, extra }, index) => {
       const id = ids[index];
       const isPinned = columnPinning.start.includes(id);
-      const foreignKey = field
-        ? foreignKeys.getForeignKey(field.table ?? '', field.name)
+      const origin = field ? originIn(field, database) : null;
+      const foreignKey = origin
+        ? foreignKeys.getForeignKey(origin.table, origin.column)
         : null;
       const labelOf = labels?.get(id);
-      const referencingKeys = field?.table
-        ? foreignKeys.getReferencingKeysAt(field.table, field.name)
+      const referencingKeys = origin
+        ? foreignKeys.getReferencingKeysAt(origin.table, origin.column)
         : [];
 
       return {
         id,
         fieldIndex,
         name: field?.name ?? id,
-        tableName: field?.table,
+        origin,
         kind: field?.kind ?? FieldKind.Unknown,
         width: `var(${widthVar(index)})`,
         pinnedLeft: isPinned ? `var(${leftVar(index)})` : null,
@@ -371,9 +380,15 @@ function TableGrid<Row extends ResultRow>({
         dialect,
         // the schema of the column, resolved here rather than in the modal so
         // that no context lookup happens per mounted cell
-        detail: field
-          ? allColumns.getColumn(field.table ?? '', field.name)
+        detail: origin
+          ? allColumns.getColumn(origin.table, origin.column)
           : undefined,
+        tableKey:
+          field && tableKeys?.viewFields.includes(fieldIndex)
+            ? { reason: NotEditableReason.IndirectRead }
+            : origin
+              ? tableKeys?.byTable[origin.table]
+              : tableKeys && { reason: tableKeys.withoutTable },
         render: extra?.render as ColumnMeta['render'],
       };
     }
@@ -435,7 +450,13 @@ function TableGrid<Row extends ResultRow>({
     if (cell && cellsAtom.get()[cell.row.id]?.includes(cell.column.id)) {
       event.preventDefault();
       showCellDetail(
-        cellDetailOf(cell.row, cell.column, rowsAsArray, primaryKeys)
+        cellDetailOf(
+          cell.row,
+          cell.column,
+          columnsMeta,
+          rowsAsArray,
+          primaryKeys
+        )
       );
     }
   };
@@ -457,7 +478,13 @@ function TableGrid<Row extends ResultRow>({
 
       if (cell) {
         showCellDetail(
-          cellDetailOf(cell.row, cell.column, rowsAsArray, primaryKeys)
+          cellDetailOf(
+            cell.row,
+            cell.column,
+            columnsMeta,
+            rowsAsArray,
+            primaryKeys
+          )
         );
       }
     },
@@ -517,7 +544,7 @@ function TableGrid<Row extends ResultRow>({
     cellsOfSelection(table, cellsAtom.get(), columnsMeta).flatMap(
       ({ row, columns }) =>
         columns.map((column) =>
-          cellDetailOf(row, column, rowsAsArray, primaryKeys)
+          cellDetailOf(row, column, columnsMeta, rowsAsArray, primaryKeys)
         )
     );
 
@@ -755,8 +782,10 @@ function TableGrid<Row extends ResultRow>({
 export interface ColumnMeta {
   id: string;
   fieldIndex: number;
+  /** the name the result gives it, its alias when it has one */
   name: string;
-  tableName: string | null | undefined;
+  /** `null` for an expression, and for a table of another database */
+  origin: ColumnOrigin | null;
   kind: FieldKind;
   /** `var(--tg-w-N)`, the property the table holds the width in */
   width: string;
@@ -781,6 +810,8 @@ export interface ColumnMeta {
    * query, or a table of another schema.
    */
   detail: ColumnDetail | undefined;
+  /** how a cell of a raw result reaches its row, `undefined` on the table page */
+  tableKey?: TableKey;
   /** what an extra column renders, `undefined` for a column of the result */
   render?: (row: ResultRow) => ReactNode;
 }
@@ -791,19 +822,61 @@ const PLAIN_CLICK: SelectionModifiers = { toggle: false, extend: false };
 function cellDetailOf<Row extends ResultRow>(
   row: TanstackRow<typeof features, Row>,
   column: ColumnMeta,
+  columnsMeta: ReadonlyArray<ColumnMeta>,
   rowsAsArray: boolean,
   primaryKeys: Array<string> | undefined
 ): CellDetail {
-  return {
+  const cell = {
     column,
-    rowByColumn: row.original,
     value: columnValue(row.original, column, rowsAsArray),
-    // a raw query result is a list of values, with no column to read a key from
-    // TODO later: handle raw query with possible primary key columns (e.g. `SELECT id, name FROM table`) and use them to identify the row
-    rowKey: rowsAsArray ? null : buildRowKey(row.original, primaryKeys),
-    isRawQueryResult: rowsAsArray,
     rowIndex: row.index,
     rowId: row.id,
+  };
+
+  if (!rowsAsArray) {
+    const rowKey = buildRowKey(row.original, primaryKeys);
+
+    return {
+      ...cell,
+      rowByColumn: row.original,
+      rowKey,
+      noKeyReason: rowKey ? null : NotEditableReason.NoPrimaryKey,
+    };
+  }
+
+  const { origin, tableKey } = column;
+  // the row of the cell's table, by its columns: the first of a column read twice, the same row
+  const rowByColumn: ResultRow = {};
+
+  for (const other of columnsMeta) {
+    if (
+      other.origin &&
+      other.origin.table === origin?.table &&
+      // a column a view may have answered can show another row of the table
+      other.tableKey?.reason !== NotEditableReason.IndirectRead
+    ) {
+      rowByColumn[other.origin.column] ??= columnValue(
+        row.original,
+        other,
+        true
+      );
+    }
+  }
+
+  const rowKey = tableKey?.primaryKey
+    ? buildRowKey(rowByColumn, tableKey.primaryKey)
+    : null;
+
+  return {
+    ...cell,
+    rowByColumn,
+    rowKey,
+    noKeyReason: rowKey
+      ? null
+      : (tableKey?.reason ??
+        (origin
+          ? NotEditableReason.NoPrimaryKey
+          : NotEditableReason.UnknownColumn)),
   };
 }
 
@@ -816,7 +889,7 @@ function menuTargetOf<Row extends ResultRow>(
   primaryKeys: Array<string> | undefined
 ): Omit<CellMenuTarget, 'x' | 'y'> {
   return {
-    ...cellDetailOf(row, column, rowsAsArray, primaryKeys),
+    ...cellDetailOf(row, column, columnsMeta, rowsAsArray, primaryKeys),
     // the columns of the result, without the caller's own
     row: columnsMeta
       .filter((other) => !other.render)
@@ -1037,7 +1110,7 @@ function BodyRowInner<Row extends ResultRow>({
               // the first click of the pair deselected the only selected cell: the detail opens on a selected one
               selectAloneUnlessSelected();
               onShowCellDetail(
-                cellDetailOf(row, column, rowsAsArray, primaryKeys)
+                cellDetailOf(row, column, columnsMeta, rowsAsArray, primaryKeys)
               );
             }}
             onContextMenu={(event) => {
@@ -1062,20 +1135,21 @@ function BodyRowInner<Row extends ResultRow>({
               value={value}
               label={column.labelOf?.(original)}
             />
-            {column.referencingKeys && (
+            {column.referencingKeys && column.origin && (
               <ReferencingKeysButton
                 referencingKeys={column.referencingKeys}
-                tableName={column.tableName ?? ''}
+                tableName={column.origin.table}
                 value={value}
                 valueOf={(name) => {
                   // a self-join holds two columns of this name: the cell's own is this one
-                  if (name === column.name) {
+                  if (name === column.origin?.column) {
                     return value;
                   }
 
                   const other = columnsMeta.find(
-                    (one) =>
-                      one.tableName === column.tableName && one.name === name
+                    ({ origin }) =>
+                      origin?.table === column.origin?.table &&
+                      origin?.column === name
                   );
 
                   return other && valueOf(other);
@@ -1141,11 +1215,11 @@ const GridCell = memo(function GridCell({
       value={value}
       label={label}
       link={
-        column.hasForeignKey ? (
+        column.hasForeignKey && column.origin ? (
           <ForeignKeyLink
             dialect={column.dialect}
-            tableName={column.tableName ?? ''}
-            columnName={column.name}
+            tableName={column.origin.table}
+            columnName={column.origin.column}
             value={value}
           />
         ) : undefined

@@ -5,10 +5,12 @@ import { testables } from './index';
 
 const { SSL_OPTIONS, asServerError, toResultFields } = testables;
 
-/** the four fields the conversion reads, which the driver keeps to itself */
+/** the fields the conversion reads, which the driver keeps to itself */
 function column(overrides: {
   name?: string;
+  db?: string;
   orgTable?: string;
+  orgName?: string;
   type?: number;
   characterSet?: number;
   extendedFormat?: string;
@@ -16,7 +18,9 @@ function column(overrides: {
 }) {
   return {
     name: 'c',
+    db: '',
     orgTable: '',
+    orgName: '',
     type: 253,
     characterSet: 224,
     ...overrides,
@@ -77,36 +81,39 @@ describe('asServerError', () => {
 });
 
 describe('toResultFields', () => {
-  /**
-   * Measured: `FROM information_schema.TABLES t` answers `table: 't'` and
-   * `orgTable: 'TABLES'`, and every reader of this looks a real table up by
-   * name — so the alias is not even taken in.
-   */
-  test('names the table a column really came from', () => {
+  // measured on MariaDB 11.8 and MySQL 8.4: `table` holds the alias `a`
+  test('reads a column from its database, its table and its column, not their aliases', () => {
     const [field] = toResultFields([
-      column({ name: 'TABLE_NAME', orgTable: 'TABLES' }),
-    ]);
-
-    expect(field.table).toBe('TABLES');
-  });
-
-  // mysql2 spells "this belongs to no table" as an empty string
-  test('a column belonging to no table has none', () => {
-    const [field] = toResultFields([column({ name: 'n', type: 3 })]);
-
-    expect(field.table).toBeNull();
-  });
-
-  test('carries the kind of the column, and its name as selected', () => {
-    const [field] = toResultFields([
-      column({ name: 'ident', orgTable: 'items', type: 3 }),
+      column({
+        name: 'auteur',
+        db: 'tiana_dev',
+        orgTable: 'article',
+        orgName: 'auteur_id',
+        type: 3,
+      }),
     ]);
 
     expect(field).toEqual({
-      name: 'ident',
-      table: 'items',
+      name: 'auteur',
+      origin: { database: 'tiana_dev', table: 'article', column: 'auteur_id' },
       kind: FieldKind.Number,
     });
+  });
+
+  // as measured: an expression, a `UNION` on MySQL 8.4 (its `orgName` kept),
+  // a column a view computes on MariaDB 11.8 (no `db`)
+  test('an expression has no origin, nor a column a view computes', () => {
+    const fields = toResultFields([
+      column({ name: 'n', type: 3 }),
+      column({ name: 'id', orgName: 'id' }),
+      column({
+        name: 'auteur',
+        orgTable: 'vue_article_publie',
+        orgName: 'auteur',
+      }),
+    ]);
+
+    expect(fields.map(({ origin }) => origin)).toEqual([null, null, null]);
   });
 
   // measured on MariaDB 10.11 and 11.8: a JSON column comes with the format,

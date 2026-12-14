@@ -61,7 +61,8 @@ export function linkedRowFields(
   displayAfterByColumn: DisplayAfterByColumn | undefined
 ): Array<RowDetailField> {
   const byName = new Map(
-    rowDetailFields(row, fields, undefined, false).map((entry) => [
+    // the card follows none of the row's keys: no field needs its origin
+    rowDetailFields(row, fields, null, undefined, false).map((entry) => [
       entry.field.name,
       entry,
     ])

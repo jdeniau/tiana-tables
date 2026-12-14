@@ -165,6 +165,14 @@ export function tokenKind(engine: DatabaseEngine, token: SqlToken): TokenKind {
     : TokenKind.Other;
 }
 
+/** The tokens of `sql` that hold code, from the lexer alone: `getAllTokens` parses too, naming the expected tokens of every error. */
+export function codeTokens(parser: SqlParser, sql: string): Array<SqlToken> {
+  return parser
+    .createLexer(sql, ignoreErrors)
+    .getAllTokens()
+    .filter((token) => token.channel === CODE_CHANNEL);
+}
+
 /** an incomplete clause is a few tokens long, no need to trim further */
 const MAX_TRIM_ATTEMPTS = 8;
 
@@ -184,11 +192,7 @@ export function collectEntities(
   parser: SqlParser,
   sql: string
 ): Array<EntityContext> {
-  // the lexer alone: `getAllTokens` parses too, naming the expected tokens of every error
-  const tokens = parser
-    .createLexer(sql, ignoreErrors)
-    .getAllTokens()
-    .filter((token) => token.channel === CODE_CHANNEL);
+  const tokens = codeTokens(parser, sql);
   const found = new Map<string, EntityContext>();
 
   for (

@@ -6,6 +6,13 @@ import type { SelectRowRequest } from '../sql/selectRow';
 export const queryKeys = {
   connection: (connectionSlug: string) => [connectionSlug] as const,
 
+  /** the rows of a table, whatever their filter and order: a cell written elsewhere changes them */
+  everyTableRows: (
+    connectionSlug: string,
+    database: string,
+    tableName: string
+  ) => [connectionSlug, database, 'tableRows', tableName] as const,
+
   /** keyed by the SQL of the first page, which holds everything the rows depend on */
   tableRows: (
     connectionSlug: string,
@@ -13,7 +20,10 @@ export const queryKeys = {
     tableName: string,
     firstPageSql: string
   ) =>
-    [connectionSlug, database, 'tableRows', tableName, firstPageSql] as const,
+    [
+      ...queryKeys.everyTableRows(connectionSlug, database, tableName),
+      firstPageSql,
+    ] as const,
 
   /** the columns of a table as the structure page lists them, read by the insert panel */
   tableStructure: (

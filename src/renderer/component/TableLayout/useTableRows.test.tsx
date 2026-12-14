@@ -23,7 +23,7 @@ notifyManager.setScheduler(queueMicrotask);
 
 const { patchRow, shownRows } = testables;
 
-const FIELDS = [{ name: 'id', kind: FieldKind.Number, table: null }];
+const FIELDS = [{ name: 'id', kind: FieldKind.Number, origin: null }];
 
 describe('patchRow', () => {
   test('finds the row by its id across the pages loaded, and leaves the other pages as they were', () => {
