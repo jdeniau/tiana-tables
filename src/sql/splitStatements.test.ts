@@ -114,11 +114,24 @@ describe('statementAtOffset', () => {
 });
 
 describe('statementIdentity', () => {
-  test('is the same whether the statement ends with its `;` or not', () => {
-    const [ended] = splitStatements('SELECT 1 ;', DatabaseEngine.MySQL);
-    const [last] = splitStatements('SELECT 1', DatabaseEngine.MySQL);
+  function identitiesOf(content: string): Array<string> {
+    const statements = splitStatements(content, DatabaseEngine.MySQL);
 
-    expect(statementIdentity(ended)).toBe('SELECT 1');
-    expect(statementIdentity(last)).toBe('SELECT 1');
+    return statements.map((statement) =>
+      statementIdentity(statements, statement)
+    );
+  }
+
+  test('is the same whether the statement ends with its `;` or not', () => {
+    expect(identitiesOf('SELECT 1 ;')).toEqual(['0:SELECT 1']);
+    expect(identitiesOf('SELECT 1')).toEqual(['0:SELECT 1']);
+  });
+
+  test('tells two statements of the same text apart by their order', () => {
+    expect(identitiesOf('SELECT 1; DELETE FROM t; SELECT 1')).toEqual([
+      '0:SELECT 1',
+      '0:DELETE FROM t',
+      '1:SELECT 1',
+    ]);
   });
 });

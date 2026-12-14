@@ -62,16 +62,16 @@ function runAction(
     queryClient = createQueryClient(),
   } = {}
 ) {
-  const formData = new FormData();
-  formData.set('raw', raw);
-  formData.set('mode', mode);
-  formData.set('caretOffset', String(caretOffset));
-
   return action(queryClient)({
     params: { connectionSlug: 'connectionSlug', databaseName },
     request: new Request('http://localhost', {
       method: 'POST',
-      body: formData,
+      // urlencoded, as the page's fetcher sends it: multipart turns each `\n` into `\r\n`, moving the caret
+      body: new URLSearchParams({
+        raw,
+        mode,
+        caretOffset: String(caretOffset),
+      }),
     }),
     context: {},
   });
@@ -248,7 +248,7 @@ describe('action', () => {
     expect(outcomes[1]).toEqual({
       sql: 'SELECT 2;',
       error,
-      statement: 'SELECT 2',
+      statement: '0:SELECT 2',
       runId: expect.any(String),
     });
   });
@@ -310,7 +310,7 @@ describe('action', () => {
 
     const run = await runAction(
       'shop',
-      'SELECT id FROM article; SELECT id FROM article WHERE id = 1',
+      'SELECT id FROM article; SELECT id FROM article',
       { mode: RunMode.All }
     );
 
@@ -320,9 +320,7 @@ describe('action', () => {
           byTable: { article: { reason: NotEditableReason.KeysUnread } },
         }),
       }),
-      expect.objectContaining({
-        sql: 'SELECT id FROM article WHERE id = 1',
-      }),
+      expect.objectContaining({ sql: 'SELECT id FROM article' }),
     ]);
     expect(window.queryHistory.record).toHaveBeenCalledTimes(2);
     logError.mockRestore();
@@ -351,9 +349,9 @@ describe('action', () => {
       await runAt(EDITOR, 'article', queryClient);
 
       expect(tabsOf(await runAt(EDITOR, 'category', queryClient))).toEqual([
-        'SELECT * FROM article',
-        'SELECT * FROM book',
-        'SELECT * FROM category',
+        '0:SELECT * FROM article',
+        '0:SELECT * FROM book',
+        '0:SELECT * FROM category',
       ]);
     });
 
@@ -378,11 +376,11 @@ describe('action', () => {
         'SELECT * FROM book WHERE id = 1;\n\nSELECT * FROM category';
 
       expect(tabsOf(await runAt(edited, 'category', queryClient))).toEqual([
-        'SELECT * FROM category',
+        '0:SELECT * FROM category',
       ]);
       expect(tabsOf(await runAt(edited, 'book', queryClient))).toEqual([
-        'SELECT * FROM book WHERE id = 1',
-        'SELECT * FROM category',
+        '0:SELECT * FROM book WHERE id = 1',
+        '0:SELECT * FROM category',
       ]);
     });
 
@@ -392,8 +390,8 @@ describe('action', () => {
       const longer = `${EDITOR};\nSELECT * FROM tag`;
 
       expect(tabsOf(await runAt(longer, 'tag', queryClient))).toEqual([
-        'SELECT * FROM category',
-        'SELECT * FROM tag',
+        '0:SELECT * FROM category',
+        '0:SELECT * FROM tag',
       ]);
     });
 
@@ -410,7 +408,31 @@ describe('action', () => {
         tabsOf(
           await runAction('shop', EDITOR, { mode: RunMode.All, queryClient })
         )
-      ).toEqual(['SELECT * FROM article', 'SELECT * FROM book']);
+      ).toEqual(['0:SELECT * FROM article', '0:SELECT * FROM book']);
+    });
+
+    test('keeps a result for each statement of the same text', async () => {
+      const queryClient = createQueryClient();
+      const raw =
+        'SELECT count(*) FROM article;\nDELETE FROM article WHERE id = 1;\nSELECT count(*) FROM article;';
+      const before = await runAction('shop', raw, {
+        mode: RunMode.All,
+        queryClient,
+      });
+
+      expect(tabsOf(before)).toEqual([
+        '0:SELECT count(*) FROM article',
+        '0:DELETE FROM article WHERE id = 1',
+        '1:SELECT count(*) FROM article',
+      ]);
+
+      const after = await runAction('shop', raw, {
+        caretOffset: raw.lastIndexOf('SELECT'),
+        queryClient,
+      });
+
+      expect(after.outcomes[0]).toBe(before.outcomes[0]);
+      expect(after.outcomes[2].runId).not.toBe(before.outcomes[2].runId);
     });
 
     test('shows a database it cannot enter in the tab of the statement it kept from running', async () => {
@@ -427,7 +449,7 @@ describe('action', () => {
         {
           sql: 'USE `shop`;',
           error,
-          statement: 'SELECT * FROM book',
+          statement: '0:SELECT * FROM book',
           runId: expect.any(String),
         },
       ]);

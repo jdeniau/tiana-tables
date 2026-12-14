@@ -271,8 +271,9 @@ function keptOutcomes(
     outcomes.map((outcome) => [outcome.statement, outcome])
   );
 
-  return [...new Set(statements.map(statementIdentity))].flatMap(
-    (statement) => byStatement.get(statement) ?? []
+  return statements.flatMap(
+    (statement) =>
+      byStatement.get(statementIdentity(statements, statement)) ?? []
   );
 }
 
@@ -307,7 +308,7 @@ async function runEditor(
   const answer = (statement: SqlStatement, outcome: StatementOutcome) =>
     ran.push({
       ...outcome,
-      statement: statementIdentity(statement),
+      statement: statementIdentity(statements, statement),
       runId: crypto.randomUUID(),
     });
 

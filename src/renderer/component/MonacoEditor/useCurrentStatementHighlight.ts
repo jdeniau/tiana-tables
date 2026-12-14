@@ -79,7 +79,7 @@ export default function useCurrentStatementHighlight(
         model && position
           ? statementAtOffset(statements, model.getOffsetAt(position))
           : undefined;
-      caretStatement = atCaret && statementIdentity(atCaret);
+      caretStatement = atCaret && statementIdentity(statements, atCaret);
       reportCaret();
 
       const current = statements.length > 1 ? atCaret : undefined;

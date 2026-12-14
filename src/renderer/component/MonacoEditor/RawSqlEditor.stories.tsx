@@ -124,13 +124,13 @@ UPDATE title SET title = 'Engineer' WHERE id = 1;`,
     // reported once the editor listens to its caret, first where it mounts
     await waitFor(() =>
       expect(onCaretStatementChange).toHaveBeenLastCalledWith(
-        "SELECT * FROM employe WHERE gender = 'F'"
+        "0:SELECT * FROM employe WHERE gender = 'F'"
       )
     );
 
     editor.setPosition({ lineNumber: 4, column: 3 });
     await expect(onCaretStatementChange).toHaveBeenLastCalledWith(
-      '-- count them\nSELECT COUNT(*) FROM employe'
+      '0:-- count them\nSELECT COUNT(*) FROM employe'
     );
 
     // a move within the statement reports nothing: the tab picked stays shown
@@ -200,7 +200,7 @@ export const DraggedSelection: Story = {
 
     lines?.dispatchEvent(pointerAt(editor, 'pointerup', 4));
     await expect(onDraggedCaretChange).toHaveBeenLastCalledWith(
-      '-- count them\nSELECT COUNT(*) FROM employe'
+      '0:-- count them\nSELECT COUNT(*) FROM employe'
     );
   },
 };

@@ -82,10 +82,23 @@ export function statementAtOffset(
   );
 }
 
-/**
- * What tells a statement's result from another's: its text, without the `;`
- * that ends it, since typing the next statement adds one to the last.
- */
-export function statementIdentity({ sql }: SqlStatement): string {
+/** the statement without the `;` that ends it: typing the next statement adds one to the last */
+function textOf({ sql }: SqlStatement): string {
   return sql.endsWith(';') ? sql.slice(0, -1).trimEnd() : sql;
+}
+
+/**
+ * What tells the result of one of `statements` from another's:
+ * how many statements of the same text come before it, and its text.
+ */
+export function statementIdentity(
+  statements: Array<SqlStatement>,
+  statement: SqlStatement
+): string {
+  const text = textOf(statement);
+  const occurrence = statements
+    .slice(0, statements.indexOf(statement))
+    .filter((before) => textOf(before) === text).length;
+
+  return `${occurrence}:${text}`;
 }

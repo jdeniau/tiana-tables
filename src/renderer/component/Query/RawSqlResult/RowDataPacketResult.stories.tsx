@@ -85,8 +85,8 @@ const COUNT: StatementOutcome = {
   tableKeys: NO_TABLE_KEYS,
 };
 
-/** the statement an outcome answers, as the editor names it: without its `;` */
-const statementOf = ({ sql }: StatementOutcome) => sql.replace(/;$/, '');
+/** the statement an outcome answers, as the editor names it: the first of its text, without its `;` */
+const statementOf = ({ sql }: StatementOutcome) => `0:${sql.replace(/;$/, '')}`;
 
 /** a run of the editor, each statement run under an id of its own */
 function runOf(
@@ -177,10 +177,10 @@ function WithCaret(props: ComponentProps<typeof RawSqlResult>) {
             type="button"
             onClick={() => setCaretStatement(statementOf(outcome))}
           >
-            Caret on {statementOf(outcome)}
+            Caret on {outcome.sql}
           </button>
         ))}
-        <button type="button" onClick={() => setCaretStatement('SELECT 1')}>
+        <button type="button" onClick={() => setCaretStatement('0:SELECT 1')}>
           Caret on a statement never run
         </button>
         <button
