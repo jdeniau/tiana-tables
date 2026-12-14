@@ -244,6 +244,7 @@ export const action =
           ? ran
           : [...(queryClient.getQueryData(queryKey)?.outcomes ?? []), ...ran]
       ),
+      failedStatement: ran.find(({ error }) => error)?.statement,
       runId: crypto.randomUUID(),
     };
 

@@ -89,6 +89,8 @@ export type StatementRun = StatementOutcome & {
 export type SqlActionReturnTypes = {
   /** the outcome of each statement of the editor that ran, in the editor's order */
   outcomes: Array<StatementRun>;
+  /** the statement this run of the editor stopped at, by its `statementIdentity`: its tab opens first */
+  failedStatement?: string;
   /** a new id for each run of the editor */
   runId: string;
 };
@@ -299,8 +301,8 @@ export default function RawSqlResult({
   const { t } = useTranslation();
   const outcomes = data?.outcomes ?? NO_OUTCOMES;
 
-  // the statement of the tab picked, `null` once a run answers: the caret's then
-  const [chosen, setChosen] = useState<string | null>(null);
+  // the tab picked, or the failure of the run that answered; `null` shows the caret's
+  const [chosen, setChosen] = useState(data?.failedStatement ?? null);
   const [view, setView] = useState<View>(View.Data);
   const [selections, setSelections] = useState(() =>
     selectionsOf(outcomes, {})
@@ -321,19 +323,13 @@ export default function RawSqlResult({
     outcomes.findIndex((one) => one.statement === statement);
   const chosenIndex = indexOf(chosen);
   const caretIndex = indexOf(caretStatement);
-  // a run stops at the first error, so a failed statement is always the last one
-  const failedIndex = outcomes.findIndex(({ error }) => error);
   const active =
-    chosenIndex >= 0
-      ? chosenIndex
-      : caretIndex >= 0
-        ? caretIndex
-        : Math.max(failedIndex, 0);
+    chosenIndex >= 0 ? chosenIndex : caretIndex >= 0 ? caretIndex : 0;
   const outcome = outcomes.at(active);
 
   if (answeredRun !== data?.runId) {
     setAnsweredRun(data?.runId);
-    setChosen(null);
+    setChosen(data?.failedStatement ?? null);
   }
 
   if (reachedStatement !== caretStatement) {

@@ -93,12 +93,15 @@ function runOf(
   outcomes: Array<StatementOutcome>,
   runId = 'run'
 ): SqlActionReturnTypes {
+  const failed = outcomes.find(({ error }) => error);
+
   return {
     outcomes: outcomes.map((outcome, index) => ({
       ...outcome,
       statement: statementOf(outcome),
       runId: `${runId}/${index}`,
     })),
+    failedStatement: failed && statementOf(failed),
     runId,
   };
 }
@@ -139,9 +142,12 @@ export const SeveralStatements: Story = {
   args: ranWith([SELECT, UPDATE, COUNT]),
 };
 
-/** a run stops at the first error, and opens on it */
+/** a run stops at the first error, and opens on it wherever the caret is */
 export const StoppedOnAnError: Story = {
-  args: ranWith([SELECT, UPDATE, FAILED]),
+  args: {
+    ...ranWith([SELECT, UPDATE, FAILED]),
+    caretStatement: statementOf(SELECT),
+  },
   play: async ({ canvas }) => {
     expect(canvas.getByRole('button', { current: true })).toHaveTextContent(
       'SELECT * FROM nope;'
@@ -149,10 +155,10 @@ export const StoppedOnAnError: Story = {
   },
 };
 
-/** the run opens on the statement the caret is in, even when a later one failed */
+/** a run without failure opens on the statement the caret is in */
 export const OpensOnTheCaret: Story = {
   args: {
-    ...ranWith([SELECT, COUNT, FAILED]),
+    ...ranWith([SELECT, COUNT, UPDATE]),
     caretStatement: statementOf(COUNT),
   },
   play: async ({ canvas }) => {
@@ -203,6 +209,12 @@ function WithCaret(props: ComponentProps<typeof RawSqlResult>) {
         </button>
         <button
           type="button"
+          onClick={() => setPending(runOf([SELECT, COUNT, FAILED], 'failed'))}
+        >
+          Run them all, stopping at an error
+        </button>
+        <button
+          type="button"
           onClick={() => {
             setRun(pending);
             setPending(undefined);
@@ -224,6 +236,7 @@ function WithCaret(props: ComponentProps<typeof RawSqlResult>) {
 /**
  * The tab follows the caret onto a statement that has a result, and stays where it is on one that has none.
  * A statement run again starts afresh, the others keep their grid and the rows selected in them.
+ * A run that fails opens on its failure, until the caret reaches another statement.
  */
 export const FollowsTheCaret: Story = {
   args: ranWith([SELECT, COUNT]),
@@ -266,6 +279,19 @@ export const FollowsTheCaret: Story = {
     );
     expect(canvas.getByText('Grace').closest('table')).toBe(grid);
     expect(canvas.getByText(/^1 row \/ 3 rows/)).toBeInTheDocument();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Run them all, stopping at an error' })
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'The run answers' })
+    );
+    expect(shownTab()).toHaveTextContent('SELECT * FROM nope;');
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: /Caret on SELECT count/ })
+    );
+    expect(shownTab()).toHaveTextContent('SELECT count(*)');
   },
 };
 

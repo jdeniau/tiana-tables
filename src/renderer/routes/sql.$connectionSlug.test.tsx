@@ -435,6 +435,30 @@ describe('action', () => {
       expect(after.outcomes[2].runId).not.toBe(before.outcomes[2].runId);
     });
 
+    test('names the statement it stopped at, not one an earlier run stopped at', async () => {
+      const queryClient = createQueryClient();
+      vi.mocked(window.sql.executeQuery).mockImplementation((query) =>
+        query.includes('book')
+          ? Promise.reject(sqlError('Table `book` does not exist'))
+          : Promise.resolve([[], []])
+      );
+
+      const failed = await runAction('shop', EDITOR, {
+        mode: RunMode.All,
+        queryClient,
+      });
+
+      expect(failed.failedStatement).toBe('0:SELECT * FROM book');
+
+      const after = await runAt(EDITOR, 'article', queryClient);
+
+      expect(tabsOf(after)).toEqual([
+        '0:SELECT * FROM article',
+        '0:SELECT * FROM book',
+      ]);
+      expect(after.failedStatement).toBeUndefined();
+    });
+
     test('shows a database it cannot enter in the tab of the statement it kept from running', async () => {
       const error = sqlError('Unknown database');
       vi.mocked(window.sql.executeQuery).mockImplementation((query) =>
