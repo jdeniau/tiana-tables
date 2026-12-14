@@ -393,29 +393,20 @@ export default function RawSqlResult({
         : t('rawSql.result.meta.duration', { ms: outcome.durationMs })
       : null;
 
-  let body: ReactElement | null = null;
+  let body: ReactElement;
 
-  if (submitting) {
-    body = (
-      <TableGrid
-        loading
-        rowsAsArray
-        fields={PLACEHOLDER_FIELDS}
-        result={null}
-      />
-    );
-  } else if (data && outcomes.length === 0) {
+  if (!submitting && data && outcomes.length === 0) {
     body = (
       <Centered>
         <Empty description={t('rawSql.result.noStatement')} />
       </Centered>
     );
-  } else if (data) {
+  } else {
     body = (
       <>
         {outcomes.map((one, index) => (
           // keyed by its run: a statement run again remounts its grid alone
-          <Pane key={one.runId} $active={index === active}>
+          <Pane key={one.runId} $active={!submitting && index === active}>
             <OutcomePane
               outcome={one}
               view={shownView}
@@ -434,6 +425,16 @@ export default function RawSqlResult({
             />
           </Pane>
         ))}
+        {submitting && (
+          <Pane $active>
+            <TableGrid
+              loading
+              rowsAsArray
+              fields={PLACEHOLDER_FIELDS}
+              result={null}
+            />
+          </Pane>
+        )}
       </>
     );
   }

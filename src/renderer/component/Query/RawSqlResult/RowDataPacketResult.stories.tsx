@@ -162,9 +162,11 @@ export const OpensOnTheCaret: Story = {
   },
 };
 
-/** the result panel as the SQL page drives it: the caret moves between statements, one runs again */
+/** the result panel as the SQL page drives it: the caret moves between statements, runs go and answer */
 function WithCaret(props: ComponentProps<typeof RawSqlResult>) {
   const [run, setRun] = useState(props.data);
+  // the run on its way, shown once it answers
+  const [pending, setPending] = useState<SqlActionReturnTypes>();
   const [caretStatement, setCaretStatement] = useState<string>();
   const statements = [SELECT, COUNT, UPDATE];
 
@@ -186,29 +188,42 @@ function WithCaret(props: ComponentProps<typeof RawSqlResult>) {
         <button
           type="button"
           onClick={() =>
-            setRun(
-              (previous) =>
-                previous && {
-                  outcomes: previous.outcomes.with(
-                    1,
-                    runOf([COUNT], 'again').outcomes[0]
-                  ),
-                  runId: 'again',
-                }
+            setPending(
+              run && {
+                outcomes: run.outcomes.with(
+                  1,
+                  runOf([COUNT], 'again').outcomes[0]
+                ),
+                runId: 'again',
+              }
             )
           }
         >
           Run the count again
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            setRun(pending);
+            setPending(undefined);
+          }}
+        >
+          The run answers
+        </button>
       </div>
-      <RawSqlResult {...props} data={run} caretStatement={caretStatement} />
+      <RawSqlResult
+        {...props}
+        data={run}
+        submitting={pending !== undefined}
+        caretStatement={caretStatement}
+      />
     </>
   );
 }
 
 /**
  * The tab follows the caret onto a statement that has a result, and stays where it is on one that has none.
- * A statement run again starts afresh, the others keep the rows selected in them.
+ * A statement run again starts afresh, the others keep their grid and the rows selected in them.
  */
 export const FollowsTheCaret: Story = {
   args: ranWith([SELECT, COUNT]),
@@ -239,9 +254,17 @@ export const FollowsTheCaret: Story = {
     await user.keyboard('{/Shift}');
     expect(canvas.getByText(/^1 row \/ 3 rows/)).toBeInTheDocument();
 
+    const grid = canvas.getByText('Grace').closest('table');
     await userEvent.click(
       canvas.getByRole('button', { name: 'Run the count again' })
     );
+    // the loading grid hides the results while it runs
+    expect(grid).not.toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'The run answers' })
+    );
+    expect(canvas.getByText('Grace').closest('table')).toBe(grid);
     expect(canvas.getByText(/^1 row \/ 3 rows/)).toBeInTheDocument();
   },
 };
