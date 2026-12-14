@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type monaco from 'monaco-editor';
 import { expect, waitFor } from 'storybook/test';
+import { styled } from 'styled-components';
 import { AllColumnsContextProvider } from '../../../contexts/AllColumnsContext';
 import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext';
 import { TableListContextProvider } from '../../../contexts/TableListContext';
@@ -9,7 +11,14 @@ import {
   RelationKind,
 } from '../../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../../sql/engine';
+import { size } from '../../theme';
+import { RegionBody } from '../Style/Region';
 import { RawSqlEditor } from './RawSqlEditor';
+
+/** a region two lines high, as short as the filters of a table page */
+const ShortRegion = styled.div`
+  height: calc(2 * ${size.line});
+`;
 
 /** the tables the completion proposes */
 function tables(...names: Array<string>): Array<Relation> {
@@ -28,6 +37,25 @@ function column(table: string, name: string): ColumnDetail {
     allowedValues: [],
     multiValued: false,
   };
+}
+
+/** the editor of the story, once Monaco has loaded and mounted it */
+async function findEditor(): Promise<monaco.editor.ICodeEditor> {
+  const { editor } = await import('monaco-editor');
+
+  return waitFor(
+    () => {
+      const [mounted] = editor.getEditors();
+
+      if (!mounted) {
+        throw new Error('Monaco has not mounted yet');
+      }
+
+      return mounted;
+    },
+    // its first load takes a few seconds
+    { timeout: 10_000 }
+  );
 }
 
 const meta: Meta<typeof RawSqlEditor> = {
@@ -137,6 +165,39 @@ export const AsATableFilter: Story = {
   },
 };
 
+/** the suggestions overflow a region shorter than them, over what follows it */
+export const SuggestionsOverflowTheRegion: Story = {
+  args: {
+    autoFocus: true,
+    defaultValue: 'SELECT * FROM employe WHERE ',
+    style: { height: '100%' },
+  },
+  decorators: [
+    (Story) => (
+      <ShortRegion>
+        <RegionBody>
+          <Story />
+        </RegionBody>
+      </ShortRegion>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    const editor = await findEditor();
+
+    editor.trigger('keyboard', 'editor.action.triggerSuggest', {});
+
+    const list = await canvas.findByRole('listbox');
+    const options = await canvas.findAllByRole('option');
+    const { x, y, width, height } =
+      options[options.length - 1].getBoundingClientRect();
+
+    await expect(options.length).toBeGreaterThan(3);
+    await expect(
+      list.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+    ).toBe(true);
+  },
+};
+
 /** the SQL page: focused once mounted, the caret after the last character and scrolled into view */
 export const AutoFocus: Story = {
   args: {
@@ -144,20 +205,7 @@ export const AutoFocus: Story = {
     defaultValue: `${'SELECT * FROM employe;\n'.repeat(40)}SELECT * FROM title;`,
   },
   play: async () => {
-    const monaco = await import('monaco-editor');
-    const editor = await waitFor(
-      () => {
-        const [mounted] = monaco.editor.getEditors();
-
-        if (!mounted) {
-          throw new Error('Monaco has not mounted yet');
-        }
-
-        return mounted;
-      },
-      // its first load takes a few seconds
-      { timeout: 10_000 }
-    );
+    const editor = await findEditor();
 
     await expect(editor.hasTextFocus()).toBe(true);
     await expect(editor.getPosition()).toEqual({ lineNumber: 41, column: 21 });
