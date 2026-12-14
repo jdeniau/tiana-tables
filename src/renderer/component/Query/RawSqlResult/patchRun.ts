@@ -1,3 +1,4 @@
+import type { ReachedTable } from '../../../../sql/ForeignKeysHelper';
 import { type ColumnOrigin, originIn } from '../../../../sql/resultField';
 import {
   type QueryResult,
@@ -7,15 +8,9 @@ import {
 import type { PrimaryKeyPart } from '../../../../sql/updateCell';
 import type { SqlActionReturnTypes } from './RowDataPacketResult';
 
-/** the table a foreign key points to, as `getForeignKey` answers it */
-interface PointedTable {
-  referencedDatabaseName: string;
-  referencedTableName: string;
-}
-
 /**
  * The run with `value` in every field read from `origin`, in each row of the statement holding `rowKey`.
- * Those rows' fields that may show the value it replaced are marked stale: the expressions, and the table `pointsTo` joins by it.
+ * Those rows' fields that may show the value it replaced are marked stale: the expressions, and the tables `reached` from it.
  */
 export function patchRun(
   run: SqlActionReturnTypes,
@@ -24,7 +19,8 @@ export function patchRun(
   origin: ColumnOrigin,
   rowKey: ReadonlyArray<PrimaryKeyPart>,
   value: unknown,
-  pointsTo: PointedTable | null
+  /** the tables the foreign keys of `origin` lead to, step by step */
+  reached: ReadonlyArray<ReachedTable>
 ): SqlActionReturnTypes {
   const outcome = run.outcomes[statement];
 
@@ -55,8 +51,10 @@ export function patchRun(
   const staleIndexes = fields.flatMap(({ origin: read }, index) =>
     read === null ||
     (read.table !== origin.table &&
-      read.table === pointsTo?.referencedTableName &&
-      read.database === pointsTo.referencedDatabaseName)
+      reached.some(
+        ({ database: reachedDatabase, table }) =>
+          read.database === reachedDatabase && read.table === table
+      ))
       ? [index]
       : []
   );

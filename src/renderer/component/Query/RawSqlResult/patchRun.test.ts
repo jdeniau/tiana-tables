@@ -64,7 +64,7 @@ describe('patchRun', () => {
           { database: 'shop', table: 'article', column: 'titre' },
           [{ column: 'id', value: 1 }],
           'Le Fil rouge',
-          null
+          []
         ).outcomes[0]
       )
     ).toEqual([
@@ -83,7 +83,7 @@ describe('patchRun', () => {
       { database: 'shop', table: 'article', column: 'titre' },
       [{ column: 'id', value: 2 }],
       'La Chaîne',
-      null
+      []
     );
 
     expect(patched.runId).toBe('run');
@@ -120,7 +120,7 @@ describe('patchRun', () => {
           { database: 'shop', table: 'article', column: 'titre' },
           [{ column: 'id', value: 1 }],
           'Le Fil rouge',
-          null
+          []
         ).outcomes[0]
       )
     ).toEqual([
@@ -150,7 +150,7 @@ describe('patchRun', () => {
             { column: 'tag_id', value: 8 },
           ],
           9,
-          null
+          []
         ).outcomes[0]
       )
     ).toEqual([
@@ -174,14 +174,15 @@ describe('patchRun', () => {
         [3, 18, 1, 18, 'Numérique'],
       ]
     );
-    const CATEGORIE = {
-      referencedDatabaseName: 'shop',
-      referencedTableName: 'categorie',
-    };
+    // categorie behind another table: every table reached counts, not the first alone
+    const CATEGORIE = [
+      { database: 'shop', table: 'auteur' },
+      { database: 'shop', table: 'categorie' },
+    ];
     const moveToCategory5 = (
       run: SqlActionReturnTypes,
       article: number,
-      pointsTo: Parameters<typeof patchRun>[6]
+      reached: Parameters<typeof patchRun>[6]
     ) =>
       patchRun(
         run,
@@ -190,10 +191,10 @@ describe('patchRun', () => {
         { database: 'shop', table: 'article', column: 'categorie_id' },
         [{ column: 'id', value: article }],
         5,
-        pointsTo
+        reached
       );
 
-    test('in the written rows: those of the table its foreign key points to, and those without a table', () => {
+    test('in the written rows: those of the tables its foreign keys reach, and those without a table', () => {
       expect(
         moveToCategory5({ outcomes: [BY_CATEGORY], runId: 'run' }, 2, CATEGORIE)
           .outcomes[0]?.staleFields
@@ -201,18 +202,18 @@ describe('patchRun', () => {
     });
 
     test.each([
-      ['no foreign key', null],
+      ['no foreign key', []],
       [
         'a foreign key to its own table',
-        { referencedDatabaseName: 'shop', referencedTableName: 'article' },
+        [{ database: 'shop', table: 'article' }],
       ],
       [
         'a foreign key to another database',
-        { referencedDatabaseName: 'archive', referencedTableName: 'categorie' },
+        [{ database: 'archive', table: 'categorie' }],
       ],
-    ])('only those without a table, for a column of %s', (_, pointsTo) => {
+    ])('only those without a table, for a column of %s', (_, reached) => {
       expect(
-        moveToCategory5({ outcomes: [BY_CATEGORY], runId: 'run' }, 2, pointsTo)
+        moveToCategory5({ outcomes: [BY_CATEGORY], runId: 'run' }, 2, reached)
           .outcomes[0]?.staleFields
       ).toEqual({ 0: [2] });
     });

@@ -11,6 +11,7 @@ import {
   selection,
   size,
   space,
+  staleOpacity,
   stringForeground,
 } from '../../theme';
 import { isNullish } from '../../utils/isNullish';
@@ -24,11 +25,14 @@ const CLAMPED_LINES = 4;
 /** One field of a row: its name, its value folded past a few lines, and the tools its caller gives it. */
 export function FieldRow({
   entry,
+  stale = false,
   tools,
   onEdit,
   onOpenMenu,
 }: {
   entry: RowDetailField;
+  /** read before a write changed what it shows */
+  stale?: boolean;
   tools?: ReactNode;
   /** called on a double click on the field */
   onEdit?: () => void;
@@ -59,7 +63,10 @@ export function FieldRow({
     >
       <FieldName>{field.name}</FieldName>
 
-      <FieldValue>
+      <FieldValue
+        data-stale={stale || undefined}
+        title={stale ? t('table.cell.stale') : undefined}
+      >
         <Value
           data-tone={toneOf(field.kind, value)}
           data-clamped={(isLong && !expanded) || undefined}
@@ -134,6 +141,10 @@ const FieldValue = styled.div`
   align-items: flex-start;
   gap: ${space.xs};
   min-width: 0;
+
+  &[data-stale] {
+    opacity: ${staleOpacity};
+  }
 `;
 
 const Value = styled.span`

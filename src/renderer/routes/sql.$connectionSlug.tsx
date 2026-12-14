@@ -377,7 +377,7 @@ function ConnectionSqlPage() {
           origin,
           rowKey,
           value,
-          foreignKeys.getForeignKey(origin.table, origin.column)
+          foreignKeys.getTablesReachedFrom(origin)
         )
     );
     invalidateWrittenTable(

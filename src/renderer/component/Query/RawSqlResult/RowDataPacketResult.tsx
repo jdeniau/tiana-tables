@@ -412,6 +412,7 @@ export default function RawSqlResult({
       fields={fields}
       rowsAsArray={rowsAsArray}
       labels={labels}
+      staleFields={outcome?.staleFields}
       selectionAtom={selections.atoms[active] ?? NO_SELECTION}
       cursorAtom={selections.cursors[active] ?? NO_CURSOR_ATOM}
       panelOpenAtom={selections.panelsOpen[active] ?? PANEL_CLOSED}

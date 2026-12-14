@@ -279,10 +279,7 @@ function EditableResult(props: ComponentProps<typeof RawSqlResult>) {
                 column.origin,
                 rowKey,
                 value,
-                foreignKeys.getForeignKey(
-                  column.origin.table,
-                  column.origin.column
-                )
+                foreignKeys.getTablesReachedFrom(column.origin)
               )
             : previous
         )
@@ -442,5 +439,39 @@ export const StaleJoinedCells: Story = {
       { row: '0', text: 'International', title: tooltip, opacity: '0.3' },
     ]);
     expect(categoryOfFirstRow).toHaveTextContent('(NULL)');
+
+    // the key of categorie, read before the write, may lead to another row
+    await userEvent.dblClick(
+      canvasElement.querySelectorAll<HTMLElement>('tr[data-row-id="0"] td')[4]
+    );
+    expect(
+      await within(document.body).findByText(
+        /Read-only: read before the last write to its row/
+      )
+    ).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(
+      canvasElement.querySelector<HTMLElement>(
+        'tr[data-row-id="0"] button[aria-pressed]'
+      ) as HTMLElement
+    );
+    const panel = await waitFor(() => {
+      const aside = canvasElement.querySelector('aside');
+      expect(aside).not.toBeNull();
+
+      return aside as HTMLElement;
+    });
+    expect(
+      [...panel.querySelectorAll<HTMLElement>('[data-stale]')].map((value) => ({
+        text: value.textContent,
+        title: value.title,
+        opacity: getComputedStyle(value).opacity,
+      }))
+    ).toEqual([
+      { text: '1', title: tooltip, opacity: '0.3' },
+      { text: '4', title: tooltip, opacity: '0.3' },
+      { text: 'International', title: tooltip, opacity: '0.3' },
+    ]);
   },
 };

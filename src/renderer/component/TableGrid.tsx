@@ -62,6 +62,7 @@ import {
   selection,
   size,
   space,
+  staleOpacity,
   supportForeground,
 } from '../theme';
 import { isCmdOrCtrlKey } from '../utils/isCmdOrCtrlKey';
@@ -461,7 +462,8 @@ function TableGrid<Row extends ResultRow>({
           cell.column,
           columnsMeta,
           rowsAsArray,
-          primaryKeys
+          primaryKeys,
+          staleFields?.[cell.row.index]
         )
       );
     }
@@ -489,7 +491,8 @@ function TableGrid<Row extends ResultRow>({
             cell.column,
             columnsMeta,
             rowsAsArray,
-            primaryKeys
+            primaryKeys,
+            staleFields?.[cell.row.index]
           )
         );
       }
@@ -504,7 +507,8 @@ function TableGrid<Row extends ResultRow>({
             cell.column,
             columnsMeta,
             rowsAsArray,
-            primaryKeys
+            primaryKeys,
+            staleFields?.[cell.row.index]
           ),
           x,
           y,
@@ -550,7 +554,14 @@ function TableGrid<Row extends ResultRow>({
     cellsOfSelection(table, cellsAtom.get(), columnsMeta).flatMap(
       ({ row, columns }) =>
         columns.map((column) =>
-          cellDetailOf(row, column, columnsMeta, rowsAsArray, primaryKeys)
+          cellDetailOf(
+            row,
+            column,
+            columnsMeta,
+            rowsAsArray,
+            primaryKeys,
+            staleFields?.[row.index]
+          )
         )
     );
 
@@ -831,7 +842,9 @@ function cellDetailOf<Row extends ResultRow>(
   column: ColumnMeta,
   columnsMeta: ReadonlyArray<ColumnMeta>,
   rowsAsArray: boolean,
-  primaryKeys: Array<string> | undefined
+  primaryKeys: Array<string> | undefined,
+  /** the indexes of the row's fields read before a write */
+  staleFields: ReadonlyArray<number> | undefined
 ): CellDetail {
   const cell = {
     column,
@@ -874,6 +887,15 @@ function cellDetailOf<Row extends ResultRow>(
     ? buildRowKey(rowByColumn, tableKey.primaryKey)
     : null;
 
+  if (rowKey && staleFields?.includes(column.fieldIndex)) {
+    return {
+      ...cell,
+      rowByColumn,
+      rowKey: null,
+      noKeyReason: NotEditableReason.Stale,
+    };
+  }
+
   return {
     ...cell,
     rowByColumn,
@@ -893,10 +915,18 @@ function menuTargetOf<Row extends ResultRow>(
   column: ColumnMeta,
   columnsMeta: ReadonlyArray<ColumnMeta>,
   rowsAsArray: boolean,
-  primaryKeys: Array<string> | undefined
+  primaryKeys: Array<string> | undefined,
+  staleFields: ReadonlyArray<number> | undefined
 ): Omit<CellMenuTarget, 'x' | 'y'> {
   return {
-    ...cellDetailOf(row, column, columnsMeta, rowsAsArray, primaryKeys),
+    ...cellDetailOf(
+      row,
+      column,
+      columnsMeta,
+      rowsAsArray,
+      primaryKeys,
+      staleFields
+    ),
     // the columns of the result, without the caller's own
     row: columnsMeta
       .filter((other) => !other.render)
@@ -1126,7 +1156,14 @@ function BodyRowInner<Row extends ResultRow>({
               // the first click of the pair deselected the only selected cell: the detail opens on a selected one
               selectAloneUnlessSelected();
               onShowCellDetail(
-                cellDetailOf(row, column, columnsMeta, rowsAsArray, primaryKeys)
+                cellDetailOf(
+                  row,
+                  column,
+                  columnsMeta,
+                  rowsAsArray,
+                  primaryKeys,
+                  staleFields
+                )
               );
             }}
             onContextMenu={(event) => {
@@ -1139,7 +1176,8 @@ function BodyRowInner<Row extends ResultRow>({
                   column,
                   columnsMeta,
                   rowsAsArray,
-                  primaryKeys
+                  primaryKeys,
+                  staleFields
                 ),
                 x: event.clientX,
                 y: event.clientY,
@@ -1314,7 +1352,7 @@ const ScrollContainer = styled.div`
 
   /* the value and its links, not the cell, whose selection stays whole */
   .tg-cell[data-stale] > * {
-    opacity: 0.3;
+    opacity: ${staleOpacity};
   }
 
   .tg-row:hover .tg-cell {

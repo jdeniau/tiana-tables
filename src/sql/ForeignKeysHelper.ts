@@ -1,10 +1,17 @@
 import type { ForeignKey } from './dialect/metadata';
+import type { ColumnOrigin } from './resultField';
 
 /** A foreign key with every one of its columns, in the order the key declares them. */
 export interface WholeForeignKey {
   referencedDatabase: string;
   referencedTable: string;
   columns: Array<{ column: string; referencedColumn: string }>;
+}
+
+/** A table some foreign keys lead to. */
+export interface ReachedTable {
+  database: string;
+  table: string;
 }
 
 /** A key of a table of the database, that table included, pointing at a table: every one of its columns. */
@@ -85,6 +92,44 @@ export class ForeignKeysHelper {
     }
 
     return [...byConstraint.values()];
+  }
+
+  /**
+   * The tables the keys of a column point at, then those their own keys point at, and so on.
+   * A table of another database ends its path: its keys are not listed here.
+   */
+  getTablesReachedFrom(origin: ColumnOrigin): Array<ReachedTable> {
+    const reached: Array<ReachedTable> = [];
+    const follow = (keys: Array<WholeForeignKey>): void => {
+      for (const {
+        referencedDatabase: database,
+        referencedTable: table,
+      } of keys) {
+        if (
+          reached.some(
+            (one) => one.database === database && one.table === table
+          )
+        ) {
+          continue;
+        }
+
+        reached.push({ database, table });
+
+        if (database === this._database) {
+          follow(this.getWholeForeignKeys(table));
+        }
+      }
+    };
+
+    if (origin.database === this._database) {
+      follow(
+        this.getWholeForeignKeys(origin.table).filter(({ columns }) =>
+          columns.some(({ column }) => column === origin.column)
+        )
+      );
+    }
+
+    return reached;
   }
 
   /** Every key of the database pointing at `tableName`, whole, by table then first column. */

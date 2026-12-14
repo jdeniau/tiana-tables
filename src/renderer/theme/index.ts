@@ -120,6 +120,9 @@ export const size = {
   line: '22px',
 } as const;
 
+/** the opacity of a value read before a write changed what it shows */
+export const staleOpacity = 0.3;
+
 /**
  * The base of the type scale, and the one value a font size chosen in the
  * settings would have to move: the two other steps are derived from it, so no
