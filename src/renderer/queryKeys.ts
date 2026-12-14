@@ -66,7 +66,7 @@ export const queryKeys = {
   recentRuns: (connectionSlug: string, database: string) =>
     [connectionSlug, database, 'recentRuns'] as const,
 
-  /** the last run of the SQL page: written by its action, never fetched */
+  /** what the statements of the SQL page answered: written by its action, never fetched */
   sqlResult: (connectionSlug: string, database: string) =>
     [connectionSlug, database, 'sqlResult'] as const,
 };

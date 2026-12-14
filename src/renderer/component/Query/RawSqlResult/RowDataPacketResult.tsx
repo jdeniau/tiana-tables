@@ -78,18 +78,31 @@ const PLACEHOLDER_FIELDS: Array<ResultField> = Array.from(
   () => ({ name: '', origin: null, kind: FieldKind.Unknown })
 );
 
+/** The last outcome of one statement of the editor. */
+export type StatementRun = StatementOutcome & {
+  /** the statement it answers, by its `statementIdentity`: its tab, and how the caret finds it */
+  statement: string;
+  /** a new id each time the statement runs: a cell written patches its rows, which stay the same run */
+  runId: string;
+};
+
 export type SqlActionReturnTypes = {
-  outcomes: Array<StatementOutcome>;
-  /** a new id for each run: a cell written patches the rows of a run, which stays the same run */
+  /** the outcome of each statement of the editor that ran, in the editor's order */
+  outcomes: Array<StatementRun>;
+  /** the statement this run of the editor stopped at, by its `statementIdentity`: its tab opens first */
+  failedStatement?: string;
+  /** a new id for each run of the editor */
   runId: string;
 };
 
 type Props = {
   rowsAsArray: boolean;
-  /** the last run, kept by the page across visits */
+  /** what the statements answered, kept by the page across visits */
   data: SqlActionReturnTypes | undefined;
   /** a run is on its way */
   submitting: boolean;
+  /** the `statementIdentity` of the statement the caret is in: its result is shown as the caret reaches it, and once a run answers */
+  caretStatement?: string;
   /** the column order of the database's tables, which picks the label of a foreign key; no label without it */
   displayAfterByTable?: DisplayAfterByTable;
   /** writes into the run what a cell of a statement's result holds once written; without it the grid keeps showing what ran */
@@ -105,7 +118,7 @@ enum View {
   Chart = 'chart',
 }
 
-const NO_OUTCOMES: Array<StatementOutcome> = [];
+const NO_OUTCOMES: Array<StatementRun> = [];
 
 const NO_SELECTION = createAtom<RowSelectionState>({});
 
@@ -120,37 +133,33 @@ const NO_FIELDS: Array<ResultField> = [];
 /** a page of rows scrolled back to within it asks nothing again: a run asks every label anew (the page's action) */
 const LABELS_STALE_TIME = 10 * 60 * 1000;
 
-/** The rows selected in each result of one execution of the editor. */
-interface ExecutionSelections {
-  /** the run of that execution */
-  runId: string | undefined;
-  /** a new number for each execution: as their key, it remounts the grids, which keep their atom for life */
-  gridKey: number;
-  /** one per result, by position */
-  atoms: Array<Atom<RowSelectionState>>;
-  /** where the next gestures start from, one per result */
-  cursors: Array<Atom<RowCursor>>;
-  /** whether the side panel shows the lead, one per result */
-  panelsOpen: Array<Atom<boolean>>;
-  /** the grid of each result, whose modal and menu the side panel opens */
-  grids: Array<RefObject<TableGridHandle | null>>;
+/** The rows selected in the result of one run of a statement. */
+interface StatementSelection {
+  atom: Atom<RowSelectionState>;
+  /** where the next gestures start from */
+  cursor: Atom<RowCursor>;
+  /** whether the side panel shows the lead */
+  panelOpen: Atom<boolean>;
+  /** the grid of the result, whose modal and menu the side panel opens */
+  grid: RefObject<TableGridHandle | null>;
 }
 
-/** Nothing selected yet in the results of a new execution. */
-function emptySelections(
-  data: SqlActionReturnTypes | undefined,
-  gridKey: number
-): ExecutionSelections {
-  const outcomes = data?.outcomes ?? NO_OUTCOMES;
-
-  return {
-    runId: data?.runId,
-    gridKey,
-    atoms: outcomes.map(() => createAtom<RowSelectionState>({})),
-    cursors: outcomes.map(() => createAtom<RowCursor>(NO_CURSOR)),
-    panelsOpen: outcomes.map(() => createAtom(false)),
-    grids: outcomes.map(() => createRef<TableGridHandle>()),
-  };
+/** The selection of each result by its `runId`: a statement run again starts with nothing selected, the others keep theirs. */
+function selectionsOf(
+  outcomes: Array<StatementRun>,
+  previous: Record<string, StatementSelection>
+): Record<string, StatementSelection> {
+  return Object.fromEntries(
+    outcomes.map(({ runId }) => [
+      runId,
+      previous[runId] ?? {
+        atom: createAtom<RowSelectionState>({}),
+        cursor: createAtom<RowCursor>(NO_CURSOR),
+        panelOpen: createAtom(false),
+        grid: createRef<TableGridHandle>(),
+      },
+    ])
+  );
 }
 
 /** how much of a statement a tab label shows before eliding it */
@@ -196,7 +205,6 @@ function OutcomePane({
   outcome,
   view,
   rowsAsArray,
-  gridKey,
   selectionAtom,
   cursorAtom,
   panelOpenAtom,
@@ -209,7 +217,6 @@ function OutcomePane({
   outcome: StatementOutcome;
   view: View;
   rowsAsArray: boolean;
-  gridKey: number;
   selectionAtom: Atom<RowSelectionState>;
   cursorAtom: Atom<RowCursor>;
   panelOpenAtom: Atom<boolean>;
@@ -235,7 +242,6 @@ function OutcomePane({
       <>
         <Pane $active={view === View.Data}>
           <TableGrid
-            key={gridKey}
             result={rows}
             fields={fields}
             rowsAsArray={rowsAsArray}
@@ -281,12 +287,13 @@ function OutcomePane({
 
 /**
  * The result region of the SQL page: one header row holding the name, the
- * statements of the last run as a strip, what the active one answered in
+ * statements that answered as a strip, what the active one answered in
  * numbers, and the Data / Chart switch. The body shows the active statement.
  */
 export default function RawSqlResult({
   data,
   submitting,
+  caretStatement,
   rowsAsArray = false,
   displayAfterByTable,
   onValueUpdated,
@@ -294,29 +301,51 @@ export default function RawSqlResult({
   const { t } = useTranslation();
   const outcomes = data?.outcomes ?? NO_OUTCOMES;
 
-  // `null` until the user picks one: a new run, with other statements, must
-  // not keep pointing at a tab that no longer exists
-  const [chosen, setChosen] = useState<number | null>(null);
+  // the tab picked, or the failure of the run that answered; `null` shows the caret's
+  const [chosen, setChosen] = useState(data?.failedStatement ?? null);
   const [view, setView] = useState<View>(View.Data);
+  const [selections, setSelections] = useState(() =>
+    selectionsOf(outcomes, {})
+  );
+  const [answeredRun, setAnsweredRun] = useState(data?.runId);
+  const [reachedStatement, setReachedStatement] = useState(caretStatement);
 
-  // a result is selected by position, which means nothing in the next run
-  const [selections, setSelections] = useState(() => emptySelections(data, 0));
+  // built in this render: the panes read the selection of a result run again at once
+  const known = outcomes.some(({ runId }) => !(runId in selections))
+    ? selectionsOf(outcomes, selections)
+    : selections;
 
-  if (selections.runId !== data?.runId) {
-    setSelections(emptySelections(data, selections.gridKey + 1));
-    setChosen(null);
+  if (known !== selections) {
+    setSelections(known);
   }
 
-  // A run stops at the first error, so a failed statement is always the last
-  // one — and the one worth reading first.
-  const failedIndex = outcomes.findIndex(({ error }) => error);
-  const active = chosen ?? Math.max(failedIndex, 0);
-  const outcome = outcomes[active];
+  const indexOf = (statement: string | null | undefined) =>
+    outcomes.findIndex((one) => one.statement === statement);
+  const chosenIndex = indexOf(chosen);
+  const caretIndex = indexOf(caretStatement);
+  const active =
+    chosenIndex >= 0 ? chosenIndex : caretIndex >= 0 ? caretIndex : 0;
+  const outcome = outcomes.at(active);
+
+  if (answeredRun !== data?.runId) {
+    setAnsweredRun(data?.runId);
+    setChosen(data?.failedStatement ?? null);
+  }
+
+  if (reachedStatement !== caretStatement) {
+    setReachedStatement(caretStatement);
+    // the caret on a statement without a result leaves the tab shown as it is
+    setChosen(
+      (caretIndex >= 0 ? outcomes[caretIndex] : outcome)?.statement ?? null
+    );
+  }
+
+  const selection = outcome && known[outcome.runId];
   const rows = outcome ? rowsOf(outcome) : null;
   const fields = outcome?.result?.[1] ?? NO_FIELDS;
 
   const { pages, onRowsShown } = useSeenPages(
-    rows && `${data?.runId}/${active}`
+    outcome && rows ? outcome.runId : null
   );
   const labels = useForeignKeyLabels(
     rows,
@@ -339,7 +368,7 @@ export default function RawSqlResult({
   const [lastCopy, onCopied] = useLastCopy();
 
   const selectedCount = useSelector(
-    selections.atoms[active] ?? NO_SELECTION,
+    selection?.atom ?? NO_SELECTION,
     (selection) => Object.keys(selection).length
   );
 
@@ -360,37 +389,28 @@ export default function RawSqlResult({
         : t('rawSql.result.meta.duration', { ms: outcome.durationMs })
       : null;
 
-  let body: ReactElement | null = null;
+  let body: ReactElement;
 
-  if (submitting) {
-    body = (
-      <TableGrid
-        loading
-        rowsAsArray
-        fields={PLACEHOLDER_FIELDS}
-        result={null}
-      />
-    );
-  } else if (data && outcomes.length === 0) {
+  if (!submitting && data && outcomes.length === 0) {
     body = (
       <Centered>
         <Empty description={t('rawSql.result.noStatement')} />
       </Centered>
     );
-  } else if (data) {
+  } else {
     body = (
       <>
         {outcomes.map((one, index) => (
-          <Pane key={index} $active={index === active}>
+          // keyed by its run: a statement run again remounts its grid alone
+          <Pane key={one.runId} $active={!submitting && index === active}>
             <OutcomePane
               outcome={one}
               view={shownView}
               rowsAsArray={rowsAsArray}
-              gridKey={selections.gridKey}
-              selectionAtom={selections.atoms[index]}
-              cursorAtom={selections.cursors[index]}
-              panelOpenAtom={selections.panelsOpen[index]}
-              gridRef={selections.grids[index]}
+              selectionAtom={known[one.runId].atom}
+              cursorAtom={known[one.runId].cursor}
+              panelOpenAtom={known[one.runId].panelOpen}
+              gridRef={known[one.runId].grid}
               onCopied={onCopied}
               labels={index === active ? labels : undefined}
               onRowsShown={index === active ? onRowsShown : undefined}
@@ -401,6 +421,16 @@ export default function RawSqlResult({
             />
           </Pane>
         ))}
+        {submitting && (
+          <Pane $active>
+            <TableGrid
+              loading
+              rowsAsArray
+              fields={PLACEHOLDER_FIELDS}
+              result={null}
+            />
+          </Pane>
+        )}
       </>
     );
   }
@@ -413,10 +443,10 @@ export default function RawSqlResult({
       rowsAsArray={rowsAsArray}
       labels={labels}
       staleFields={outcome?.staleFields}
-      selectionAtom={selections.atoms[active] ?? NO_SELECTION}
-      cursorAtom={selections.cursors[active] ?? NO_CURSOR_ATOM}
-      panelOpenAtom={selections.panelsOpen[active] ?? PANEL_CLOSED}
-      gridRef={selections.grids[active]}
+      selectionAtom={selection?.atom ?? NO_SELECTION}
+      cursorAtom={selection?.cursor ?? NO_CURSOR_ATOM}
+      panelOpenAtom={selection?.panelOpen ?? PANEL_CLOSED}
+      gridRef={selection?.grid}
     >
       <Region>
         <RegionHeader>
@@ -426,11 +456,11 @@ export default function RawSqlResult({
               <StatementTabStrip>
                 {outcomes.map((one, index) => (
                   <TabStripItem
-                    key={index}
+                    key={one.statement}
                     active={index === active}
                     failed={one.error !== undefined}
                     title={one.sql}
-                    onClick={() => setChosen(index)}
+                    onClick={() => setChosen(one.statement)}
                   >
                     {statementSummary(one.sql)}
                   </TabStripItem>

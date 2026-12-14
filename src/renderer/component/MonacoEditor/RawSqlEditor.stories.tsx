@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type monaco from 'monaco-editor';
-import { expect, waitFor } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { styled } from 'styled-components';
 import { AllColumnsContextProvider } from '../../../contexts/AllColumnsContext';
 import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext';
@@ -104,7 +104,9 @@ LIMIT 10;`,
   },
 };
 
-/** several statements: the one the caret sits in is the one Ctrl+Enter runs */
+const onCaretStatementChange = fn();
+
+/** several statements: the one the caret sits in is the one Ctrl+Enter runs, and the one whose result the page shows */
 export const SeveralStatements: Story = {
   args: {
     defaultValue: `SELECT * FROM employe WHERE gender = 'F';
@@ -113,6 +115,93 @@ export const SeveralStatements: Story = {
 SELECT COUNT(*) FROM employe;
 
 UPDATE title SET title = 'Engineer' WHERE id = 1;`,
+    onCaretStatementChange,
+  },
+  play: async () => {
+    onCaretStatementChange.mockClear();
+    const editor = await findEditor();
+
+    // reported once the editor listens to its caret, first where it mounts
+    await waitFor(() =>
+      expect(onCaretStatementChange).toHaveBeenLastCalledWith(
+        "0:SELECT * FROM employe WHERE gender = 'F'"
+      )
+    );
+
+    editor.setPosition({ lineNumber: 4, column: 3 });
+    await expect(onCaretStatementChange).toHaveBeenLastCalledWith(
+      '0:-- count them\nSELECT COUNT(*) FROM employe'
+    );
+
+    // a move within the statement reports nothing: the tab picked stays shown
+    const reported = onCaretStatementChange.mock.calls.length;
+    editor.setPosition({ lineNumber: 4, column: 10 });
+    await expect(onCaretStatementChange.mock.calls.length).toBe(reported);
+  },
+};
+
+/** a pointer event at the middle of a line, as a mouse sends it */
+function pointerAt(
+  editor: monaco.editor.ICodeEditor,
+  type: string,
+  lineNumber: number
+): PointerEvent {
+  const box = editor.getDomNode()?.getBoundingClientRect();
+  const at = editor.getScrolledVisiblePosition({ lineNumber, column: 5 });
+
+  return new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    pointerId: 1,
+    pointerType: 'mouse',
+    isPrimary: true,
+    button: 0,
+    buttons: type === 'pointerup' ? 0 : 1,
+    clientX: (box?.left ?? 0) + (at?.left ?? 0),
+    clientY: (box?.top ?? 0) + (at?.top ?? 0) + (at?.height ?? 0) / 2,
+  });
+}
+
+const onDraggedCaretChange = fn();
+
+/** a selection dragged across statements reports the one it ends in once the mouse is released, not those it crosses */
+export const DraggedSelection: Story = {
+  args: {
+    ...SeveralStatements.args,
+    onCaretStatementChange: onDraggedCaretChange,
+  },
+  play: async () => {
+    onDraggedCaretChange.mockClear();
+    const editor = await findEditor();
+
+    await waitFor(() => expect(onDraggedCaretChange).toHaveBeenCalled());
+    const reported = onDraggedCaretChange.mock.calls.length;
+
+    // a browser sends the pointer's press, then the mouse's: Monaco reads the second
+    const press = pointerAt(editor, 'pointerdown', 1);
+    const pressed = document.elementFromPoint(press.clientX, press.clientY);
+    pressed?.dispatchEvent(press);
+    pressed?.dispatchEvent(
+      new MouseEvent('mousedown', {
+        bubbles: true,
+        cancelable: true,
+        detail: 1,
+        button: 0,
+        buttons: 1,
+        clientX: press.clientX,
+        clientY: press.clientY,
+      })
+    );
+    // Monaco follows the drag on its lines, or on the window where it cannot capture the pointer
+    const lines = editor.getDomNode()?.querySelector('.view-lines');
+    lines?.dispatchEvent(pointerAt(editor, 'pointermove', 4));
+    await waitFor(() => expect(editor.getPosition()?.lineNumber).toBe(4));
+    await expect(onDraggedCaretChange.mock.calls.length).toBe(reported);
+
+    lines?.dispatchEvent(pointerAt(editor, 'pointerup', 4));
+    await expect(onDraggedCaretChange).toHaveBeenLastCalledWith(
+      '0:-- count them\nSELECT COUNT(*) FROM employe'
+    );
   },
 };
 

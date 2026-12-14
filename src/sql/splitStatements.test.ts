@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { DatabaseEngine } from './engine';
-import { splitStatements, statementAtOffset } from './splitStatements';
+import {
+  splitStatements,
+  statementAtOffset,
+  statementIdentity,
+} from './splitStatements';
 
 function sqlOf(content: string): Array<string> {
   return splitStatements(content, DatabaseEngine.MySQL).map(
@@ -106,5 +110,28 @@ describe('statementAtOffset', () => {
 
   test('answers nothing when there is nothing to run', () => {
     expect(statementAtOffset([], 0)).toBeUndefined();
+  });
+});
+
+describe('statementIdentity', () => {
+  function identitiesOf(content: string): Array<string> {
+    const statements = splitStatements(content, DatabaseEngine.MySQL);
+
+    return statements.map((statement) =>
+      statementIdentity(statements, statement)
+    );
+  }
+
+  test('is the same whether the statement ends with its `;` or not', () => {
+    expect(identitiesOf('SELECT 1 ;')).toEqual(['0:SELECT 1']);
+    expect(identitiesOf('SELECT 1')).toEqual(['0:SELECT 1']);
+  });
+
+  test('tells two statements of the same text apart by their order', () => {
+    expect(identitiesOf('SELECT 1; DELETE FROM t; SELECT 1')).toEqual([
+      '0:SELECT 1',
+      '0:DELETE FROM t',
+      '1:SELECT 1',
+    ]);
   });
 });
