@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { DatabaseEngine } from './engine';
-import { splitStatements, statementAtOffset } from './splitStatements';
+import {
+  splitStatements,
+  statementAtOffset,
+  statementIdentity,
+} from './splitStatements';
 
 function sqlOf(content: string): Array<string> {
   return splitStatements(content, DatabaseEngine.MySQL).map(
@@ -106,5 +110,15 @@ describe('statementAtOffset', () => {
 
   test('answers nothing when there is nothing to run', () => {
     expect(statementAtOffset([], 0)).toBeUndefined();
+  });
+});
+
+describe('statementIdentity', () => {
+  test('is the same whether the statement ends with its `;` or not', () => {
+    const [ended] = splitStatements('SELECT 1 ;', DatabaseEngine.MySQL);
+    const [last] = splitStatements('SELECT 1', DatabaseEngine.MySQL);
+
+    expect(statementIdentity(ended)).toBe('SELECT 1');
+    expect(statementIdentity(last)).toBe('SELECT 1');
   });
 });

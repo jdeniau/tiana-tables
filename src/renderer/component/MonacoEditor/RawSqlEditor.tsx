@@ -113,6 +113,8 @@ type Props = {
    * what tells the page whether there is a choice of statements to run.
    */
   onStatementCountChange?: (count: number) => void;
+  /** the `statementIdentity` of the statement the caret is in, whenever it changes: `undefined` without statements */
+  onCaretStatementChange?: (statement: string | undefined) => void;
   onSubmit: () => void;
   /**
    * SQL the content is a fragment of, `SELECT * FROM `city` WHERE ` for a
@@ -131,6 +133,7 @@ export function RawSqlEditor({
   autoFocus,
   onChange,
   onStatementCountChange,
+  onCaretStatementChange,
   onSubmit,
   queryPrefix,
   ref,
@@ -170,7 +173,8 @@ export function RawSqlEditor({
     monacoInstance,
     editor,
     engine,
-    onStatementCountChange
+    onStatementCountChange,
+    onCaretStatementChange
   );
 
   // the content, the prefix, the focus and the options are read once: the editor holds them from then on

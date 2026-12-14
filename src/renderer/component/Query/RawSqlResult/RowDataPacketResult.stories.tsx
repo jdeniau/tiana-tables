@@ -18,7 +18,10 @@ import type { SqlError } from '../../../../sql/sqlError';
 import type { TableKeys } from '../../../../sql/tableKeys';
 import type { ResultRow, WriteResult } from '../../../../sql/types';
 import { UpdateCellStatus } from '../../../../sql/updateCell';
-import RawSqlResult, { StatementOutcome } from './RowDataPacketResult';
+import RawSqlResult, {
+  type SqlActionReturnTypes,
+  StatementOutcome,
+} from './RowDataPacketResult';
 import { patchRun } from './patchRun';
 
 const FIELDS: Array<ResultField> = [
@@ -71,8 +74,37 @@ const FAILED: StatementOutcome = {
   error: ERROR,
 };
 
+const COUNT: StatementOutcome = {
+  sql: 'SELECT count(*) AS total FROM employe;',
+  result: [
+    [{ total: 3 }] as Array<ResultRow>,
+    [{ name: 'total', origin: null, kind: FieldKind.Number }],
+  ],
+  hasLimit: false,
+  durationMs: 3,
+  tableKeys: NO_TABLE_KEYS,
+};
+
+/** the statement an outcome answers, as the editor names it: without its `;` */
+const statementOf = ({ sql }: StatementOutcome) => sql.replace(/;$/, '');
+
+/** a run of the editor, each statement run under an id of its own */
+function runOf(
+  outcomes: Array<StatementOutcome>,
+  runId = 'run'
+): SqlActionReturnTypes {
+  return {
+    outcomes: outcomes.map((outcome, index) => ({
+      ...outcome,
+      statement: statementOf(outcome),
+      runId: `${runId}/${index}`,
+    })),
+    runId,
+  };
+}
+
 function ranWith(outcomes: Array<StatementOutcome>) {
-  return { data: { outcomes, runId: 'run' }, submitting: false };
+  return { data: runOf(outcomes), submitting: false };
 }
 
 const meta: Meta<typeof RawSqlResult> = {
@@ -104,12 +136,114 @@ export const OneStatement: Story = {
 
 /** every statement of the editor: one tab each, named after the query */
 export const SeveralStatements: Story = {
-  args: ranWith([SELECT, UPDATE, SELECT]),
+  args: ranWith([SELECT, UPDATE, COUNT]),
 };
 
 /** a run stops at the first error, and opens on it */
 export const StoppedOnAnError: Story = {
   args: ranWith([SELECT, UPDATE, FAILED]),
+  play: async ({ canvas }) => {
+    expect(canvas.getByRole('button', { current: true })).toHaveTextContent(
+      'SELECT * FROM nope;'
+    );
+  },
+};
+
+/** the run opens on the statement the caret is in, even when a later one failed */
+export const OpensOnTheCaret: Story = {
+  args: {
+    ...ranWith([SELECT, COUNT, FAILED]),
+    caretStatement: statementOf(COUNT),
+  },
+  play: async ({ canvas }) => {
+    expect(canvas.getByRole('button', { current: true })).toHaveTextContent(
+      'SELECT count(*) AS total FROM employe;'
+    );
+  },
+};
+
+/** the result panel as the SQL page drives it: the caret moves between statements, one runs again */
+function WithCaret(props: ComponentProps<typeof RawSqlResult>) {
+  const [run, setRun] = useState(props.data);
+  const [caretStatement, setCaretStatement] = useState<string>();
+  const statements = [SELECT, COUNT, UPDATE];
+
+  return (
+    <>
+      <div>
+        {statements.map((outcome) => (
+          <button
+            key={outcome.sql}
+            type="button"
+            onClick={() => setCaretStatement(statementOf(outcome))}
+          >
+            Caret on {statementOf(outcome)}
+          </button>
+        ))}
+        <button type="button" onClick={() => setCaretStatement('SELECT 1')}>
+          Caret on a statement never run
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            setRun(
+              (previous) =>
+                previous && {
+                  outcomes: previous.outcomes.with(
+                    1,
+                    runOf([COUNT], 'again').outcomes[0]
+                  ),
+                  runId: 'again',
+                }
+            )
+          }
+        >
+          Run the count again
+        </button>
+      </div>
+      <RawSqlResult {...props} data={run} caretStatement={caretStatement} />
+    </>
+  );
+}
+
+/**
+ * The tab follows the caret onto a statement that has a result, and stays where it is on one that has none.
+ * A statement run again starts afresh, the others keep the rows selected in them.
+ */
+export const FollowsTheCaret: Story = {
+  args: ranWith([SELECT, COUNT]),
+  render: (args) => <WithCaret {...args} />,
+  play: async ({ canvas }) => {
+    const shownTab = () => canvas.getByRole('button', { current: true });
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: /Caret on SELECT count/ })
+    );
+    expect(shownTab()).toHaveTextContent('SELECT count(*)');
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: /Caret on a statement never run/ })
+    );
+    expect(shownTab()).toHaveTextContent('SELECT count(*)');
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: /Caret on SELECT id, name/ })
+    );
+    expect(shownTab()).toHaveTextContent('SELECT id, name');
+
+    // a row selected in the first result: Shift selects from the last click
+    const user = userEvent.setup();
+    await user.click(canvas.getByText('Grace'));
+    await user.keyboard('{Shift>}');
+    await user.click(canvas.getByText('Grace'));
+    await user.keyboard('{/Shift}');
+    expect(canvas.getByText(/^1 row \/ 3 rows/)).toBeInTheDocument();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Run the count again' })
+    );
+    expect(canvas.getByText(/^1 row \/ 3 rows/)).toBeInTheDocument();
+  },
 };
 
 /** an editor holding only comments has nothing to run */

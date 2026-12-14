@@ -245,7 +245,12 @@ describe('action', () => {
 
     expect(sentQueries()).toEqual(['SELECT 1;', 'SELECT 2;']);
     expect(outcomes).toHaveLength(2);
-    expect(outcomes[1]).toEqual({ sql: 'SELECT 2;', error });
+    expect(outcomes[1]).toEqual({
+      sql: 'SELECT 2;',
+      error,
+      statement: 'SELECT 2',
+      runId: expect.any(String),
+    });
   });
 
   // The result panel gates the chart tab on this: a partial result set would
@@ -305,7 +310,7 @@ describe('action', () => {
 
     const run = await runAction(
       'shop',
-      'SELECT id FROM article; SELECT id FROM article',
+      'SELECT id FROM article; SELECT id FROM article WHERE id = 1',
       { mode: RunMode.All }
     );
 
@@ -315,10 +320,118 @@ describe('action', () => {
           byTable: { article: { reason: NotEditableReason.KeysUnread } },
         }),
       }),
-      expect.objectContaining({ sql: 'SELECT id FROM article' }),
+      expect.objectContaining({
+        sql: 'SELECT id FROM article WHERE id = 1',
+      }),
     ]);
     expect(window.queryHistory.record).toHaveBeenCalledTimes(2);
     logError.mockRestore();
+  });
+
+  describe('the result of each statement', () => {
+    const EDITOR =
+      'SELECT * FROM article;\n\nSELECT * FROM book;\n\nSELECT * FROM category';
+
+    /** the statements the results answer, in the order of their tabs */
+    const tabsOf = ({ outcomes }: { outcomes: Array<{ statement: string }> }) =>
+      outcomes.map(({ statement }) => statement);
+
+    /** runs the statement holding `text`, as Ctrl+Enter with the caret on it */
+    const runAt = (
+      raw: string,
+      text: string,
+      queryClient: ReturnType<typeof createQueryClient>
+    ) =>
+      runAction('shop', raw, { caretOffset: raw.indexOf(text), queryClient });
+
+    test("adds to the others' results, in the editor's order", async () => {
+      const queryClient = createQueryClient();
+
+      await runAt(EDITOR, 'book', queryClient);
+      await runAt(EDITOR, 'article', queryClient);
+
+      expect(tabsOf(await runAt(EDITOR, 'category', queryClient))).toEqual([
+        'SELECT * FROM article',
+        'SELECT * FROM book',
+        'SELECT * FROM category',
+      ]);
+    });
+
+    test('replaces only its own when run again', async () => {
+      const queryClient = createQueryClient();
+      const before = await runAction('shop', EDITOR, {
+        mode: RunMode.All,
+        queryClient,
+      });
+
+      const after = await runAt(EDITOR, 'book', queryClient);
+
+      expect(after.outcomes[0]).toBe(before.outcomes[0]);
+      expect(after.outcomes[1].runId).not.toBe(before.outcomes[1].runId);
+      expect(after.outcomes[2]).toBe(before.outcomes[2]);
+    });
+
+    test('forgets the statements edited or removed since they ran', async () => {
+      const queryClient = createQueryClient();
+      await runAction('shop', EDITOR, { mode: RunMode.All, queryClient });
+      const edited =
+        'SELECT * FROM book WHERE id = 1;\n\nSELECT * FROM category';
+
+      expect(tabsOf(await runAt(edited, 'category', queryClient))).toEqual([
+        'SELECT * FROM category',
+      ]);
+      expect(tabsOf(await runAt(edited, 'book', queryClient))).toEqual([
+        'SELECT * FROM book WHERE id = 1',
+        'SELECT * FROM category',
+      ]);
+    });
+
+    test('keeps the result of the last statement once a `;` ends it', async () => {
+      const queryClient = createQueryClient();
+      await runAt(EDITOR, 'category', queryClient);
+      const longer = `${EDITOR};\nSELECT * FROM tag`;
+
+      expect(tabsOf(await runAt(longer, 'tag', queryClient))).toEqual([
+        'SELECT * FROM category',
+        'SELECT * FROM tag',
+      ]);
+    });
+
+    test('running them all forgets the results of those after a failure', async () => {
+      const queryClient = createQueryClient();
+      await runAction('shop', EDITOR, { mode: RunMode.All, queryClient });
+      vi.mocked(window.sql.executeQuery).mockImplementation((query) =>
+        query.includes('book')
+          ? Promise.reject(sqlError('Table `book` does not exist'))
+          : Promise.resolve([[], []])
+      );
+
+      expect(
+        tabsOf(
+          await runAction('shop', EDITOR, { mode: RunMode.All, queryClient })
+        )
+      ).toEqual(['SELECT * FROM article', 'SELECT * FROM book']);
+    });
+
+    test('shows a database it cannot enter in the tab of the statement it kept from running', async () => {
+      const error = sqlError('Unknown database');
+      vi.mocked(window.sql.executeQuery).mockImplementation((query) =>
+        query.startsWith('USE')
+          ? Promise.reject(error)
+          : Promise.resolve([[], []])
+      );
+
+      const { outcomes } = await runAt(EDITOR, 'book', createQueryClient());
+
+      expect(outcomes).toEqual([
+        {
+          sql: 'USE `shop`;',
+          error,
+          statement: 'SELECT * FROM book',
+          runId: expect.any(String),
+        },
+      ]);
+    });
   });
 
   test('keeps what the run answered for the next visit of the page', async () => {

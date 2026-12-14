@@ -25,7 +25,12 @@ import type { DatabaseEngine } from '../../sql/engine';
 import { hasLimitClause } from '../../sql/hasLimitClause';
 import { toRecordedStatement } from '../../sql/history/toRecordedStatement';
 import { RunMode, toRunMode } from '../../sql/runMode';
-import { splitStatements, statementAtOffset } from '../../sql/splitStatements';
+import {
+  type SqlStatement,
+  splitStatements,
+  statementAtOffset,
+  statementIdentity,
+} from '../../sql/splitStatements';
 import { isSqlError } from '../../sql/sqlError';
 import { tableKeysOf } from '../../sql/tableKeys';
 import type { QueryResult } from '../../sql/types';
@@ -34,6 +39,7 @@ import type { RawSqlEditorHandle } from '../component/MonacoEditor/RawSqlEditor'
 import RawSqlResult, {
   SqlActionReturnTypes,
   StatementOutcome,
+  StatementRun,
 } from '../component/Query/RawSqlResult/RowDataPacketResult';
 import { patchRun } from '../component/Query/RawSqlResult/patchRun';
 import { RunQueryButton } from '../component/Query/RunQueryButton';
@@ -178,7 +184,7 @@ async function recordInHistory(
   }
 }
 
-/** the last run of the page: written by the action, never fetched, kept until the connection closes */
+/** what the statements of the page answered: written by the action, never fetched, kept until the connection closes */
 function sqlResultQuery(connectionSlug: string, databaseName: string) {
   return queryOptions<SqlActionReturnTypes>({
     queryKey: queryKeys.sqlResult(connectionSlug, databaseName),
@@ -224,20 +230,24 @@ export const action =
     invariant(connectionSlug, 'Connection slug is required');
     invariant(databaseName, 'Database name is required');
 
+    const { queryKey } = sqlResultQuery(connectionSlug, databaseName);
+    const { statements, mode, ran } = await runEditor(
+      queryClient,
+      request,
+      connectionSlug,
+      databaseName
+    );
     const result = {
-      outcomes: await runEditor(
-        queryClient,
-        request,
-        connectionSlug,
-        databaseName
+      outcomes: keptOutcomes(
+        statements,
+        mode === RunMode.All
+          ? ran
+          : [...(queryClient.getQueryData(queryKey)?.outcomes ?? []), ...ran]
       ),
       runId: crypto.randomUUID(),
     };
 
-    queryClient.setQueryData(
-      sqlResultQuery(connectionSlug, databaseName).queryKey,
-      result
-    );
+    queryClient.setQueryData(queryKey, result);
     // a run asks its labels anew: one holding the same keys reuses their queries, which fetch nothing by themselves
     void queryClient.invalidateQueries({
       queryKey: queryKeys.databaseForeignKeyLabels(
@@ -249,12 +259,38 @@ export const action =
     return result;
   };
 
+/**
+ * One outcome per statement the editor still holds, in its order: the last
+ * of `outcomes` answering it. A statement edited is another statement.
+ */
+function keptOutcomes(
+  statements: Array<SqlStatement>,
+  outcomes: Array<StatementRun>
+): Array<StatementRun> {
+  const byStatement = new Map(
+    outcomes.map((outcome) => [outcome.statement, outcome])
+  );
+
+  return [...new Set(statements.map(statementIdentity))].flatMap(
+    (statement) => byStatement.get(statement) ?? []
+  );
+}
+
+/** What one run of the editor sent, and what it answered. */
+interface EditorRun {
+  /** every statement of the editor, run or not */
+  statements: Array<SqlStatement>;
+  mode: RunMode | undefined;
+  /** the outcome of each statement sent, until the first that failed */
+  ran: Array<StatementRun>;
+}
+
 async function runEditor(
   queryClient: QueryClient,
   request: Request,
   connectionSlug: string,
   databaseName: string
-): Promise<Array<StatementOutcome>> {
+): Promise<EditorRun> {
   const formData = await request.formData();
   const content = formData.get('raw');
   const mode = toRunMode(formData.get('mode'));
@@ -267,9 +303,16 @@ async function runEditor(
   const caretStatement = statementAtOffset(statements, caretOffset);
   const toRun =
     mode === RunMode.All ? statements : caretStatement ? [caretStatement] : [];
+  const ran: Array<StatementRun> = [];
+  const answer = (statement: SqlStatement, outcome: StatementOutcome) =>
+    ran.push({
+      ...outcome,
+      statement: statementIdentity(statement),
+      runId: crypto.randomUUID(),
+    });
 
   if (toRun.length === 0) {
-    return [];
+    return { statements, mode, ran };
   }
 
   const useDatabase = dialect.useDatabase?.(databaseName);
@@ -282,16 +325,18 @@ async function runEditor(
         throw error;
       }
 
-      return [{ sql: useDatabase, error }];
+      // shown in the tab of the first statement it kept from running
+      answer(toRun[0], { sql: useDatabase, error });
+
+      return { statements, mode, ran };
     }
   }
 
-  const outcomes: Array<StatementOutcome> = [];
-
-  for (const { sql } of toRun) {
+  for (const statement of toRun) {
+    const { sql } = statement;
     const outcome = await runStatement(sql, dialect.engine, databaseName);
 
-    outcomes.push(outcome);
+    answer(statement, outcome);
 
     // stop at the first error: what comes after it was written expecting the
     // statement that just failed to have run
@@ -308,7 +353,7 @@ async function runEditor(
     );
   }
 
-  return outcomes;
+  return { statements, mode, ran };
 }
 
 /** a page per connection: the form of another one starts from its own query */
@@ -337,6 +382,7 @@ function ConnectionSqlPage() {
   const editorRef = useRef<RawSqlEditorHandle>(null);
   const { engine } = useDialect();
   const [statementCount, setStatementCount] = useState(0);
+  const [caretStatement, setCaretStatement] = useState<string>();
 
   const { state } = fetcher;
 
@@ -435,6 +481,7 @@ function ConnectionSqlPage() {
                     ref={editorRef}
                     style={{ height: '100%' }}
                     onStatementCountChange={setStatementCount}
+                    onCaretStatementChange={setCaretStatement}
                     onSubmit={() => run(RunMode.Current)}
                   />
                 </Form.Item>
@@ -448,6 +495,7 @@ function ConnectionSqlPage() {
         <RawSqlResult
           data={data}
           submitting={state === 'submitting'}
+          caretStatement={caretStatement}
           rowsAsArray
           displayAfterByTable={displayAfterByTable}
           onValueUpdated={onValueUpdated}

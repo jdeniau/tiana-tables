@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type monaco from 'monaco-editor';
-import { expect, waitFor } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { styled } from 'styled-components';
 import { AllColumnsContextProvider } from '../../../contexts/AllColumnsContext';
 import { ForeignKeysContextProvider } from '../../../contexts/ForeignKeysContext';
@@ -104,7 +104,9 @@ LIMIT 10;`,
   },
 };
 
-/** several statements: the one the caret sits in is the one Ctrl+Enter runs */
+const onCaretStatementChange = fn();
+
+/** several statements: the one the caret sits in is the one Ctrl+Enter runs, and the one whose result the page shows */
 export const SeveralStatements: Story = {
   args: {
     defaultValue: `SELECT * FROM employe WHERE gender = 'F';
@@ -113,6 +115,28 @@ export const SeveralStatements: Story = {
 SELECT COUNT(*) FROM employe;
 
 UPDATE title SET title = 'Engineer' WHERE id = 1;`,
+    onCaretStatementChange,
+  },
+  play: async () => {
+    onCaretStatementChange.mockClear();
+    const editor = await findEditor();
+
+    // reported once the editor listens to its caret, first where it mounts
+    await waitFor(() =>
+      expect(onCaretStatementChange).toHaveBeenLastCalledWith(
+        "SELECT * FROM employe WHERE gender = 'F'"
+      )
+    );
+
+    editor.setPosition({ lineNumber: 4, column: 3 });
+    await expect(onCaretStatementChange).toHaveBeenLastCalledWith(
+      '-- count them\nSELECT COUNT(*) FROM employe'
+    );
+
+    // a move within the statement reports nothing: the tab picked stays shown
+    const reported = onCaretStatementChange.mock.calls.length;
+    editor.setPosition({ lineNumber: 4, column: 10 });
+    await expect(onCaretStatementChange.mock.calls.length).toBe(reported);
   },
 };
 

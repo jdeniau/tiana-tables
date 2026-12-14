@@ -81,3 +81,11 @@ export function statementAtOffset(
     statements[0]
   );
 }
+
+/**
+ * What tells a statement's result from another's: its text, without the `;`
+ * that ends it, since typing the next statement adds one to the last.
+ */
+export function statementIdentity({ sql }: SqlStatement): string {
+  return sql.endsWith(';') ? sql.slice(0, -1).trimEnd() : sql;
+}

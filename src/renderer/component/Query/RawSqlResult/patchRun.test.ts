@@ -3,10 +3,7 @@ import { NotEditableReason } from '../../../../sql/columnEditing';
 import { FieldKind, type ResultField } from '../../../../sql/resultField';
 import { tableField } from '../../../../sql/resultField.testing';
 import type { ResultRow } from '../../../../sql/types';
-import type {
-  SqlActionReturnTypes,
-  StatementOutcome,
-} from './RowDataPacketResult';
+import type { SqlActionReturnTypes, StatementRun } from './RowDataPacketResult';
 import { patchRun } from './patchRun';
 
 const field = (table: string, column: string, name = column): ResultField => ({
@@ -19,9 +16,11 @@ function selected(
   fields: Array<ResultField>,
   rows: Array<Array<unknown>>,
   viewFields: Array<number> = []
-): StatementOutcome {
+): StatementRun {
   return {
     sql: 'SELECT …',
+    statement: 'SELECT …',
+    runId: 'statement-run',
     result: [rows as Array<unknown> as Array<ResultRow>, fields],
     hasLimit: false,
     durationMs: 1,
@@ -33,7 +32,7 @@ function selected(
   };
 }
 
-const rowsOf = (outcome: StatementOutcome | undefined) => outcome?.result?.[0];
+const rowsOf = (outcome: StatementRun | undefined) => outcome?.result?.[0];
 
 describe('patchRun', () => {
   // an article per tag it holds: article 1 shows twice
@@ -87,6 +86,7 @@ describe('patchRun', () => {
     );
 
     expect(patched.runId).toBe('run');
+    expect(patched.outcomes[1].runId).toBe('statement-run');
     expect(patched.outcomes[0]).toBe(BY_TAG);
     expect(rowsOf(patched.outcomes[1])).toEqual([
       [1, 'Le Fil', 'Le Fil', 'presse', 'Le Fil'],
