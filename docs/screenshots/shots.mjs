@@ -237,7 +237,10 @@ try {
     await send('Input.insertText', { text });
   };
 
-  // a new profile opens on the connection form, in English
+  // a new profile opens on the welcome page, in English, whose MySQL link leads to the connection form
+  const mysqlLink = `document.querySelector('a[href$="/connect/create?engine=mysql"]')`;
+  await waitFor('the welcome page', `!!${mysqlLink}`);
+  await evaluate(`${mysqlLink}.click()`);
   await waitFor('the connection form', `!!document.getElementById('name')`);
   for (const [id, value] of Object.entries({
     name: 'Le Fil (dev)',
