@@ -126,10 +126,20 @@ export const loader =
     };
   };
 
+/** What a submission to the table route asks for */
+enum TableIntent {
+  MoveColumns = 'moveColumns',
+}
+
 const displayAfterChangesSchema: z.ZodType<DisplayAfterChanges> = z.record(
   z.string(),
   z.string().nullable()
 );
+
+const moveColumnsSchema = z.object({
+  intent: z.literal(TableIntent.MoveColumns),
+  changes: displayAfterChangesSchema,
+});
 
 /** A column dropped in the grid: the anchors it changes, answered with the table's anchors once written. */
 export async function action({
@@ -146,19 +156,17 @@ export async function action({
     connectionSlug,
     databaseName,
     tableName,
-    displayAfterChangesSchema.parse(await request.json())
+    moveColumnsSchema.parse(await request.json()).changes
   );
 }
 
 /** The loader would take a column dropped for the table asked anew, and fetch its rows from the first page: the page reads the action's answer instead. */
 export function shouldRevalidate({
-  formMethod,
+  json,
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs): boolean {
-  // the filter is a GET form: a navigation like any other
-  const writes = formMethod !== undefined && formMethod.toUpperCase() !== 'GET';
-
-  return !writes && defaultShouldRevalidate;
+  // any other submission, the filter's GET form among them, loads anew
+  return !moveColumnsSchema.safeParse(json).success && defaultShouldRevalidate;
 }
 
 function isObserved(queryClient: QueryClient, queryKey: QueryKey): boolean {
@@ -213,10 +221,13 @@ export default function TableNamePage() {
           : displayAfterByTable
       }
       onColumnsMoved={(changes) =>
-        fetcher.submit(changes, {
-          method: 'post',
-          encType: 'application/json',
-        })
+        fetcher.submit(
+          { intent: TableIntent.MoveColumns, changes },
+          {
+            method: 'post',
+            encType: 'application/json',
+          }
+        )
       }
       columnWidths={columnWidthByColumn}
     />

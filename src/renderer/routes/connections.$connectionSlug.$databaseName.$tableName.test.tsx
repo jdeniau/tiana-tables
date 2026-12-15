@@ -284,8 +284,23 @@ describe('shouldRevalidate', () => {
         nextUrl: table,
         nextParams: params,
         formMethod: 'post',
+        json: { intent: 'moveColumns', changes: { slug: 'titre' } },
         defaultShouldRevalidate: true,
       })
     ).toBe(false);
+  });
+
+  test('loads anew after any other write', () => {
+    expect(
+      shouldRevalidate({
+        currentUrl: table,
+        currentParams: params,
+        nextUrl: table,
+        nextParams: params,
+        formMethod: 'post',
+        json: { intent: 'deleteRows', rows: [1] },
+        defaultShouldRevalidate: true,
+      })
+    ).toBe(true);
   });
 });
