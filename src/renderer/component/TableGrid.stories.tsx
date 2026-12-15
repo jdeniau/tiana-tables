@@ -863,8 +863,19 @@ export const ColumnDrag: Story = {
 
     expect(head('id').draggable).toBe(false);
 
+    const scroller = table.parentElement;
+
+    if (!scroller) {
+      throw new Error('No scrolling grid');
+    }
+
+    scroller.scrollTop = 200;
     fire('dragstart', head('price'));
     await waitFor(() => expect(head('price')).toHaveAttribute('data-dragged'));
+
+    // as Chromium's autoscroll does along the heads: the rows stay put
+    scroller.scrollTop = 0;
+    await waitFor(() => expect(scroller.scrollTop).toBe(200));
 
     // just past the left edge of `name`: the gap after the pinned key
     const afterKey = head('name').getBoundingClientRect().left + 2;
@@ -884,6 +895,9 @@ export const ColumnDrag: Story = {
     );
     expect(rule.hidden).toBe(true);
     expect(head('price')).not.toHaveAttribute('data-dragged');
+
+    scroller.scrollTop = 0;
+    await waitFor(() => expect(scroller.scrollTop).toBe(0));
 
     // before the pinned key: refused, so no drop follows
     fire('dragstart', head('quantity'));

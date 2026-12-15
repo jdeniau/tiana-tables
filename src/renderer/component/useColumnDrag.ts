@@ -40,7 +40,11 @@ export function useColumnDrag(
   isResizing: () => boolean
 ): ColumnDrag {
   const ruleRef = useRef<HTMLDivElement>(null);
-  const draggedRef = useRef<{ id: string; head: HTMLElement } | null>(null);
+  const draggedRef = useRef<{
+    id: string;
+    head: HTMLElement;
+    release: () => void;
+  } | null>(null);
 
   const heads = (): Array<HTMLElement> => [
     ...(tableRef.current?.querySelectorAll<HTMLElement>(
@@ -92,8 +96,32 @@ export function useColumnDrag(
 
   const endDrag = (): void => {
     draggedRef.current?.head.removeAttribute('data-dragged');
+    draggedRef.current?.release();
     draggedRef.current = null;
     hideRule();
+  };
+
+  /**
+   * Keeps the rows where they are until `release` is called: the heads lie in Chromium's autoscroll band at the top of the grid,
+   * which a drag along them would scroll up; the horizontal autoscroll near the edges is kept.
+   */
+  const holdScrollTop = (): (() => void) => {
+    const scroller = tableRef.current?.parentElement;
+
+    if (!scroller) {
+      return () => {};
+    }
+
+    const top = scroller.scrollTop;
+    const restore = (): void => {
+      if (scroller.scrollTop !== top) {
+        scroller.scrollTop = top;
+      }
+    };
+
+    scroller.addEventListener('scroll', restore);
+
+    return () => scroller.removeEventListener('scroll', restore);
   };
 
   /** the gap a drop at `clientX` lands in, `null` where the owner refuses it */
@@ -138,7 +166,7 @@ export function useColumnDrag(
 
           event.dataTransfer.effectAllowed = 'move';
           event.dataTransfer.setData(COLUMN_TYPE, id);
-          draggedRef.current = { id, head };
+          draggedRef.current = { id, head, release: holdScrollTop() };
           // set once the browser took the drag image, which would be dimmed too
           requestAnimationFrame(() => {
             if (draggedRef.current?.head === head) {
