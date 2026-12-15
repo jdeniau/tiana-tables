@@ -155,8 +155,10 @@ export function shouldRevalidate({
   formMethod,
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs): boolean {
-  // the only submission of this page is its action's
-  return formMethod === undefined && defaultShouldRevalidate;
+  // the filter is a GET form: a navigation like any other
+  const writes = formMethod !== undefined && formMethod.toUpperCase() !== 'GET';
+
+  return !writes && defaultShouldRevalidate;
 }
 
 function isObserved(queryClient: QueryClient, queryKey: QueryKey): boolean {

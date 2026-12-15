@@ -11,7 +11,10 @@ import { DatabaseEngine } from '../../sql/engine';
 import { tableRowsQuery } from '../component/TableLayout/tableRowsQuery';
 import { createQueryClient } from '../queryClient';
 import { queryKeys } from '../queryKeys';
-import { loader } from './connections.$connectionSlug.$databaseName.$tableName';
+import {
+  loader,
+  shouldRevalidate,
+} from './connections.$connectionSlug.$databaseName.$tableName';
 
 const params = {
   connectionSlug: 'connectionSlug',
@@ -251,5 +254,38 @@ describe('loader', () => {
       'tableName',
       []
     );
+  });
+});
+
+describe('shouldRevalidate', () => {
+  const table = new URL('http://localhost/connections/c/d/tableName');
+  const filtered = new URL(
+    'http://localhost/connections/c/d/tableName?where=id+%3C+4'
+  );
+
+  test('loads the rows the filter form asks for', () => {
+    expect(
+      shouldRevalidate({
+        currentUrl: table,
+        currentParams: params,
+        nextUrl: filtered,
+        nextParams: params,
+        formMethod: 'get',
+        defaultShouldRevalidate: true,
+      })
+    ).toBe(true);
+  });
+
+  test('keeps the rows loaded after a column dropped', () => {
+    expect(
+      shouldRevalidate({
+        currentUrl: table,
+        currentParams: params,
+        nextUrl: table,
+        nextParams: params,
+        formMethod: 'post',
+        defaultShouldRevalidate: true,
+      })
+    ).toBe(false);
   });
 });
