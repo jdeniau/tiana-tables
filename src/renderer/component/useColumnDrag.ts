@@ -1,9 +1,4 @@
-import type {
-  DragEvent,
-  DragEventHandler,
-  HTMLAttributes,
-  RefObject,
-} from 'react';
+import type { DragEvent, HTMLAttributes, RefObject } from 'react';
 import { useRef } from 'react';
 
 /** Where the heads of a grid may be dropped: providing it makes the heads of the unpinned columns draggable. */
@@ -15,204 +10,144 @@ export interface ColumnDrop {
 }
 
 interface ColumnDrag {
-  /** the props of a column head, draggable when its column may move */
-  headProps(id: string, movable: boolean): HTMLAttributes<HTMLElement>;
-  /** the props of the area a column is dropped over, heads and rows alike */
-  areaProps: {
-    onDragOver?: DragEventHandler<HTMLElement>;
-    onDragLeave?: DragEventHandler<HTMLElement>;
-    onDrop?: DragEventHandler<HTMLElement>;
-  };
-  /** the rule drawn where the column would land, positioned in its parent */
+  /** the props of the scrolling area, whose heads carry their column's id in `data-column-head` */
+  areaProps: HTMLAttributes<HTMLElement>;
+  /** the rule drawn where the column would land, positioned in the parent of the area */
   ruleRef: RefObject<HTMLDivElement | null>;
 }
 
-/** the type a dragged head carries: a text dragged from elsewhere is no column */
-const COLUMN_TYPE = 'application/x-tiana-column';
-
-/** what a head carries in the DOM, read back to find the gap under the pointer */
-const COLUMN_HEAD_ATTRIBUTE = 'data-column-head';
+interface DraggedColumn {
+  id: string;
+  head: HTMLElement;
+  /** where the rows were when the drag started */
+  scrollTop: number;
+  /** where a drop would move the column, `null` where it would move nothing */
+  gap: number | null;
+}
 
 /** The heads of a grid dragged to another place, the grid's owner writing the new order. */
 export function useColumnDrag(
   columnDrop: ColumnDrop | undefined,
-  tableRef: RefObject<HTMLTableElement | null>,
   isResizing: () => boolean
 ): ColumnDrag {
   const ruleRef = useRef<HTMLDivElement>(null);
-  const draggedRef = useRef<{
-    id: string;
-    head: HTMLElement;
-    release: () => void;
-  } | null>(null);
+  const draggedRef = useRef<DraggedColumn | null>(null);
 
-  const heads = (): Array<HTMLElement> => [
-    ...(tableRef.current?.querySelectorAll<HTMLElement>(
-      `[${COLUMN_HEAD_ATTRIBUTE}]`
-    ) ?? []),
-  ];
+  if (!columnDrop) {
+    return { areaProps: {}, ruleRef };
+  }
 
-  /** the gap under the pointer: before the first head whose middle is past it */
-  const gapAt = (list: Array<HTMLElement>, clientX: number): number => {
-    const index = list.findIndex((head) => {
-      const { left, width } = head.getBoundingClientRect();
-
-      return clientX < left + width / 2;
-    });
-
-    return index === -1 ? list.length : index;
-  };
-
-  const hideRule = (): void => {
+  /** draws the rule at `left`, in pixels of the area, or hides it */
+  const drawRule = (left: number | null): void => {
     if (ruleRef.current) {
-      ruleRef.current.hidden = true;
+      ruleRef.current.hidden = left === null;
+      ruleRef.current.style.transform = `translateX(${left ?? 0}px)`;
     }
-  };
-
-  const showRule = (list: Array<HTMLElement>, gap: number): void => {
-    const rule = ruleRef.current;
-    // not `offsetParent`, null while the rule is hidden
-    const parent = rule?.parentElement;
-
-    if (!rule || !parent) {
-      return;
-    }
-
-    const edge =
-      gap < list.length
-        ? list[gap].getBoundingClientRect().left
-        : list[list.length - 1].getBoundingClientRect().right;
-    // a gap scrolled under the pinned heads is drawn at their edge
-    const pinnedEdge = Math.max(
-      ...list
-        .filter((head) => head.dataset.pinned !== undefined)
-        .map((head) => head.getBoundingClientRect().right),
-      -Infinity
-    );
-
-    rule.style.transform = `translateX(${Math.max(edge, pinnedEdge) - parent.getBoundingClientRect().left}px)`;
-    rule.hidden = false;
   };
 
   const endDrag = (): void => {
     draggedRef.current?.head.removeAttribute('data-dragged');
-    draggedRef.current?.release();
     draggedRef.current = null;
-    hideRule();
+    drawRule(null);
   };
 
-  /**
-   * Keeps the rows where they are until `release` is called: the heads lie in Chromium's autoscroll band at the top of the grid,
-   * which a drag along them would scroll up; the horizontal autoscroll near the edges is kept.
-   */
-  const holdScrollTop = (): (() => void) => {
-    const scroller = tableRef.current?.parentElement;
+  const onDragStart = (event: DragEvent<HTMLElement>): void => {
+    const head = event.target;
 
-    if (!scroller) {
-      return () => {};
+    // a link of a cell is draggable too
+    if (
+      !(head instanceof HTMLElement) ||
+      head.dataset.columnHead === undefined
+    ) {
+      return;
     }
 
-    const top = scroller.scrollTop;
-    const restore = (): void => {
-      if (scroller.scrollTop !== top) {
-        scroller.scrollTop = top;
-      }
+    // the rule between two heads resizes: a native drag would swallow its mouse moves
+    if (isResizing()) {
+      event.preventDefault();
+
+      return;
+    }
+
+    const id = head.dataset.columnHead;
+
+    event.dataTransfer.effectAllowed = 'move';
+    // a type of ours, which no text field takes
+    event.dataTransfer.setData('application/x-tiana-column', id);
+    draggedRef.current = {
+      id,
+      head,
+      scrollTop: event.currentTarget.scrollTop,
+      gap: null,
     };
-
-    scroller.addEventListener('scroll', restore);
-
-    return () => scroller.removeEventListener('scroll', restore);
+    // set once the browser took the drag image, which would be dimmed too
+    requestAnimationFrame(() =>
+      draggedRef.current?.head.setAttribute('data-dragged', '')
+    );
   };
 
-  /** the gap a drop at `clientX` lands in, `null` where the owner refuses it */
-  const acceptedGap = (
-    event: DragEvent<HTMLElement>
-  ): { gap: number; list: Array<HTMLElement>; moves: boolean } | null => {
+  const onDragOver = (event: DragEvent<HTMLElement>): void => {
     const dragged = draggedRef.current;
 
-    if (!columnDrop || !dragged) {
-      return null;
+    if (!dragged) {
+      return;
     }
 
-    const list = heads();
-    const gap = gapAt(list, event.clientX);
-    const from = list.indexOf(dragged.head);
+    const area = event.currentTarget;
+    const heads = [...area.querySelectorAll<HTMLElement>('[data-column-head]')];
+    const boxes = heads.map((head) => head.getBoundingClientRect());
+    // before the first head whose middle is past the pointer
+    const past = boxes.findIndex(
+      ({ left, width }) => event.clientX < left + width / 2
+    );
+    const gap = past === -1 ? heads.length : past;
+    const from = heads.indexOf(dragged.head);
+    const accepted = columnDrop.accepts(dragged.id, gap);
 
-    if (!columnDrop.accepts(dragged.id, gap)) {
-      return null;
+    if (accepted) {
+      event.preventDefault();
     }
 
-    return { gap, list, moves: gap !== from && gap !== from + 1 };
+    dragged.gap = accepted && gap !== from && gap !== from + 1 ? gap : null;
+
+    if (dragged.gap === null) {
+      drawRule(null);
+
+      return;
+    }
+
+    const edge = boxes[gap]?.left ?? boxes[gap - 1].right;
+    // a gap scrolled under the pinned heads is drawn at their edge
+    const pinnedEdge =
+      boxes[heads.findIndex((head) => head.dataset.lastPinned)]?.right ?? edge;
+
+    drawRule(Math.max(edge, pinnedEdge) - area.getBoundingClientRect().left);
   };
 
-  if (!columnDrop) {
-    return { headProps: () => ({}), areaProps: {}, ruleRef };
-  }
-
   return {
-    headProps: (id, movable) => ({
-      [COLUMN_HEAD_ATTRIBUTE]: '',
-      ...(movable && {
-        draggable: true,
-        onDragStart: (event: DragEvent<HTMLElement>) => {
-          // the rule between two heads resizes: a native drag would swallow its mouse moves
-          if (isResizing()) {
-            event.preventDefault();
-
-            return;
-          }
-
-          const head = event.currentTarget;
-
-          event.dataTransfer.effectAllowed = 'move';
-          event.dataTransfer.setData(COLUMN_TYPE, id);
-          draggedRef.current = { id, head, release: holdScrollTop() };
-          // set once the browser took the drag image, which would be dimmed too
-          requestAnimationFrame(() => {
-            if (draggedRef.current?.head === head) {
-              head.setAttribute('data-dragged', '');
-            }
-          });
-        },
-        onDragEnd: endDrag,
-      }),
-    }),
     areaProps: {
-      onDragOver: (event) => {
-        const accepted = acceptedGap(event);
-
-        if (!accepted) {
-          hideRule();
-
-          return;
-        }
-
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'move';
-
-        if (accepted.moves) {
-          showRule(accepted.list, accepted.gap);
-        } else {
-          hideRule();
-        }
-      },
+      onDragStart,
+      onDragOver,
       onDragLeave: (event) => {
-        if (
-          !(event.relatedTarget instanceof Node) ||
-          !event.currentTarget.contains(event.relatedTarget)
-        ) {
-          hideRule();
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          drawRule(null);
         }
       },
       onDrop: (event) => {
-        const accepted = acceptedGap(event);
         const dragged = draggedRef.current;
 
         event.preventDefault();
         endDrag();
 
-        if (accepted?.moves && dragged) {
-          columnDrop.drop(dragged.id, accepted.gap);
+        if (dragged && dragged.gap !== null) {
+          columnDrop.drop(dragged.id, dragged.gap);
+        }
+      },
+      onDragEnd: endDrag,
+      // the heads lie in Chromium's autoscroll band, which would scroll the rows up
+      onScroll: (event) => {
+        if (draggedRef.current) {
+          event.currentTarget.scrollTop = draggedRef.current.scrollTop;
         }
       },
     },

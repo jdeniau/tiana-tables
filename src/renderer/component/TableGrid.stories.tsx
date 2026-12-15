@@ -886,6 +886,9 @@ export const ColumnDrag: Story = {
     expect(rule.getBoundingClientRect().left).toBeCloseTo(afterKey - 3, 0);
 
     fire('drop', head('quantity'), afterKey);
+    // the drop ends the drag by itself: without a `dragend`, the rows would stay held
+    expect(rule.hidden).toBe(true);
+    expect(head('price')).not.toHaveAttribute('data-dragged');
     fire('dragend', head('price'));
 
     await waitFor(() =>
@@ -893,8 +896,6 @@ export const ColumnDrag: Story = {
         'id price name linkedId createdAt payload description quantity'
       )
     );
-    expect(rule.hidden).toBe(true);
-    expect(head('price')).not.toHaveAttribute('data-dragged');
 
     scroller.scrollTop = 0;
     await waitFor(() => expect(scroller.scrollTop).toBe(0));

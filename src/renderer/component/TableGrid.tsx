@@ -427,9 +427,8 @@ function TableGrid<Row extends ResultRow>({
     onColumnResized,
   });
 
-  const { headProps, areaProps, ruleRef } = useColumnDrag(
+  const { areaProps, ruleRef } = useColumnDrag(
     columnDrop,
-    tableRef,
     () => table.atoms.columnResizing.get().isResizingColumn !== false
   );
 
@@ -629,8 +628,8 @@ function TableGrid<Row extends ResultRow>({
                       return (
                         <HeaderCell
                           key={header.id}
-                          {...headProps(header.column.id, !isPinned)}
-                          data-pinned={isPinned ? '' : undefined}
+                          data-column-head={header.column.id}
+                          draggable={columnDrop && !isPinned}
                           // ARIA marks one sorted header at a time: the first of the order
                           aria-sort={
                             sorted && sortIndex === 0
