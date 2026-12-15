@@ -8,6 +8,7 @@ import { WindowState } from '../main-process/windowState';
 import { CONFIGURATION_CHANNEL } from '../preload/configurationChannel';
 import { DatabaseEngine, opensFile } from '../sql/engine';
 import { ConnectionObjectWithoutSlug } from '../sql/types';
+import type { DisplayAfterByColumn, DisplayAfterChanges } from './columnOrder';
 import type { DateDisplay } from './dateDisplay';
 import { EncryptionUnavailableError, encryptPassword } from './encryption';
 import {
@@ -452,18 +453,17 @@ export function setTableSorting(
   writeConfiguration(config);
 }
 
-/** `null` puts the column back in the place the database gives it. */
-export function setColumnDisplayAfter(
+/** Written at once: a column dragged moves its neighbours too. `null` puts a column back in the place the database gives it. */
+export function setColumnsDisplayAfter(
   connectionSlug: string,
   database: string,
   tableName: string,
-  columnName: string,
-  displayAfter: string | null
-): void {
+  changes: DisplayAfterChanges
+): DisplayAfterByColumn {
   const config = getConfiguration();
 
   if (!config.connections[connectionSlug]) {
-    return;
+    return {};
   }
 
   const connection = ensureConnectionAppStateExist(
@@ -477,10 +477,12 @@ export function setColumnDisplayAfter(
   const table = newConfig.tables[tableName] ?? {};
   const displayAfterByColumn = { ...table.displayAfterByColumn };
 
-  if (displayAfter) {
-    displayAfterByColumn[columnName] = displayAfter;
-  } else {
-    delete displayAfterByColumn[columnName];
+  for (const [columnName, displayAfter] of Object.entries(changes)) {
+    if (displayAfter) {
+      displayAfterByColumn[columnName] = displayAfter;
+    } else {
+      delete displayAfterByColumn[columnName];
+    }
   }
 
   newConfig.tables[tableName] = {
@@ -493,6 +495,8 @@ export function setColumnDisplayAfter(
   };
 
   writeConfiguration(config);
+
+  return displayAfterByColumn;
 }
 
 /** The width a column was dragged to. */
@@ -627,7 +631,7 @@ const IPC_EVENT_BINDING = {
   [CONFIGURATION_CHANNEL.SET_OPEN_TABLES]: setOpenTables,
   [CONFIGURATION_CHANNEL.SET_TABLE_FILTER]: setTableFilter,
   [CONFIGURATION_CHANNEL.SET_TABLE_SORTING]: setTableSorting,
-  [CONFIGURATION_CHANNEL.SET_COLUMN_DISPLAY_AFTER]: setColumnDisplayAfter,
+  [CONFIGURATION_CHANNEL.SET_COLUMNS_DISPLAY_AFTER]: setColumnsDisplayAfter,
   [CONFIGURATION_CHANNEL.SET_COLUMN_WIDTH]: setColumnWidth,
   [CONFIGURATION_CHANNEL.SET_PANEL_SIZE]: setPanelSize,
   [CONFIGURATION_CHANNEL.SET_DATE_DISPLAY]: setDateDisplay,

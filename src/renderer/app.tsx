@@ -145,6 +145,8 @@ const router = createHashRouter([
 
                       return {
                         loader: routeModule.loader(queryClient),
+                        action: routeModule.action,
+                        shouldRevalidate: routeModule.shouldRevalidate,
                         Component: routeModule.default,
                       };
                     },

@@ -11,7 +11,7 @@ export enum CONFIGURATION_CHANNEL {
   SET_OPEN_TABLES = 'config:connection:setOpenTables',
   SET_TABLE_FILTER = 'config:connection:setTableFilter',
   SET_TABLE_SORTING = 'config:connection:setTableSorting',
-  SET_COLUMN_DISPLAY_AFTER = 'config:connection:setColumnDisplayAfter',
+  SET_COLUMNS_DISPLAY_AFTER = 'config:connection:setColumnsDisplayAfter',
   SET_COLUMN_WIDTH = 'config:connection:setColumnWidth',
   SET_PANEL_SIZE = 'config:panel:setSize',
   SET_DATE_DISPLAY = 'config:dateDisplay:set',

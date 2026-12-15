@@ -12,7 +12,9 @@ import { Button, Splitter } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import {
   DisplayAfterByTable,
+  type DisplayAfterChanges,
   applyColumnOrder,
+  moveColumn,
 } from '../../../configuration/columnOrder';
 import { PANEL } from '../../../configuration/panels';
 import type {
@@ -48,6 +50,7 @@ import {
 import TableGrid, { type TableGridHandle } from '../TableGrid';
 import TableViewSwitch from '../TableViewSwitch';
 import { NO_CURSOR, type RowCursor } from '../gridSelectionGesture';
+import type { ColumnDrop } from '../useColumnDrag';
 import { useForeignKeyLabels } from '../useForeignKeyLabels';
 import { copiedText } from '../useGridCopy';
 import { useLastCopy } from '../useLastCopy';
@@ -82,8 +85,11 @@ interface TableNameProps {
   /** the order the URL gives, which the rows are fetched in */
   sorting: TableSorting;
 
-  /** the column order of each table of the database, set on the structure page */
+  /** the column order of each table of the database, set on the structure page or by dragging a column head */
   displayAfterByTable: DisplayAfterByTable;
+
+  /** called with the anchors a column dropped in the grid changes, three at most */
+  onColumnsMoved: (changes: DisplayAfterChanges) => void;
 
   /** the widths the columns of this table were dragged to */
   columnWidths: ColumnWidthByColumn;
@@ -98,6 +104,7 @@ export function TableLayout({
   filterHistory,
   sorting,
   displayAfterByTable,
+  onColumnsMoved,
   columnWidths,
 }: TableNameProps): ReactElement {
   const { t } = useTranslation();
@@ -204,6 +211,27 @@ export function TableLayout({
       columnName,
       width
     );
+  };
+
+  // in database order, which `moveColumn` reorders the way the grid does
+  const columnNames = shownFields.map((field) => field.name);
+  const moveTo = (column: string, gap: number) =>
+    moveColumn(
+      columnNames,
+      displayAfterByTable[tableName] ?? {},
+      primaryKeys,
+      column,
+      gap
+    );
+  const columnDrop: ColumnDrop = {
+    accepts: (column, gap) => moveTo(column, gap) !== null,
+    drop: (column, gap) => {
+      const changes = moveTo(column, gap);
+
+      if (changes && Object.keys(changes).length > 0) {
+        onColumnsMoved(changes);
+      }
+    },
   };
 
   // a filter's own `ORDER BY` wins, so the headers have nothing to sort
@@ -352,6 +380,7 @@ export function TableLayout({
                 onGoToId={canGoToId ? openGoToId : undefined}
                 columnWidths={columnWidths}
                 onColumnResized={handleColumnResized}
+                columnDrop={columnDrop}
                 sortingAtom={sortingAtom}
                 enableSorting={sortable}
                 selectionAtom={selectionAtom}

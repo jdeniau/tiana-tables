@@ -88,6 +88,7 @@ import {
 } from './gridSelectionGesture';
 import { buildRowKey, rowIdOf } from './rowId';
 import { OpenCellMenu, ShowCellDetail, useCellDialogs } from './useCellDialogs';
+import { type ColumnDrop, useColumnDrag } from './useColumnDrag';
 import { leftVar, useColumnWidthVars, widthVar } from './useColumnWidthVars';
 import type { LabelOf, LabelsByColumn } from './useForeignKeyLabels';
 import { columnId, useGridColumns } from './useGridColumns';
@@ -174,6 +175,12 @@ interface TableGridProps<R extends ResultRow> {
    * grid resizes; only the one given this remembers it.
    */
   onColumnResized?: (columnName: string, width: number) => void;
+
+  /**
+   * Where a column head may be dropped, by the gap between the columns on screen.
+   * Providing it is what lets the heads of the columns that are not pinned be dragged; the owner writes the new order and hands the grid its `fields` in it.
+   */
+  columnDrop?: ColumnDrop;
 
   /**
    * The order the headers write: a click sorts ascending, then descending, then not at all; Shift adds the column to the order.
@@ -280,6 +287,7 @@ function TableGrid<Row extends ResultRow>({
   labels,
   columnWidths,
   onColumnResized,
+  columnDrop,
   sortingAtom,
   enableSorting,
   selectionAtom,
@@ -418,6 +426,12 @@ function TableGrid<Row extends ResultRow>({
     columnPinning,
     onColumnResized,
   });
+
+  const { headProps, areaProps, ruleRef } = useColumnDrag(
+    columnDrop,
+    tableRef,
+    () => table.atoms.columnResizing.get().isResizingColumn !== false
+  );
 
   // a new order starts from the first row
   useEffect(() => {
@@ -584,6 +598,7 @@ function TableGrid<Row extends ResultRow>({
     <Wrapper>
       <ScrollContainer
         ref={setScrollElement}
+        {...areaProps}
         // focusable for the keys of the selection
         tabIndex={selectionAtom ? 0 : undefined}
         onKeyDown={(event) => {
@@ -614,6 +629,8 @@ function TableGrid<Row extends ResultRow>({
                       return (
                         <HeaderCell
                           key={header.id}
+                          {...headProps(header.column.id, !isPinned)}
+                          data-pinned={isPinned ? '' : undefined}
                           // ARIA marks one sorted header at a time: the first of the order
                           aria-sort={
                             sorted && sortIndex === 0
@@ -704,6 +721,7 @@ function TableGrid<Row extends ResultRow>({
           </EmptyWrapper>
         )}
       </ScrollContainer>
+      {columnDrop && <DropRule ref={ruleRef} hidden />}
 
       {/* every write of a cell goes through here, whichever of the two starts it */}
       <CellWriteProvider save={saveCell} onValueUpdated={onValueUpdated}>
@@ -1302,6 +1320,7 @@ const EYE_WIDTH = `calc(${size.control} + ${space.sm})`;
 // the grid scrolls itself, so its host has to bound its height
 const Wrapper = styled.div`
   ${fill}
+  position: relative;
   display: flex;
   flex-direction: column;
   background: ${background};
@@ -1494,6 +1513,22 @@ const HeaderCell = styled.th`
   &[data-last-pinned] {
     border-inline-end-color: ${commentForeground};
   }
+
+  &[data-dragged] {
+    opacity: ${staleOpacity};
+  }
+`;
+
+// where a dragged head would land, over the heads and the rows; moved by `useColumnDrag`
+const DropRule = styled.div`
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  z-index: 4;
+  pointer-events: none;
+  background: ${accent};
 `;
 
 // the head of the eyes, so that the rule under the heads runs over them too

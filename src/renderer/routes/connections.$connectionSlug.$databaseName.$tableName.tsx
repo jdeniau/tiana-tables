@@ -1,10 +1,22 @@
 import { QueryClient, QueryKey, noop } from '@tanstack/react-query';
-import { LoaderFunctionArgs, Params, useLoaderData } from 'react-router';
+import {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  Params,
+  type ShouldRevalidateFunctionArgs,
+  useLoaderData,
+} from 'react-router';
+import { useFetcher } from 'react-router-dom';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import {
   getDatabaseAppState,
   getDisplayAfterByTable,
 } from '../../configuration/appState';
+import type {
+  DisplayAfterByColumn,
+  DisplayAfterChanges,
+} from '../../configuration/columnOrder';
 import type { ColumnWidthByColumn } from '../../configuration/type';
 import TableLayout from '../component/TableLayout';
 import { tableRowsQuery } from '../component/TableLayout/tableRowsQuery';
@@ -103,6 +115,8 @@ export const loader =
       .catch(noop);
 
     return {
+      tableKey: `columnOrder:${connectionSlug}:${databaseName}:${tableName}`,
+      tableName,
       primaryKeys,
       whereFilter: where,
       filterHistory,
@@ -111,6 +125,39 @@ export const loader =
       columnWidthByColumn,
     };
   };
+
+const displayAfterChangesSchema: z.ZodType<DisplayAfterChanges> = z.record(
+  z.string(),
+  z.string().nullable()
+);
+
+/** A column dropped in the grid: the anchors it changes, answered with the table's anchors once written. */
+export async function action({
+  params,
+  request,
+}: ActionFunctionArgs): Promise<DisplayAfterByColumn> {
+  const { connectionSlug, databaseName, tableName } = params;
+
+  invariant(connectionSlug, 'Connection slug is required');
+  invariant(databaseName, 'Database name is required');
+  invariant(tableName, 'Table name is required');
+
+  return window.config.setColumnsDisplayAfter(
+    connectionSlug,
+    databaseName,
+    tableName,
+    displayAfterChangesSchema.parse(await request.json())
+  );
+}
+
+/** The loader would take a column dropped for the table asked anew, and fetch its rows from the first page: the page reads the action's answer instead. */
+export function shouldRevalidate({
+  formMethod,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs): boolean {
+  // the only submission of this page is its action's
+  return formMethod === undefined && defaultShouldRevalidate;
+}
 
 function isObserved(queryClient: QueryClient, queryKey: QueryKey): boolean {
   return (
@@ -139,6 +186,8 @@ function refreshShownTable(
 
 export default function TableNamePage() {
   const {
+    tableKey,
+    tableName,
     primaryKeys,
     whereFilter,
     filterHistory,
@@ -146,6 +195,8 @@ export default function TableNamePage() {
     displayAfterByTable,
     columnWidthByColumn,
   } = useLoaderData() as Awaited<ReturnType<ReturnType<typeof loader>>>;
+  // one per table: the key changes with it, and the answer for the table left goes with its fetcher
+  const fetcher = useFetcher<DisplayAfterByColumn>({ key: tableKey });
 
   return (
     <TableLayout
@@ -154,7 +205,17 @@ export default function TableNamePage() {
       where={whereFilter}
       filterHistory={filterHistory}
       sorting={sorting}
-      displayAfterByTable={displayAfterByTable}
+      displayAfterByTable={
+        fetcher.data
+          ? { ...displayAfterByTable, [tableName]: fetcher.data }
+          : displayAfterByTable
+      }
+      onColumnsMoved={(changes) =>
+        fetcher.submit(changes, {
+          method: 'post',
+          encType: 'application/json',
+        })
+      }
       columnWidths={columnWidthByColumn}
     />
   );

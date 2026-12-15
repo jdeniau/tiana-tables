@@ -32,6 +32,7 @@ paths:
 - **Ctrl+C and Delete follow the selection**: on cells, the values as "Copy value" writes each and NULL written into them (`CellsNull`, confirmed past one cell); on rows, TSV and the deletion. A cell is found again by `findCellElement` (`tr[data-row-id]`, the column's position), to flash it once written or to scroll it into view.
 - **The scroll element is held in a state, not a ref**: the virtualizer reads it in a layout effect that runs before the parent ref attaches.
 - **The primary key columns lead the grid, in the order of `fields`, whatever the user's column order**: TanStack heads the pinned columns first, so `columnSources` sorts them first (`keyColumnsFirst`) for the body and the `--tg-*-N` indexes to match. "Displays after" still orders the key columns among themselves; where the key moves a column away from its anchor, the structure page warns (`listDisplayAfterOverriddenByPrimaryKey`).
+- **A head is moved by native drag and drop, the grid's owner deciding each gap** (`useColumnDrag`, `ColumnDrop`): the gap under the pointer is found from the heads' middles, `accepts` runs on every `dragover` and a refusal leaves its default, so no `drop` follows; the rule is one element positioned imperatively. `moveColumn` writes the three anchors at most that a move changes and refuses the rest, so the untouched columns keep the database order.
 
 ## Performance in the virtualized body
 

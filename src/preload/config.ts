@@ -1,3 +1,7 @@
+import type {
+  DisplayAfterByColumn,
+  DisplayAfterChanges,
+} from '../configuration/columnOrder';
 import type { DateDisplay } from '../configuration/dateDisplay';
 import { PANEL } from '../configuration/panels';
 import type { Configuration, TableSorting } from '../configuration/type';
@@ -55,13 +59,13 @@ interface Config {
     sorting: TableSorting
   ): Promise<void>;
 
-  setColumnDisplayAfter(
+  /** a column dragged moves up to two neighbours with it; answers the anchors of the table once written */
+  setColumnsDisplayAfter(
     connectionSlug: string,
     database: string,
     tableName: string,
-    columnName: string,
-    displayAfter: string | null
-  ): Promise<void>;
+    changes: DisplayAfterChanges
+  ): Promise<DisplayAfterByColumn>;
 
   /** stores the width a column was dragged to, on a table page only */
   setColumnWidth(
@@ -98,8 +102,8 @@ export const config: Config = {
   setOpenTables: bindChannel(CONFIGURATION_CHANNEL.SET_OPEN_TABLES),
   setTableFilter: bindChannel(CONFIGURATION_CHANNEL.SET_TABLE_FILTER),
   setTableSorting: bindChannel(CONFIGURATION_CHANNEL.SET_TABLE_SORTING),
-  setColumnDisplayAfter: bindChannel(
-    CONFIGURATION_CHANNEL.SET_COLUMN_DISPLAY_AFTER
+  setColumnsDisplayAfter: bindChannel(
+    CONFIGURATION_CHANNEL.SET_COLUMNS_DISPLAY_AFTER
   ),
   setColumnWidth: bindChannel(CONFIGURATION_CHANNEL.SET_COLUMN_WIDTH),
   setPanelSize: bindChannel(CONFIGURATION_CHANNEL.SET_PANEL_SIZE),

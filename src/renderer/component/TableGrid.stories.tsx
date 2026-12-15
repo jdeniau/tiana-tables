@@ -5,6 +5,11 @@ import type { RowSelectionState, SortingState } from '@tanstack/react-table';
 import { action } from 'storybook/actions';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import reactRouterDecorator from '../../../.storybook/decorators/reactRouterDecorator';
+import {
+  type DisplayAfterByColumn,
+  moveColumn,
+  shownColumnOrder,
+} from '../../configuration/columnOrder';
 import { AllColumnsContextProvider } from '../../contexts/AllColumnsContext';
 import { ConnectionContext } from '../../contexts/ConnectionContext';
 import { DatabaseContext } from '../../contexts/DatabaseContext';
@@ -26,6 +31,7 @@ import {
   RegionName,
 } from './Style/Region';
 import TableGrid from './TableGrid';
+import type { ColumnDrop } from './useColumnDrag';
 import { useForeignKeyLabels } from './useForeignKeyLabels';
 
 // deterministic pseudo-random generator so stories are stable across renders
@@ -763,5 +769,129 @@ export const Selectable: Story = {
     // selected rows keep their fill only
     expect(grid.querySelectorAll('tr[data-selected]')).toHaveLength(2);
     expect(framedCells()).toHaveLength(0);
+  },
+};
+
+function DraggableGrid(args: ComponentProps<typeof TableGrid<ResultRow>>) {
+  const [displayAfter, setDisplayAfter] = useState<DisplayAfterByColumn>({});
+  const allFields = args.fields ?? [];
+  const names = allFields.map((field) => field.name);
+  const primaryKeys = args.primaryKeys ?? [];
+  const moveTo = (column: string, gap: number) =>
+    moveColumn(names, displayAfter, primaryKeys, column, gap);
+  const columnDrop: ColumnDrop = {
+    accepts: (column, gap) => moveTo(column, gap) !== null,
+    drop: (column, gap) => {
+      const changes = moveTo(column, gap);
+
+      action('columnsMoved')(changes);
+      setDisplayAfter((previous) => {
+        const next = { ...previous };
+
+        for (const [name, after] of Object.entries(changes ?? {})) {
+          if (after === null) {
+            delete next[name];
+          } else {
+            next[name] = after;
+          }
+        }
+
+        return next;
+      });
+    },
+  };
+  const fields = shownColumnOrder(names, displayAfter, primaryKeys).flatMap(
+    (name) => allFields.filter((field) => field.name === name)
+  );
+
+  return <TableGrid {...args} fields={fields} columnDrop={columnDrop} />;
+}
+
+/**
+ * Drag a head to another place: a rule shows where it lands, the pinned key
+ * stays first, and a drop before it is refused.
+ */
+export const ColumnDrag: Story = {
+  args: {
+    fields: makeFields(8),
+    result: makeRows(50, 8),
+    primaryKeys: ['id'],
+  },
+  render: (args) => <DraggableGrid {...args} />,
+  play: async ({ canvasElement }) => {
+    const table = canvasElement.querySelector('table');
+    const rule = table?.parentElement?.nextElementSibling;
+
+    if (!table || !(rule instanceof HTMLElement)) {
+      throw new Error('No grid with a drop rule');
+    }
+
+    const heads = (): Array<HTMLElement> => [
+      ...table.querySelectorAll<HTMLElement>('thead th[data-column-head]'),
+    ];
+    const head = (name: string): HTMLElement => {
+      const found = heads().find((th) => th.textContent === name);
+
+      if (!found) {
+        throw new Error(`No head "${name}"`);
+      }
+
+      return found;
+    };
+    const order = (): string =>
+      heads()
+        .map((th) => th.textContent)
+        .join(' ');
+    const dataTransfer = new DataTransfer();
+    /** the event dispatched, `defaultPrevented` telling an accepted place */
+    const fire = (
+      type: string,
+      target: HTMLElement,
+      clientX = 0
+    ): DragEvent => {
+      const event = new DragEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX,
+        dataTransfer,
+      });
+
+      target.dispatchEvent(event);
+
+      return event;
+    };
+
+    expect(head('id').draggable).toBe(false);
+
+    fire('dragstart', head('price'));
+    await waitFor(() => expect(head('price')).toHaveAttribute('data-dragged'));
+
+    // just past the left edge of `name`: the gap after the pinned key
+    const afterKey = head('name').getBoundingClientRect().left + 2;
+    expect(fire('dragover', head('quantity'), afterKey).defaultPrevented).toBe(
+      true
+    );
+    expect(rule.hidden).toBe(false);
+    expect(rule.getBoundingClientRect().left).toBeCloseTo(afterKey - 3, 0);
+
+    fire('drop', head('quantity'), afterKey);
+    fire('dragend', head('price'));
+
+    await waitFor(() =>
+      expect(order()).toBe(
+        'id price name linkedId createdAt payload description quantity'
+      )
+    );
+    expect(rule.hidden).toBe(true);
+    expect(head('price')).not.toHaveAttribute('data-dragged');
+
+    // before the pinned key: refused, so no drop follows
+    fire('dragstart', head('quantity'));
+    const beforeKey = head('id').getBoundingClientRect().left + 2;
+    expect(fire('dragover', head('name'), beforeKey).defaultPrevented).toBe(
+      false
+    );
+    expect(rule.hidden).toBe(true);
+    fire('dragend', head('quantity'));
   },
 };

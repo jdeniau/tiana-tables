@@ -22,8 +22,8 @@ import {
   setActiveDatabase,
   setActivePathKey,
   setActiveTable,
-  setColumnDisplayAfter,
   setColumnWidth,
+  setColumnsDisplayAfter,
   setDateDisplay,
   setOpenTables,
   setPanelSize,
@@ -763,7 +763,9 @@ describe('setTableFilter', () => {
   test('leaves the column order of the table alone', () => {
     mockExistingConfig();
 
-    setColumnDisplayAfter('prod', 'db', 'sometable', 'lastname', 'firstname');
+    setColumnsDisplayAfter('prod', 'db', 'sometable', {
+      lastname: 'firstname',
+    });
     setTableFilter('prod', 'db', 'sometable', 'id = 1');
 
     expect(writtenTableConfig('sometable')).toEqual({
@@ -861,11 +863,13 @@ function writtenTableConfig(tableName: string) {
   ];
 }
 
-describe('setColumnDisplayAfter', () => {
+describe('setColumnsDisplayAfter', () => {
   test('records the column a column is displayed after', () => {
     mockExistingConfig();
 
-    setColumnDisplayAfter('prod', 'db', 'sometable', 'lastname', 'firstname');
+    setColumnsDisplayAfter('prod', 'db', 'sometable', {
+      lastname: 'firstname',
+    });
 
     expect(writtenTableConfig('sometable')).toEqual({
       displayAfterByColumn: { lastname: 'firstname' },
@@ -875,8 +879,10 @@ describe('setColumnDisplayAfter', () => {
   test('adds to what was already recorded', () => {
     mockExistingConfig();
 
-    setColumnDisplayAfter('prod', 'db', 'sometable', 'lastname', 'firstname');
-    setColumnDisplayAfter('prod', 'db', 'sometable', 'email', 'id');
+    setColumnsDisplayAfter('prod', 'db', 'sometable', {
+      lastname: 'firstname',
+    });
+    setColumnsDisplayAfter('prod', 'db', 'sometable', { email: 'id' });
 
     expect(writtenTableConfig('sometable')).toEqual({
       displayAfterByColumn: { lastname: 'firstname', email: 'id' },
@@ -886,19 +892,52 @@ describe('setColumnDisplayAfter', () => {
   test('forgets a column put back in its place', () => {
     mockExistingConfig();
 
-    setColumnDisplayAfter('prod', 'db', 'sometable', 'lastname', 'firstname');
-    setColumnDisplayAfter('prod', 'db', 'sometable', 'lastname', null);
+    setColumnsDisplayAfter('prod', 'db', 'sometable', {
+      lastname: 'firstname',
+    });
+    setColumnsDisplayAfter('prod', 'db', 'sometable', { lastname: null });
 
     expect(writtenTableConfig('sometable')).toEqual({
       displayAfterByColumn: {},
     });
   });
 
+  test('writes the anchors a dragged column changes in one go', () => {
+    mockExistingConfig();
+
+    setColumnsDisplayAfter('prod', 'db', 'sometable', {
+      lastname: 'id',
+      email: 'lastname',
+    });
+    setColumnsDisplayAfter('prod', 'db', 'sometable', {
+      email: 'id',
+      lastname: null,
+      firstname: 'email',
+    });
+
+    expect(configurationWrites()).toHaveLength(2);
+    expect(writtenTableConfig('sometable')).toEqual({
+      displayAfterByColumn: { email: 'id', firstname: 'email' },
+    });
+  });
+
+  test('answers the anchors of the table once written', () => {
+    mockExistingConfig();
+
+    setColumnsDisplayAfter('prod', 'db', 'sometable', { lastname: 'id' });
+
+    expect(
+      setColumnsDisplayAfter('prod', 'db', 'sometable', { email: 'lastname' })
+    ).toEqual({ lastname: 'id', email: 'lastname' });
+  });
+
   test('leaves the filter of the table alone', () => {
     mockExistingConfig();
 
     setTableFilter('prod', 'db', 'sometable', 'id = 1');
-    setColumnDisplayAfter('prod', 'db', 'sometable', 'lastname', 'firstname');
+    setColumnsDisplayAfter('prod', 'db', 'sometable', {
+      lastname: 'firstname',
+    });
 
     expect(writtenTableConfig('sometable')).toEqual({
       currentFilter: 'id = 1',
@@ -910,8 +949,10 @@ describe('setColumnDisplayAfter', () => {
   test('leaves the other tables alone', () => {
     mockExistingConfig();
 
-    setColumnDisplayAfter('prod', 'db', 'sometable', 'lastname', 'firstname');
-    setColumnDisplayAfter('prod', 'db', 'othertable', 'email', 'id');
+    setColumnsDisplayAfter('prod', 'db', 'sometable', {
+      lastname: 'firstname',
+    });
+    setColumnsDisplayAfter('prod', 'db', 'othertable', { email: 'id' });
 
     expect(writtenTableConfig('sometable')).toEqual({
       displayAfterByColumn: { lastname: 'firstname' },
@@ -980,7 +1021,9 @@ describe('setColumnWidth', () => {
     mockExistingConfig();
 
     setTableFilter('prod', 'db', 'sometable', 'id = 1');
-    setColumnDisplayAfter('prod', 'db', 'sometable', 'lastname', 'firstname');
+    setColumnsDisplayAfter('prod', 'db', 'sometable', {
+      lastname: 'firstname',
+    });
     setColumnWidth('prod', 'db', 'sometable', 'lastname', 320);
 
     expect(writtenTableConfig('sometable')).toEqual({

@@ -105,12 +105,11 @@ export default function TableStructure() {
   ) => {
     invariant(connectionSlug && databaseName && tableName);
 
-    await window.config.setColumnDisplayAfter(
+    await window.config.setColumnsDisplayAfter(
       connectionSlug,
       databaseName,
       tableName,
-      columnName,
-      displayAfter
+      { [columnName]: displayAfter }
     );
 
     revalidate();

@@ -1,5 +1,8 @@
 import { useParams } from 'react-router-dom';
-import type { DisplayAfterByTable } from '../../../configuration/columnOrder';
+import type {
+  DisplayAfterByTable,
+  DisplayAfterChanges,
+} from '../../../configuration/columnOrder';
 import type {
   ColumnWidthByColumn,
   TableSorting,
@@ -14,6 +17,7 @@ type Props = {
   filterHistory: Array<string>;
   sorting: TableSorting;
   displayAfterByTable: DisplayAfterByTable;
+  onColumnsMoved: (changes: DisplayAfterChanges) => void;
   columnWidths: ColumnWidthByColumn;
 };
 
@@ -23,6 +27,7 @@ function TableLayoutPageContent({
   filterHistory,
   sorting,
   displayAfterByTable,
+  onColumnsMoved,
   columnWidths,
 }: Props) {
   const { currentConnectionSlug } = useConnectionContext();
@@ -44,6 +49,7 @@ function TableLayoutPageContent({
       filterHistory={filterHistory}
       sorting={sorting}
       displayAfterByTable={displayAfterByTable}
+      onColumnsMoved={onColumnsMoved}
       columnWidths={columnWidths}
     />
   );
