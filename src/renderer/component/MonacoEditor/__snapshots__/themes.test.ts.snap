@@ -1130,7 +1130,7 @@ exports[`buildMonacoTheme > should build a Monaco theme from the Night Owl palet
       "token": "function",
     },
     {
-      "foreground": "addb67",
+      "foreground": "c5e478",
       "token": "variable",
     },
     {
