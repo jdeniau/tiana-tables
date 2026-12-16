@@ -328,7 +328,7 @@ exports[`style helpers: Night Owl > stringForeground > Night Owl 1`] = `"#ecc48d
 
 exports[`style helpers: Night Owl > supportForeground > Night Owl 1`] = `"#7fdbca"`;
 
-exports[`style helpers: Night Owl > variableForeground > Night Owl 1`] = `"#addb67"`;
+exports[`style helpers: Night Owl > variableForeground > Night Owl 1`] = `"#c5e478"`;
 
 exports[`style helpers: Nord > accent > Nord 1`] = `"#81a1c1"`;
 

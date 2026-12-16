@@ -20,14 +20,14 @@ export const nightOwl: AppTheme = {
     base03: '#637777', // Comments, Line Highlighting -> comment
     base04: '#4b6479', // Dark Foreground             -> editorLineNumber
     base05: '#d6deeb', // Default Foreground          -> editor.foreground
-    base06: '#e6edf5', // Light Foreground
+    base06: '#d6deeb', // Light Foreground            -> editor.foreground (no lighter text colour)
     base07: '#ffffff', // Lightest Foreground
-    base08: '#addb67', // Variables                   -> variable
+    base08: '#c5e478', // Variables                   -> variable
     base09: '#f78c6c', // Integers, Boolean, Constants-> constant.numeric
     base0A: '#ffcb8b', // Classes, Markup Bold        -> entity.name.class
     base0B: '#ecc48d', // Strings, Diff Inserted      -> string
     base0C: '#7fdbca', // Support, Regex, Escape
-    base0D: '#82aaff', // Functions, Methods          -> support.function
+    base0D: '#82aaff', // Functions, Methods          -> entity.name.function
     base0E: '#c792ea', // Keywords, Storage           -> keyword, storage
     base0F: '#ef5350', // Deprecated, errors
   },
