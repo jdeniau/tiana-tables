@@ -77,9 +77,7 @@ export function listDisplayAfterOverriddenByPrimaryKey(
   primaryKeys: ReadonlyArray<string>
 ): Set<string> {
   const ordered = applyColumnOrder(columns, displayAfterByColumn);
-  const shown = keyColumnsFirst(ordered, (column) =>
-    primaryKeys.includes(column)
-  );
+  const shown = shownColumnOrder(columns, displayAfterByColumn, primaryKeys);
 
   return new Set(
     ordered.filter((column, index) => {
@@ -92,6 +90,88 @@ export function listDisplayAfterOverriddenByPrimaryKey(
       );
     })
   );
+}
+
+/** The anchors a moved column changes, `null` putting a column back in database order. */
+export type DisplayAfterChanges = Record<string, string | null>;
+
+/** The columns as the grid shows them: in the user's order, the key columns first. */
+export function shownColumnOrder(
+  columns: ReadonlyArray<string>,
+  displayAfterByColumn: DisplayAfterByColumn | undefined,
+  primaryKeys: ReadonlyArray<string>
+): Array<string> {
+  return keyColumnsFirst(
+    applyColumnOrder(columns, displayAfterByColumn),
+    (column) => primaryKeys.includes(column)
+  );
+}
+
+/**
+ * The anchors to write so that `column` is shown at `gap`, an index between the shown columns, every other column keeping its place.
+ * Only the moved column and its old and new neighbours change; `null` when that is not enough, or when a key column would move.
+ */
+export function moveColumn(
+  columns: ReadonlyArray<string>,
+  displayAfterByColumn: DisplayAfterByColumn,
+  primaryKeys: ReadonlyArray<string>,
+  column: string,
+  gap: number
+): DisplayAfterChanges | null {
+  const shown = shownColumnOrder(columns, displayAfterByColumn, primaryKeys);
+  const from = shown.indexOf(column);
+  const keyCount = shown.filter((name) => primaryKeys.includes(name)).length;
+
+  if (from < keyCount || gap < keyCount || gap > shown.length) {
+    return null;
+  }
+
+  // dropped back where it was
+  if (gap === from || gap === from + 1) {
+    return {};
+  }
+
+  const others = shown.toSpliced(from, 1);
+  const to = gap > from ? gap - 1 : gap;
+  const wanted = others.toSpliced(to, 0, column);
+
+  const next = { ...displayAfterByColumn };
+  const changes: DisplayAfterChanges = {};
+  const anchor = (name: string, after: string | null): void => {
+    if (after) {
+      next[name] = after;
+    } else {
+      delete next[name];
+    }
+    changes[name] = after;
+  };
+
+  const oldPrevious = shown[from - 1] ?? null;
+  const oldNext = shown[from + 1];
+  const newPrevious = wanted[to - 1] ?? null;
+  const newNext = wanted[to + 1];
+
+  // the two columns it leaves stay together
+  if (oldNext !== undefined && next[oldNext] === column) {
+    anchor(oldNext, oldPrevious);
+  }
+
+  // the column following the one it lands after makes room for it
+  if (newNext !== undefined && newPrevious && next[newNext] === newPrevious) {
+    anchor(newNext, column);
+  }
+
+  anchor(column, newPrevious);
+
+  const reached = shownColumnOrder(columns, next, primaryKeys);
+
+  return reached.every((name, index) => name === wanted[index])
+    ? Object.fromEntries(
+        Object.entries(changes).filter(
+          ([name, after]) => (displayAfterByColumn[name] ?? null) !== after
+        )
+      )
+    : null;
 }
 
 /** Without this, no column of a cycle would ever be emitted. */

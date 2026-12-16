@@ -4,7 +4,13 @@ import { useCreateAtom } from '@tanstack/react-store';
 import type { RowSelectionState, SortingState } from '@tanstack/react-table';
 import { action } from 'storybook/actions';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { styled } from 'styled-components';
 import reactRouterDecorator from '../../../.storybook/decorators/reactRouterDecorator';
+import {
+  type DisplayAfterByColumn,
+  moveColumn,
+  shownColumnOrder,
+} from '../../configuration/columnOrder';
 import { AllColumnsContextProvider } from '../../contexts/AllColumnsContext';
 import { ConnectionContext } from '../../contexts/ConnectionContext';
 import { DatabaseContext } from '../../contexts/DatabaseContext';
@@ -26,6 +32,7 @@ import {
   RegionName,
 } from './Style/Region';
 import TableGrid from './TableGrid';
+import type { ColumnDrop } from './useColumnDrag';
 import { useForeignKeyLabels } from './useForeignKeyLabels';
 
 // deterministic pseudo-random generator so stories are stable across renders
@@ -763,5 +770,191 @@ export const Selectable: Story = {
     // selected rows keep their fill only
     expect(grid.querySelectorAll('tr[data-selected]')).toHaveLength(2);
     expect(framedCells()).toHaveLength(0);
+  },
+};
+
+function DraggableGrid(args: ComponentProps<typeof TableGrid<ResultRow>>) {
+  const [displayAfter, setDisplayAfter] = useState<DisplayAfterByColumn>({});
+  const allFields = args.fields ?? [];
+  const names = allFields.map((field) => field.name);
+  const primaryKeys = args.primaryKeys ?? [];
+  const moveTo = (column: string, gap: number) =>
+    moveColumn(names, displayAfter, primaryKeys, column, gap);
+  const columnDrop: ColumnDrop = {
+    accepts: (column, gap) => moveTo(column, gap) !== null,
+    drop: (column, gap) => {
+      const changes = moveTo(column, gap);
+
+      action('columnsMoved')(changes);
+      setDisplayAfter((previous) => {
+        const next = { ...previous };
+
+        for (const [name, after] of Object.entries(changes ?? {})) {
+          if (after === null) {
+            delete next[name];
+          } else {
+            next[name] = after;
+          }
+        }
+
+        return next;
+      });
+    },
+  };
+  const fields = shownColumnOrder(names, displayAfter, primaryKeys).flatMap(
+    (name) => allFields.filter((field) => field.name === name)
+  );
+
+  return <TableGrid {...args} fields={fields} columnDrop={columnDrop} />;
+}
+
+/** Dispatches a drag event and returns it, `defaultPrevented` telling an accepted place. */
+function fire(type: string, target: HTMLElement, clientX = 0): DragEvent {
+  const event = new DragEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    clientX,
+    dataTransfer: new DataTransfer(),
+  });
+
+  target.dispatchEvent(event);
+
+  return event;
+}
+
+/**
+ * Drag a head to another place: a rule shows where it lands, the pinned key
+ * stays first, and a drop before it is refused.
+ */
+export const ColumnDrag: Story = {
+  args: {
+    fields: makeFields(8),
+    result: makeRows(50, 8),
+    primaryKeys: ['id'],
+  },
+  render: (args) => <DraggableGrid {...args} />,
+  play: async ({ canvasElement }) => {
+    const table = canvasElement.querySelector('table');
+    const rule = table?.parentElement?.nextElementSibling;
+
+    if (!table || !(rule instanceof HTMLElement)) {
+      throw new Error('No grid with a drop rule');
+    }
+
+    const heads = (): Array<HTMLElement> => [
+      ...table.querySelectorAll<HTMLElement>('thead th[data-column-head]'),
+    ];
+    const head = (name: string): HTMLElement => {
+      const found = heads().find((th) => th.textContent === name);
+
+      if (!found) {
+        throw new Error(`No head "${name}"`);
+      }
+
+      return found;
+    };
+    const order = (): string =>
+      heads()
+        .map((th) => th.textContent)
+        .join(' ');
+
+    expect(head('id').draggable).toBe(false);
+
+    const scroller = table.parentElement;
+
+    if (!scroller) {
+      throw new Error('No scrolling grid');
+    }
+
+    scroller.scrollTop = 200;
+    fire('dragstart', head('price'));
+    await waitFor(() => expect(head('price')).toHaveAttribute('data-dragged'));
+
+    // as Chromium's autoscroll does along the heads: the rows stay put
+    scroller.scrollTop = 0;
+    await waitFor(() => expect(scroller.scrollTop).toBe(200));
+
+    // just past the left edge of `name`: the gap after the pinned key
+    const afterKey = head('name').getBoundingClientRect().left + 2;
+    expect(fire('dragover', head('quantity'), afterKey).defaultPrevented).toBe(
+      true
+    );
+    expect(rule.hidden).toBe(false);
+    expect(rule.getBoundingClientRect().left).toBeCloseTo(afterKey - 3, 0);
+
+    fire('drop', head('quantity'), afterKey);
+    // the drop ends the drag by itself: without a `dragend`, the rows would stay held
+    expect(rule.hidden).toBe(true);
+    expect(head('price')).not.toHaveAttribute('data-dragged');
+    fire('dragend', head('price'));
+
+    await waitFor(() =>
+      expect(order()).toBe(
+        'id price name linkedId createdAt payload description quantity'
+      )
+    );
+
+    scroller.scrollTop = 0;
+    await waitFor(() => expect(scroller.scrollTop).toBe(0));
+
+    // before the pinned key: refused, so no drop follows
+    fire('dragstart', head('quantity'));
+    const beforeKey = head('id').getBoundingClientRect().left + 2;
+    expect(fire('dragover', head('name'), beforeKey).defaultPrevented).toBe(
+      false
+    );
+    expect(rule.hidden).toBe(true);
+    fire('dragend', head('quantity'));
+  },
+};
+
+// narrower than the columns, as a split window leaves it
+const NarrowBody = styled(RegionBody)`
+  width: 560px;
+`;
+
+/**
+ * A place out of sight is marked at the edge of the grid: drawn where it is,
+ * the rule would be hidden, or make the region around the grid scroll.
+ */
+export const ColumnDragAtTheEdges: Story = {
+  args: {
+    fields: makeFields(8),
+    result: makeRows(50, 8),
+  },
+  render: (args) => (
+    <NarrowBody>
+      <DraggableGrid {...args} />
+    </NarrowBody>
+  ),
+  play: async ({ canvas }) => {
+    const head = (name: string): HTMLElement =>
+      canvas.getByRole('columnheader', { name });
+    const scroller = head('price').closest('table')?.parentElement;
+    const rule = scroller?.nextElementSibling;
+
+    if (!scroller || !(rule instanceof HTMLElement)) {
+      throw new Error('No grid with a drop rule');
+    }
+
+    const grid = scroller.getBoundingClientRect();
+
+    fire('dragstart', head('price'));
+
+    // after the last column, past the right edge
+    const last = head('quantity');
+    fire('dragover', last, last.getBoundingClientRect().right - 2);
+    expect(rule.hidden).toBe(false);
+    expect(rule.getBoundingClientRect().right).toBeLessThanOrEqual(grid.right);
+
+    // before a column cut by the left edge, with no pinned key to stop at
+    const cut = head('name');
+    scroller.scrollLeft = cut.offsetLeft + 40;
+    expect(cut.getBoundingClientRect().left).toBeLessThan(grid.left);
+    fire('dragover', cut, grid.left + 2);
+    expect(rule.hidden).toBe(false);
+    expect(rule.getBoundingClientRect().left).toBeGreaterThanOrEqual(grid.left);
+
+    fire('dragend', head('price'));
   },
 };

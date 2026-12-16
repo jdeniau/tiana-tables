@@ -106,6 +106,7 @@ function Page({ where }: { where?: string }) {
       filterHistory={[]}
       sorting={sorting}
       displayAfterByTable={displayAfterByTable}
+      onColumnsMoved={() => undefined}
       columnWidths={{}}
     />
   );

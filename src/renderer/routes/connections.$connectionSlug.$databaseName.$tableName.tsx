@@ -1,10 +1,22 @@
 import { QueryClient, QueryKey, noop } from '@tanstack/react-query';
-import { LoaderFunctionArgs, Params, useLoaderData } from 'react-router';
+import {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  Params,
+  type ShouldRevalidateFunctionArgs,
+  useLoaderData,
+} from 'react-router';
+import { useFetcher } from 'react-router-dom';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import {
   getDatabaseAppState,
   getDisplayAfterByTable,
 } from '../../configuration/appState';
+import type {
+  DisplayAfterByColumn,
+  DisplayAfterChanges,
+} from '../../configuration/columnOrder';
 import type { ColumnWidthByColumn } from '../../configuration/type';
 import TableLayout from '../component/TableLayout';
 import { tableRowsQuery } from '../component/TableLayout/tableRowsQuery';
@@ -103,6 +115,8 @@ export const loader =
       .catch(noop);
 
     return {
+      tableKey: `columnOrder:${connectionSlug}:${databaseName}:${tableName}`,
+      tableName,
       primaryKeys,
       whereFilter: where,
       filterHistory,
@@ -111,6 +125,57 @@ export const loader =
       columnWidthByColumn,
     };
   };
+
+/** What a submission to the table route asks for */
+enum TableIntent {
+  MoveColumns = 'moveColumns',
+}
+
+const displayAfterChangesSchema: z.ZodType<DisplayAfterChanges> = z.record(
+  z.string(),
+  z.string().nullable()
+);
+
+const moveColumnsSchema = z.object({
+  intent: z.literal(TableIntent.MoveColumns),
+  changes: displayAfterChangesSchema,
+});
+
+/** A column dropped in the grid: the anchors it changes, answered with the table's anchors once written. */
+export async function action({
+  params,
+  request,
+}: ActionFunctionArgs): Promise<DisplayAfterByColumn> {
+  const { connectionSlug, databaseName, tableName } = params;
+
+  invariant(connectionSlug, 'Connection slug is required');
+  invariant(databaseName, 'Database name is required');
+  invariant(tableName, 'Table name is required');
+
+  return window.config.setColumnsDisplayAfter(
+    connectionSlug,
+    databaseName,
+    tableName,
+    moveColumnsSchema.parse(await request.json()).changes
+  );
+}
+
+/** The loader would take a column dropped for the table asked anew, and fetch its rows from the first page: the page reads the action's answer instead. */
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  json,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs): boolean {
+  // a drop answered while another page loads ends that navigation: the page it leads to still has to load
+  const staysOnPage = currentUrl.href === nextUrl.href;
+
+  // any other submission, the filter's GET form among them, loads anew
+  return (
+    !(staysOnPage && moveColumnsSchema.safeParse(json).success) &&
+    defaultShouldRevalidate
+  );
+}
 
 function isObserved(queryClient: QueryClient, queryKey: QueryKey): boolean {
   return (
@@ -139,6 +204,8 @@ function refreshShownTable(
 
 export default function TableNamePage() {
   const {
+    tableKey,
+    tableName,
     primaryKeys,
     whereFilter,
     filterHistory,
@@ -146,6 +213,8 @@ export default function TableNamePage() {
     displayAfterByTable,
     columnWidthByColumn,
   } = useLoaderData() as Awaited<ReturnType<ReturnType<typeof loader>>>;
+  // one per table: the key changes with it, and the answer for the table left goes with its fetcher
+  const fetcher = useFetcher<DisplayAfterByColumn>({ key: tableKey });
 
   return (
     <TableLayout
@@ -154,7 +223,20 @@ export default function TableNamePage() {
       where={whereFilter}
       filterHistory={filterHistory}
       sorting={sorting}
-      displayAfterByTable={displayAfterByTable}
+      displayAfterByTable={
+        fetcher.data
+          ? { ...displayAfterByTable, [tableName]: fetcher.data }
+          : displayAfterByTable
+      }
+      onColumnsMoved={(changes) =>
+        fetcher.submit(
+          { intent: TableIntent.MoveColumns, changes },
+          {
+            method: 'post',
+            encType: 'application/json',
+          }
+        )
+      }
       columnWidths={columnWidthByColumn}
     />
   );
