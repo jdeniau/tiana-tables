@@ -3,8 +3,8 @@
 All four are captured from the Electron app in dev mode, against the dev MariaDB, so they can be regenerated when the UI changes:
 
 ```sh
-docker compose up -d --wait         # the dev databases, see dev/fixtures/README.md
-node docs/screenshots/shots.mjs     # Node 26; no other Tiana instance running
+docker compose up -d --wait   # the dev databases, see dev/fixtures/README.md
+yarn screenshots              # Node 26; no other Tiana instance running
 ```
 
 The script starts the app on a throwaway profile, creates a "Le Fil (dev)" connection through the form, stages the rest through the app's own `window.config` calls (column order and widths, filter, dates in local time, theme, panel size), then drives it over the devtools protocol and quits.

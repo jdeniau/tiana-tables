@@ -1,7 +1,7 @@
 // The README screenshots, from the Electron app in dev mode against the dev MariaDB (`docker compose up -d --wait`).
 // A throwaway profile gets a "Le Fil (dev)" connection, then every shot is driven through the devtools protocol.
 //
-//   node docs/screenshots/shots.mjs
+//   yarn screenshots
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

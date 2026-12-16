@@ -11,7 +11,6 @@
     "vite.renderer.config.ts",
     "website/vite.config.ts",
     "website/src/main.tsx",
-    "docs/screenshots/shots.mjs",
     "dev/fixtures/generate.mjs",
     "dev/fixtures/sqlite/load.mjs"
   ],
