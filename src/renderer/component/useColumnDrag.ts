@@ -116,12 +116,18 @@ export function useColumnDrag(
       return;
     }
 
+    const { left: areaLeft } = area.getBoundingClientRect();
     const edge = boxes[gap]?.left ?? boxes[gap - 1].right;
-    // a gap scrolled under the pinned heads is drawn at their edge
     const pinnedEdge =
-      boxes[heads.findIndex((head) => head.dataset.lastPinned)]?.right ?? edge;
+      boxes[heads.findIndex((head) => head.dataset.lastPinned)]?.right;
 
-    drawRule(Math.max(edge, pinnedEdge) - area.getBoundingClientRect().left);
+    // a gap out of sight, under the pinned heads or past a side, is drawn at the edge of what is shown
+    drawRule(
+      Math.min(
+        Math.max(edge, pinnedEdge ?? areaLeft + 1) - areaLeft,
+        area.clientWidth - 1
+      )
+    );
   };
 
   return {

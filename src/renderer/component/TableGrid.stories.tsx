@@ -4,6 +4,7 @@ import { useCreateAtom } from '@tanstack/react-store';
 import type { RowSelectionState, SortingState } from '@tanstack/react-table';
 import { action } from 'storybook/actions';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { styled } from 'styled-components';
 import reactRouterDecorator from '../../../.storybook/decorators/reactRouterDecorator';
 import {
   type DisplayAfterByColumn,
@@ -807,6 +808,20 @@ function DraggableGrid(args: ComponentProps<typeof TableGrid<ResultRow>>) {
   return <TableGrid {...args} fields={fields} columnDrop={columnDrop} />;
 }
 
+/** Dispatches a drag event and returns it, `defaultPrevented` telling an accepted place. */
+function fire(type: string, target: HTMLElement, clientX = 0): DragEvent {
+  const event = new DragEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    clientX,
+    dataTransfer: new DataTransfer(),
+  });
+
+  target.dispatchEvent(event);
+
+  return event;
+}
+
 /**
  * Drag a head to another place: a rule shows where it lands, the pinned key
  * stays first, and a drop before it is refused.
@@ -842,24 +857,6 @@ export const ColumnDrag: Story = {
       heads()
         .map((th) => th.textContent)
         .join(' ');
-    const dataTransfer = new DataTransfer();
-    /** the event dispatched, `defaultPrevented` telling an accepted place */
-    const fire = (
-      type: string,
-      target: HTMLElement,
-      clientX = 0
-    ): DragEvent => {
-      const event = new DragEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        clientX,
-        dataTransfer,
-      });
-
-      target.dispatchEvent(event);
-
-      return event;
-    };
 
     expect(head('id').draggable).toBe(false);
 
@@ -908,5 +905,56 @@ export const ColumnDrag: Story = {
     );
     expect(rule.hidden).toBe(true);
     fire('dragend', head('quantity'));
+  },
+};
+
+// narrower than the columns, as a split window leaves it
+const NarrowBody = styled(RegionBody)`
+  width: 560px;
+`;
+
+/**
+ * A place out of sight is marked at the edge of the grid: drawn where it is,
+ * the rule would be hidden, or make the region around the grid scroll.
+ */
+export const ColumnDragAtTheEdges: Story = {
+  args: {
+    fields: makeFields(8),
+    result: makeRows(50, 8),
+  },
+  render: (args) => (
+    <NarrowBody>
+      <DraggableGrid {...args} />
+    </NarrowBody>
+  ),
+  play: async ({ canvas }) => {
+    const head = (name: string): HTMLElement =>
+      canvas.getByRole('columnheader', { name });
+    const scroller = head('price').closest('table')?.parentElement;
+    const rule = scroller?.nextElementSibling;
+
+    if (!scroller || !(rule instanceof HTMLElement)) {
+      throw new Error('No grid with a drop rule');
+    }
+
+    const grid = scroller.getBoundingClientRect();
+
+    fire('dragstart', head('price'));
+
+    // after the last column, past the right edge
+    const last = head('quantity');
+    fire('dragover', last, last.getBoundingClientRect().right - 2);
+    expect(rule.hidden).toBe(false);
+    expect(rule.getBoundingClientRect().right).toBeLessThanOrEqual(grid.right);
+
+    // before a column cut by the left edge, with no pinned key to stop at
+    const cut = head('name');
+    scroller.scrollLeft = cut.offsetLeft + 40;
+    expect(cut.getBoundingClientRect().left).toBeLessThan(grid.left);
+    fire('dragover', cut, grid.left + 2);
+    expect(rule.hidden).toBe(false);
+    expect(rule.getBoundingClientRect().left).toBeGreaterThanOrEqual(grid.left);
+
+    fire('dragend', head('price'));
   },
 };
