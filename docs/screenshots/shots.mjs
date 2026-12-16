@@ -271,6 +271,9 @@ try {
     'en_une',
     'metadonnees',
   ];
+  const displayAfter = Object.fromEntries(
+    order.slice(1).map((column, index) => [column, order[index]])
+  );
   const widths = {
     id: 56,
     titre: 160,
@@ -281,10 +284,7 @@ try {
     en_une: 75,
   };
   await evaluate(`(async () => {
-    const order = ${JSON.stringify(order)};
-    for (let i = 1; i < order.length; i++) {
-      await window.config.setColumnDisplayAfter('${CONNECTION}', '${DATABASE}', '${TABLE}', order[i], order[i - 1]);
-    }
+    await window.config.setColumnsDisplayAfter('${CONNECTION}', '${DATABASE}', '${TABLE}', ${JSON.stringify(displayAfter)});
     for (const [column, width] of Object.entries(${JSON.stringify(widths)})) {
       await window.config.setColumnWidth('${CONNECTION}', '${DATABASE}', '${TABLE}', column, width);
     }
