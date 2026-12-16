@@ -2,6 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { InfiniteQueryObserver } from '@tanstack/react-query';
+import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_LOCALE } from '../../configuration/locale';
 import { DEFAULT_THEME } from '../../configuration/themes';
@@ -303,4 +304,47 @@ describe('shouldRevalidate', () => {
       })
     ).toBe(true);
   });
+
+  // the action answers first: it waits for no server, where the loader waits behind the query running
+  test.each(['/tables/article?where=id', '/tables/author'])(
+    'a column dropped while %s loads does not keep the page left',
+    async (url) => {
+      const tableLoader = vi.fn(({ request }: { request: Request }) => {
+        const { pathname, search } = new URL(request.url);
+
+        return Promise.resolve(`${pathname}${search}`);
+      });
+      const router = createMemoryRouter(
+        [
+          {
+            id: 'table',
+            path: '/tables/:tableName',
+            loader: tableLoader,
+            action: () => null,
+            shouldRevalidate,
+          },
+        ],
+        { initialEntries: ['/tables/article'] }
+      );
+      await vi.waitFor(() =>
+        expect(router.state.loaderData.table).toBe('/tables/article')
+      );
+
+      tableLoader.mockReturnValueOnce(new Promise(() => {}));
+      void router.navigate(url);
+      await vi.waitFor(() => expect(tableLoader).toHaveBeenCalledTimes(2));
+      void router.fetch('drop', 'table', '/tables/article', {
+        formMethod: 'post',
+        formEncType: 'application/json',
+        body: { intent: 'moveColumns', changes: { slug: 'titre' } },
+      });
+      await vi.waitFor(() =>
+        expect(router.state.navigation.state).toBe('idle')
+      );
+
+      const { pathname, search } = router.state.location;
+      expect(`${pathname}${search}`).toBe(url);
+      expect(router.state.loaderData.table).toBe(url);
+    }
+  );
 });

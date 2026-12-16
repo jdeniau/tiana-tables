@@ -162,11 +162,19 @@ export async function action({
 
 /** The loader would take a column dropped for the table asked anew, and fetch its rows from the first page: the page reads the action's answer instead. */
 export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
   json,
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs): boolean {
+  // a drop answered while another page loads ends that navigation: the page it leads to still has to load
+  const staysOnPage = currentUrl.href === nextUrl.href;
+
   // any other submission, the filter's GET form among them, loads anew
-  return !moveColumnsSchema.safeParse(json).success && defaultShouldRevalidate;
+  return (
+    !(staysOnPage && moveColumnsSchema.safeParse(json).success) &&
+    defaultShouldRevalidate
+  );
 }
 
 function isObserved(queryClient: QueryClient, queryKey: QueryKey): boolean {
