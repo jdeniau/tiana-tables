@@ -106,6 +106,324 @@ exports[`buildMonacoTheme > should build a Monaco theme from the Active4D palett
 }
 `;
 
+exports[`buildMonacoTheme > should build a Monaco theme from the Ayu Dark palette 1`] = `
+{
+  "base": "vs-dark",
+  "colors": {
+    "editor.background": "#0d1017",
+    "editor.foreground": "#bfbdb6",
+    "editor.lineHighlightBackground": "#161a24",
+    "editor.selectionBackground": "#202229",
+    "editorCursor.foreground": "#bfbdb6",
+    "editorIndentGuide.activeBackground": "#202229",
+    "editorIndentGuide.background": "#161a24",
+    "editorLineNumber.activeForeground": "#bfbdb6",
+    "editorLineNumber.foreground": "#5a6673",
+    "editorWhitespace.foreground": "#5a6673",
+    "scrollbar.shadow": "#0d1017",
+    "scrollbarSlider.activeBackground": "#5a6673",
+    "scrollbarSlider.background": "#202229",
+    "scrollbarSlider.hoverBackground": "#5a6673",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "bfbdb6",
+      "token": "",
+    },
+    {
+      "foreground": "5a6673",
+      "token": "comment",
+    },
+    {
+      "foreground": "aad94c",
+      "token": "string",
+    },
+    {
+      "foreground": "d2a6ff",
+      "token": "number",
+    },
+    {
+      "foreground": "d2a6ff",
+      "token": "constant",
+    },
+    {
+      "foreground": "ff8f40",
+      "token": "keyword",
+    },
+    {
+      "foreground": "bfbdb6",
+      "token": "operator",
+    },
+    {
+      "foreground": "bfbdb6",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "bfbdb6",
+      "token": "identifier",
+    },
+    {
+      "foreground": "59c2ff",
+      "token": "type",
+    },
+    {
+      "foreground": "ffb454",
+      "token": "predefined",
+    },
+    {
+      "foreground": "ffb454",
+      "token": "function",
+    },
+    {
+      "foreground": "f07178",
+      "token": "variable",
+    },
+    {
+      "foreground": "e6b450",
+      "token": "invalid",
+    },
+    {
+      "foreground": "aad94c",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "ffb454",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "ff8f40",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "bfbdb6",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "59c2ff",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "95e6cb",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
+exports[`buildMonacoTheme > should build a Monaco theme from the Ayu Light palette 1`] = `
+{
+  "base": "vs",
+  "colors": {
+    "editor.background": "#f8f9fa",
+    "editor.foreground": "#5c6166",
+    "editor.lineHighlightBackground": "#ebeef0",
+    "editor.selectionBackground": "#d2d4d8",
+    "editorCursor.foreground": "#5c6166",
+    "editorIndentGuide.activeBackground": "#d2d4d8",
+    "editorIndentGuide.background": "#ebeef0",
+    "editorLineNumber.activeForeground": "#5c6166",
+    "editorLineNumber.foreground": "#adaeb1",
+    "editorWhitespace.foreground": "#adaeb1",
+    "scrollbar.shadow": "#f8f9fa",
+    "scrollbarSlider.activeBackground": "#adaeb1",
+    "scrollbarSlider.background": "#d2d4d8",
+    "scrollbarSlider.hoverBackground": "#adaeb1",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "5c6166",
+      "token": "",
+    },
+    {
+      "foreground": "adaeb1",
+      "token": "comment",
+    },
+    {
+      "foreground": "86b300",
+      "token": "string",
+    },
+    {
+      "foreground": "a37acc",
+      "token": "number",
+    },
+    {
+      "foreground": "a37acc",
+      "token": "constant",
+    },
+    {
+      "foreground": "fa8532",
+      "token": "keyword",
+    },
+    {
+      "foreground": "5c6166",
+      "token": "operator",
+    },
+    {
+      "foreground": "5c6166",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "5c6166",
+      "token": "identifier",
+    },
+    {
+      "foreground": "22a4e6",
+      "token": "type",
+    },
+    {
+      "foreground": "eba400",
+      "token": "predefined",
+    },
+    {
+      "foreground": "eba400",
+      "token": "function",
+    },
+    {
+      "foreground": "f07171",
+      "token": "variable",
+    },
+    {
+      "foreground": "e6ba7e",
+      "token": "invalid",
+    },
+    {
+      "foreground": "86b300",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "eba400",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "fa8532",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "5c6166",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "22a4e6",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "4cbf99",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
+exports[`buildMonacoTheme > should build a Monaco theme from the Ayu Mirage palette 1`] = `
+{
+  "base": "vs-dark",
+  "colors": {
+    "editor.background": "#1f2430",
+    "editor.foreground": "#cccac2",
+    "editor.lineHighlightBackground": "#242936",
+    "editor.selectionBackground": "#323844",
+    "editorCursor.foreground": "#cccac2",
+    "editorIndentGuide.activeBackground": "#323844",
+    "editorIndentGuide.background": "#242936",
+    "editorLineNumber.activeForeground": "#cccac2",
+    "editorLineNumber.foreground": "#6e7c8f",
+    "editorWhitespace.foreground": "#6e7c8f",
+    "scrollbar.shadow": "#1f2430",
+    "scrollbarSlider.activeBackground": "#6e7c8f",
+    "scrollbarSlider.background": "#323844",
+    "scrollbarSlider.hoverBackground": "#6e7c8f",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "cccac2",
+      "token": "",
+    },
+    {
+      "foreground": "6e7c8f",
+      "token": "comment",
+    },
+    {
+      "foreground": "d5ff80",
+      "token": "string",
+    },
+    {
+      "foreground": "dfbfff",
+      "token": "number",
+    },
+    {
+      "foreground": "dfbfff",
+      "token": "constant",
+    },
+    {
+      "foreground": "ffa659",
+      "token": "keyword",
+    },
+    {
+      "foreground": "cccac2",
+      "token": "operator",
+    },
+    {
+      "foreground": "cccac2",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "cccac2",
+      "token": "identifier",
+    },
+    {
+      "foreground": "73d0ff",
+      "token": "type",
+    },
+    {
+      "foreground": "ffcd66",
+      "token": "predefined",
+    },
+    {
+      "foreground": "ffcd66",
+      "token": "function",
+    },
+    {
+      "foreground": "f28779",
+      "token": "variable",
+    },
+    {
+      "foreground": "f27983",
+      "token": "invalid",
+    },
+    {
+      "foreground": "d5ff80",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "ffcd66",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "ffa659",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "cccac2",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "73d0ff",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "95e6cb",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
 exports[`buildMonacoTheme > should build a Monaco theme from the Catppuccin Frappé palette 1`] = `
 {
   "base": "vs-dark",
@@ -742,6 +1060,218 @@ exports[`buildMonacoTheme > should build a Monaco theme from the Eva palette 1`]
 }
 `;
 
+exports[`buildMonacoTheme > should build a Monaco theme from the Everforest Dark palette 1`] = `
+{
+  "base": "vs-dark",
+  "colors": {
+    "editor.background": "#2d353b",
+    "editor.foreground": "#d3c6aa",
+    "editor.lineHighlightBackground": "#343f44",
+    "editor.selectionBackground": "#475258",
+    "editorCursor.foreground": "#d3c6aa",
+    "editorIndentGuide.activeBackground": "#475258",
+    "editorIndentGuide.background": "#343f44",
+    "editorLineNumber.activeForeground": "#d3c6aa",
+    "editorLineNumber.foreground": "#859289",
+    "editorWhitespace.foreground": "#859289",
+    "scrollbar.shadow": "#2d353b",
+    "scrollbarSlider.activeBackground": "#859289",
+    "scrollbarSlider.background": "#475258",
+    "scrollbarSlider.hoverBackground": "#859289",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "d3c6aa",
+      "token": "",
+    },
+    {
+      "foreground": "859289",
+      "token": "comment",
+    },
+    {
+      "foreground": "a7c080",
+      "token": "string",
+    },
+    {
+      "foreground": "d699b6",
+      "token": "number",
+    },
+    {
+      "foreground": "d699b6",
+      "token": "constant",
+    },
+    {
+      "foreground": "e67e80",
+      "token": "keyword",
+    },
+    {
+      "foreground": "d3c6aa",
+      "token": "operator",
+    },
+    {
+      "foreground": "d3c6aa",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "d3c6aa",
+      "token": "identifier",
+    },
+    {
+      "foreground": "7fbbb3",
+      "token": "type",
+    },
+    {
+      "foreground": "a7c080",
+      "token": "predefined",
+    },
+    {
+      "foreground": "a7c080",
+      "token": "function",
+    },
+    {
+      "foreground": "e67e80",
+      "token": "variable",
+    },
+    {
+      "foreground": "9da9a0",
+      "token": "invalid",
+    },
+    {
+      "foreground": "a7c080",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "a7c080",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "e67e80",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "d3c6aa",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "7fbbb3",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "83c092",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
+exports[`buildMonacoTheme > should build a Monaco theme from the Everforest Light palette 1`] = `
+{
+  "base": "vs",
+  "colors": {
+    "editor.background": "#fdf6e3",
+    "editor.foreground": "#5c6a72",
+    "editor.lineHighlightBackground": "#f4f0d9",
+    "editor.selectionBackground": "#e6e2cc",
+    "editorCursor.foreground": "#5c6a72",
+    "editorIndentGuide.activeBackground": "#e6e2cc",
+    "editorIndentGuide.background": "#f4f0d9",
+    "editorLineNumber.activeForeground": "#5c6a72",
+    "editorLineNumber.foreground": "#939f91",
+    "editorWhitespace.foreground": "#939f91",
+    "scrollbar.shadow": "#fdf6e3",
+    "scrollbarSlider.activeBackground": "#939f91",
+    "scrollbarSlider.background": "#e6e2cc",
+    "scrollbarSlider.hoverBackground": "#939f91",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "5c6a72",
+      "token": "",
+    },
+    {
+      "foreground": "939f91",
+      "token": "comment",
+    },
+    {
+      "foreground": "8da101",
+      "token": "string",
+    },
+    {
+      "foreground": "df69ba",
+      "token": "number",
+    },
+    {
+      "foreground": "df69ba",
+      "token": "constant",
+    },
+    {
+      "foreground": "f85552",
+      "token": "keyword",
+    },
+    {
+      "foreground": "5c6a72",
+      "token": "operator",
+    },
+    {
+      "foreground": "5c6a72",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "5c6a72",
+      "token": "identifier",
+    },
+    {
+      "foreground": "3a94c5",
+      "token": "type",
+    },
+    {
+      "foreground": "8da101",
+      "token": "predefined",
+    },
+    {
+      "foreground": "8da101",
+      "token": "function",
+    },
+    {
+      "foreground": "f85552",
+      "token": "variable",
+    },
+    {
+      "foreground": "829181",
+      "token": "invalid",
+    },
+    {
+      "foreground": "8da101",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "8da101",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "f85552",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "5c6a72",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "3a94c5",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "35a77c",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
 exports[`buildMonacoTheme > should build a Monaco theme from the GitHub Dark palette 1`] = `
 {
   "base": "vs-dark",
@@ -1166,6 +1696,324 @@ exports[`buildMonacoTheme > should build a Monaco theme from the Gruvbox Light p
 }
 `;
 
+exports[`buildMonacoTheme > should build a Monaco theme from the Kanagawa Dragon palette 1`] = `
+{
+  "base": "vs-dark",
+  "colors": {
+    "editor.background": "#181616",
+    "editor.foreground": "#c5c9c5",
+    "editor.lineHighlightBackground": "#282727",
+    "editor.selectionBackground": "#223249",
+    "editorCursor.foreground": "#c5c9c5",
+    "editorIndentGuide.activeBackground": "#223249",
+    "editorIndentGuide.background": "#282727",
+    "editorLineNumber.activeForeground": "#c5c9c5",
+    "editorLineNumber.foreground": "#737c73",
+    "editorWhitespace.foreground": "#737c73",
+    "scrollbar.shadow": "#181616",
+    "scrollbarSlider.activeBackground": "#737c73",
+    "scrollbarSlider.background": "#223249",
+    "scrollbarSlider.hoverBackground": "#737c73",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "c5c9c5",
+      "token": "",
+    },
+    {
+      "foreground": "737c73",
+      "token": "comment",
+    },
+    {
+      "foreground": "8a9a7b",
+      "token": "string",
+    },
+    {
+      "foreground": "a292a3",
+      "token": "number",
+    },
+    {
+      "foreground": "a292a3",
+      "token": "constant",
+    },
+    {
+      "foreground": "8992a7",
+      "token": "keyword",
+    },
+    {
+      "foreground": "c5c9c5",
+      "token": "operator",
+    },
+    {
+      "foreground": "c5c9c5",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "c5c9c5",
+      "token": "identifier",
+    },
+    {
+      "foreground": "8ea4a2",
+      "token": "type",
+    },
+    {
+      "foreground": "8ba4b0",
+      "token": "predefined",
+    },
+    {
+      "foreground": "8ba4b0",
+      "token": "function",
+    },
+    {
+      "foreground": "c4746e",
+      "token": "variable",
+    },
+    {
+      "foreground": "b6927b",
+      "token": "invalid",
+    },
+    {
+      "foreground": "8a9a7b",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "8ba4b0",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "8992a7",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "c5c9c5",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "8ea4a2",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "949fb5",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
+exports[`buildMonacoTheme > should build a Monaco theme from the Kanagawa Lotus palette 1`] = `
+{
+  "base": "vs",
+  "colors": {
+    "editor.background": "#f2ecbc",
+    "editor.foreground": "#545464",
+    "editor.lineHighlightBackground": "#e7dba0",
+    "editor.selectionBackground": "#c9cbd1",
+    "editorCursor.foreground": "#545464",
+    "editorIndentGuide.activeBackground": "#c9cbd1",
+    "editorIndentGuide.background": "#e7dba0",
+    "editorLineNumber.activeForeground": "#545464",
+    "editorLineNumber.foreground": "#8a8980",
+    "editorWhitespace.foreground": "#8a8980",
+    "scrollbar.shadow": "#f2ecbc",
+    "scrollbarSlider.activeBackground": "#8a8980",
+    "scrollbarSlider.background": "#c9cbd1",
+    "scrollbarSlider.hoverBackground": "#8a8980",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "545464",
+      "token": "",
+    },
+    {
+      "foreground": "8a8980",
+      "token": "comment",
+    },
+    {
+      "foreground": "6f894e",
+      "token": "string",
+    },
+    {
+      "foreground": "b35b79",
+      "token": "number",
+    },
+    {
+      "foreground": "b35b79",
+      "token": "constant",
+    },
+    {
+      "foreground": "624c83",
+      "token": "keyword",
+    },
+    {
+      "foreground": "545464",
+      "token": "operator",
+    },
+    {
+      "foreground": "545464",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "545464",
+      "token": "identifier",
+    },
+    {
+      "foreground": "597b75",
+      "token": "type",
+    },
+    {
+      "foreground": "4d699b",
+      "token": "predefined",
+    },
+    {
+      "foreground": "4d699b",
+      "token": "function",
+    },
+    {
+      "foreground": "c84053",
+      "token": "variable",
+    },
+    {
+      "foreground": "cc6d00",
+      "token": "invalid",
+    },
+    {
+      "foreground": "6f894e",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "4d699b",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "624c83",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "545464",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "597b75",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "6693bf",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
+exports[`buildMonacoTheme > should build a Monaco theme from the Kanagawa Wave palette 1`] = `
+{
+  "base": "vs-dark",
+  "colors": {
+    "editor.background": "#1f1f28",
+    "editor.foreground": "#dcd7ba",
+    "editor.lineHighlightBackground": "#2a2a37",
+    "editor.selectionBackground": "#223249",
+    "editorCursor.foreground": "#dcd7ba",
+    "editorIndentGuide.activeBackground": "#223249",
+    "editorIndentGuide.background": "#2a2a37",
+    "editorLineNumber.activeForeground": "#dcd7ba",
+    "editorLineNumber.foreground": "#727169",
+    "editorWhitespace.foreground": "#727169",
+    "scrollbar.shadow": "#1f1f28",
+    "scrollbarSlider.activeBackground": "#727169",
+    "scrollbarSlider.background": "#223249",
+    "scrollbarSlider.hoverBackground": "#727169",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "dcd7ba",
+      "token": "",
+    },
+    {
+      "foreground": "727169",
+      "token": "comment",
+    },
+    {
+      "foreground": "98bb6c",
+      "token": "string",
+    },
+    {
+      "foreground": "d27e99",
+      "token": "number",
+    },
+    {
+      "foreground": "d27e99",
+      "token": "constant",
+    },
+    {
+      "foreground": "957fb8",
+      "token": "keyword",
+    },
+    {
+      "foreground": "dcd7ba",
+      "token": "operator",
+    },
+    {
+      "foreground": "dcd7ba",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "dcd7ba",
+      "token": "identifier",
+    },
+    {
+      "foreground": "7aa89f",
+      "token": "type",
+    },
+    {
+      "foreground": "7e9cd8",
+      "token": "predefined",
+    },
+    {
+      "foreground": "7e9cd8",
+      "token": "function",
+    },
+    {
+      "foreground": "e46876",
+      "token": "variable",
+    },
+    {
+      "foreground": "ffa066",
+      "token": "invalid",
+    },
+    {
+      "foreground": "98bb6c",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "7e9cd8",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "957fb8",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "dcd7ba",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "7aa89f",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "7fb4ca",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
 exports[`buildMonacoTheme > should build a Monaco theme from the Monokai palette 1`] = `
 {
   "base": "vs-dark",
@@ -1266,6 +2114,112 @@ exports[`buildMonacoTheme > should build a Monaco theme from the Monokai palette
     {
       "fontStyle": "italic",
       "foreground": "a1efe4",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
+exports[`buildMonacoTheme > should build a Monaco theme from the Night Owl Light palette 1`] = `
+{
+  "base": "vs",
+  "colors": {
+    "editor.background": "#fbfbfb",
+    "editor.foreground": "#403f53",
+    "editor.lineHighlightBackground": "#f0f0f0",
+    "editor.selectionBackground": "#e0e0e0",
+    "editorCursor.foreground": "#403f53",
+    "editorIndentGuide.activeBackground": "#e0e0e0",
+    "editorIndentGuide.background": "#f0f0f0",
+    "editorLineNumber.activeForeground": "#403f53",
+    "editorLineNumber.foreground": "#989fb1",
+    "editorWhitespace.foreground": "#989fb1",
+    "scrollbar.shadow": "#fbfbfb",
+    "scrollbarSlider.activeBackground": "#989fb1",
+    "scrollbarSlider.background": "#e0e0e0",
+    "scrollbarSlider.hoverBackground": "#989fb1",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "403f53",
+      "token": "",
+    },
+    {
+      "foreground": "989fb1",
+      "token": "comment",
+    },
+    {
+      "foreground": "c96765",
+      "token": "string",
+    },
+    {
+      "foreground": "aa0982",
+      "token": "number",
+    },
+    {
+      "foreground": "aa0982",
+      "token": "constant",
+    },
+    {
+      "foreground": "994cc3",
+      "token": "keyword",
+    },
+    {
+      "foreground": "403f53",
+      "token": "operator",
+    },
+    {
+      "foreground": "403f53",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "403f53",
+      "token": "identifier",
+    },
+    {
+      "foreground": "111111",
+      "token": "type",
+    },
+    {
+      "foreground": "4876d6",
+      "token": "predefined",
+    },
+    {
+      "foreground": "4876d6",
+      "token": "function",
+    },
+    {
+      "foreground": "ec5f67",
+      "token": "variable",
+    },
+    {
+      "foreground": "e64d49",
+      "token": "invalid",
+    },
+    {
+      "foreground": "c96765",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "4876d6",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "994cc3",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "403f53",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "111111",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "0c969b",
       "token": "alias.sql",
     },
   ],

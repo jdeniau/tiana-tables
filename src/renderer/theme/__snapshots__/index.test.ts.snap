@@ -30,6 +30,96 @@ exports[`style helpers: Active4D > supportForeground > Active4D 1`] = `"#a535ae"
 
 exports[`style helpers: Active4D > variableForeground > Active4D 1`] = `"#0053ff"`;
 
+exports[`style helpers: Ayu Dark > accent > Ayu Dark 1`] = `"#ffb454"`;
+
+exports[`style helpers: Ayu Dark > background > Ayu Dark 1`] = `"#0d1017"`;
+
+exports[`style helpers: Ayu Dark > backgroundAlt > Ayu Dark 1`] = `"#161a24"`;
+
+exports[`style helpers: Ayu Dark > classForeground > Ayu Dark 1`] = `"#59c2ff"`;
+
+exports[`style helpers: Ayu Dark > commentForeground > Ayu Dark 1`] = `"#5a6673"`;
+
+exports[`style helpers: Ayu Dark > constantForeground > Ayu Dark 1`] = `"#d2a6ff"`;
+
+exports[`style helpers: Ayu Dark > emphasisForeground > Ayu Dark 1`] = `"#f2f0e7"`;
+
+exports[`style helpers: Ayu Dark > foreground > Ayu Dark 1`] = `"#bfbdb6"`;
+
+exports[`style helpers: Ayu Dark > functionForeground > Ayu Dark 1`] = `"#ffb454"`;
+
+exports[`style helpers: Ayu Dark > keywordForeground > Ayu Dark 1`] = `"#ff8f40"`;
+
+exports[`style helpers: Ayu Dark > mutedForeground > Ayu Dark 1`] = `"#5a6378"`;
+
+exports[`style helpers: Ayu Dark > selection > Ayu Dark 1`] = `"#202229"`;
+
+exports[`style helpers: Ayu Dark > stringForeground > Ayu Dark 1`] = `"#aad94c"`;
+
+exports[`style helpers: Ayu Dark > supportForeground > Ayu Dark 1`] = `"#95e6cb"`;
+
+exports[`style helpers: Ayu Dark > variableForeground > Ayu Dark 1`] = `"#f07178"`;
+
+exports[`style helpers: Ayu Light > accent > Ayu Light 1`] = `"#eba400"`;
+
+exports[`style helpers: Ayu Light > background > Ayu Light 1`] = `"#f8f9fa"`;
+
+exports[`style helpers: Ayu Light > backgroundAlt > Ayu Light 1`] = `"#ebeef0"`;
+
+exports[`style helpers: Ayu Light > classForeground > Ayu Light 1`] = `"#22a4e6"`;
+
+exports[`style helpers: Ayu Light > commentForeground > Ayu Light 1`] = `"#adaeb1"`;
+
+exports[`style helpers: Ayu Light > constantForeground > Ayu Light 1`] = `"#a37acc"`;
+
+exports[`style helpers: Ayu Light > emphasisForeground > Ayu Light 1`] = `"#404447"`;
+
+exports[`style helpers: Ayu Light > foreground > Ayu Light 1`] = `"#5c6166"`;
+
+exports[`style helpers: Ayu Light > functionForeground > Ayu Light 1`] = `"#eba400"`;
+
+exports[`style helpers: Ayu Light > keywordForeground > Ayu Light 1`] = `"#fa8532"`;
+
+exports[`style helpers: Ayu Light > mutedForeground > Ayu Light 1`] = `"#828e9f"`;
+
+exports[`style helpers: Ayu Light > selection > Ayu Light 1`] = `"#d2d4d8"`;
+
+exports[`style helpers: Ayu Light > stringForeground > Ayu Light 1`] = `"#86b300"`;
+
+exports[`style helpers: Ayu Light > supportForeground > Ayu Light 1`] = `"#4cbf99"`;
+
+exports[`style helpers: Ayu Light > variableForeground > Ayu Light 1`] = `"#f07171"`;
+
+exports[`style helpers: Ayu Mirage > accent > Ayu Mirage 1`] = `"#ffcd66"`;
+
+exports[`style helpers: Ayu Mirage > background > Ayu Mirage 1`] = `"#1f2430"`;
+
+exports[`style helpers: Ayu Mirage > backgroundAlt > Ayu Mirage 1`] = `"#242936"`;
+
+exports[`style helpers: Ayu Mirage > classForeground > Ayu Mirage 1`] = `"#73d0ff"`;
+
+exports[`style helpers: Ayu Mirage > commentForeground > Ayu Mirage 1`] = `"#6e7c8f"`;
+
+exports[`style helpers: Ayu Mirage > constantForeground > Ayu Mirage 1`] = `"#dfbfff"`;
+
+exports[`style helpers: Ayu Mirage > emphasisForeground > Ayu Mirage 1`] = `"#f3f4f5"`;
+
+exports[`style helpers: Ayu Mirage > foreground > Ayu Mirage 1`] = `"#cccac2"`;
+
+exports[`style helpers: Ayu Mirage > functionForeground > Ayu Mirage 1`] = `"#ffcd66"`;
+
+exports[`style helpers: Ayu Mirage > keywordForeground > Ayu Mirage 1`] = `"#ffa659"`;
+
+exports[`style helpers: Ayu Mirage > mutedForeground > Ayu Mirage 1`] = `"#707a8c"`;
+
+exports[`style helpers: Ayu Mirage > selection > Ayu Mirage 1`] = `"#323844"`;
+
+exports[`style helpers: Ayu Mirage > stringForeground > Ayu Mirage 1`] = `"#d5ff80"`;
+
+exports[`style helpers: Ayu Mirage > supportForeground > Ayu Mirage 1`] = `"#95e6cb"`;
+
+exports[`style helpers: Ayu Mirage > variableForeground > Ayu Mirage 1`] = `"#f28779"`;
+
 exports[`style helpers: Catppuccin Frappé > accent > Catppuccin Frappé 1`] = `"#8caaee"`;
 
 exports[`style helpers: Catppuccin Frappé > background > Catppuccin Frappé 1`] = `"#303446"`;
@@ -210,6 +300,66 @@ exports[`style helpers: Eva > supportForeground > Eva 1`] = `"#4b8f77"`;
 
 exports[`style helpers: Eva > variableForeground > Eva 1`] = `"#c4676c"`;
 
+exports[`style helpers: Everforest Dark > accent > Everforest Dark 1`] = `"#a7c080"`;
+
+exports[`style helpers: Everforest Dark > background > Everforest Dark 1`] = `"#2d353b"`;
+
+exports[`style helpers: Everforest Dark > backgroundAlt > Everforest Dark 1`] = `"#343f44"`;
+
+exports[`style helpers: Everforest Dark > classForeground > Everforest Dark 1`] = `"#7fbbb3"`;
+
+exports[`style helpers: Everforest Dark > commentForeground > Everforest Dark 1`] = `"#859289"`;
+
+exports[`style helpers: Everforest Dark > constantForeground > Everforest Dark 1`] = `"#d699b6"`;
+
+exports[`style helpers: Everforest Dark > emphasisForeground > Everforest Dark 1`] = `"#fdf6e3"`;
+
+exports[`style helpers: Everforest Dark > foreground > Everforest Dark 1`] = `"#d3c6aa"`;
+
+exports[`style helpers: Everforest Dark > functionForeground > Everforest Dark 1`] = `"#a7c080"`;
+
+exports[`style helpers: Everforest Dark > keywordForeground > Everforest Dark 1`] = `"#e67e80"`;
+
+exports[`style helpers: Everforest Dark > mutedForeground > Everforest Dark 1`] = `"#9da9a0"`;
+
+exports[`style helpers: Everforest Dark > selection > Everforest Dark 1`] = `"#475258"`;
+
+exports[`style helpers: Everforest Dark > stringForeground > Everforest Dark 1`] = `"#a7c080"`;
+
+exports[`style helpers: Everforest Dark > supportForeground > Everforest Dark 1`] = `"#83c092"`;
+
+exports[`style helpers: Everforest Dark > variableForeground > Everforest Dark 1`] = `"#e67e80"`;
+
+exports[`style helpers: Everforest Light > accent > Everforest Light 1`] = `"#8da101"`;
+
+exports[`style helpers: Everforest Light > background > Everforest Light 1`] = `"#fdf6e3"`;
+
+exports[`style helpers: Everforest Light > backgroundAlt > Everforest Light 1`] = `"#f4f0d9"`;
+
+exports[`style helpers: Everforest Light > classForeground > Everforest Light 1`] = `"#3a94c5"`;
+
+exports[`style helpers: Everforest Light > commentForeground > Everforest Light 1`] = `"#939f91"`;
+
+exports[`style helpers: Everforest Light > constantForeground > Everforest Light 1`] = `"#df69ba"`;
+
+exports[`style helpers: Everforest Light > emphasisForeground > Everforest Light 1`] = `"#2d353b"`;
+
+exports[`style helpers: Everforest Light > foreground > Everforest Light 1`] = `"#5c6a72"`;
+
+exports[`style helpers: Everforest Light > functionForeground > Everforest Light 1`] = `"#8da101"`;
+
+exports[`style helpers: Everforest Light > keywordForeground > Everforest Light 1`] = `"#f85552"`;
+
+exports[`style helpers: Everforest Light > mutedForeground > Everforest Light 1`] = `"#829181"`;
+
+exports[`style helpers: Everforest Light > selection > Everforest Light 1`] = `"#e6e2cc"`;
+
+exports[`style helpers: Everforest Light > stringForeground > Everforest Light 1`] = `"#8da101"`;
+
+exports[`style helpers: Everforest Light > supportForeground > Everforest Light 1`] = `"#35a77c"`;
+
+exports[`style helpers: Everforest Light > variableForeground > Everforest Light 1`] = `"#f85552"`;
+
 exports[`style helpers: GitHub Dark > accent > GitHub Dark 1`] = `"#d2a8ff"`;
 
 exports[`style helpers: GitHub Dark > background > GitHub Dark 1`] = `"#0d1117"`;
@@ -330,6 +480,96 @@ exports[`style helpers: Gruvbox Light > supportForeground > Gruvbox Light 1`] = 
 
 exports[`style helpers: Gruvbox Light > variableForeground > Gruvbox Light 1`] = `"#9d0006"`;
 
+exports[`style helpers: Kanagawa Dragon > accent > Kanagawa Dragon 1`] = `"#8ba4b0"`;
+
+exports[`style helpers: Kanagawa Dragon > background > Kanagawa Dragon 1`] = `"#181616"`;
+
+exports[`style helpers: Kanagawa Dragon > backgroundAlt > Kanagawa Dragon 1`] = `"#282727"`;
+
+exports[`style helpers: Kanagawa Dragon > classForeground > Kanagawa Dragon 1`] = `"#8ea4a2"`;
+
+exports[`style helpers: Kanagawa Dragon > commentForeground > Kanagawa Dragon 1`] = `"#737c73"`;
+
+exports[`style helpers: Kanagawa Dragon > constantForeground > Kanagawa Dragon 1`] = `"#a292a3"`;
+
+exports[`style helpers: Kanagawa Dragon > emphasisForeground > Kanagawa Dragon 1`] = `"#c5c9c5"`;
+
+exports[`style helpers: Kanagawa Dragon > foreground > Kanagawa Dragon 1`] = `"#c5c9c5"`;
+
+exports[`style helpers: Kanagawa Dragon > functionForeground > Kanagawa Dragon 1`] = `"#8ba4b0"`;
+
+exports[`style helpers: Kanagawa Dragon > keywordForeground > Kanagawa Dragon 1`] = `"#8992a7"`;
+
+exports[`style helpers: Kanagawa Dragon > mutedForeground > Kanagawa Dragon 1`] = `"#7a8382"`;
+
+exports[`style helpers: Kanagawa Dragon > selection > Kanagawa Dragon 1`] = `"#223249"`;
+
+exports[`style helpers: Kanagawa Dragon > stringForeground > Kanagawa Dragon 1`] = `"#8a9a7b"`;
+
+exports[`style helpers: Kanagawa Dragon > supportForeground > Kanagawa Dragon 1`] = `"#949fb5"`;
+
+exports[`style helpers: Kanagawa Dragon > variableForeground > Kanagawa Dragon 1`] = `"#c4746e"`;
+
+exports[`style helpers: Kanagawa Lotus > accent > Kanagawa Lotus 1`] = `"#4d699b"`;
+
+exports[`style helpers: Kanagawa Lotus > background > Kanagawa Lotus 1`] = `"#f2ecbc"`;
+
+exports[`style helpers: Kanagawa Lotus > backgroundAlt > Kanagawa Lotus 1`] = `"#e7dba0"`;
+
+exports[`style helpers: Kanagawa Lotus > classForeground > Kanagawa Lotus 1`] = `"#597b75"`;
+
+exports[`style helpers: Kanagawa Lotus > commentForeground > Kanagawa Lotus 1`] = `"#8a8980"`;
+
+exports[`style helpers: Kanagawa Lotus > constantForeground > Kanagawa Lotus 1`] = `"#b35b79"`;
+
+exports[`style helpers: Kanagawa Lotus > emphasisForeground > Kanagawa Lotus 1`] = `"#545464"`;
+
+exports[`style helpers: Kanagawa Lotus > foreground > Kanagawa Lotus 1`] = `"#545464"`;
+
+exports[`style helpers: Kanagawa Lotus > functionForeground > Kanagawa Lotus 1`] = `"#4d699b"`;
+
+exports[`style helpers: Kanagawa Lotus > keywordForeground > Kanagawa Lotus 1`] = `"#624c83"`;
+
+exports[`style helpers: Kanagawa Lotus > mutedForeground > Kanagawa Lotus 1`] = `"#766b90"`;
+
+exports[`style helpers: Kanagawa Lotus > selection > Kanagawa Lotus 1`] = `"#c9cbd1"`;
+
+exports[`style helpers: Kanagawa Lotus > stringForeground > Kanagawa Lotus 1`] = `"#6f894e"`;
+
+exports[`style helpers: Kanagawa Lotus > supportForeground > Kanagawa Lotus 1`] = `"#6693bf"`;
+
+exports[`style helpers: Kanagawa Lotus > variableForeground > Kanagawa Lotus 1`] = `"#c84053"`;
+
+exports[`style helpers: Kanagawa Wave > accent > Kanagawa Wave 1`] = `"#7e9cd8"`;
+
+exports[`style helpers: Kanagawa Wave > background > Kanagawa Wave 1`] = `"#1f1f28"`;
+
+exports[`style helpers: Kanagawa Wave > backgroundAlt > Kanagawa Wave 1`] = `"#2a2a37"`;
+
+exports[`style helpers: Kanagawa Wave > classForeground > Kanagawa Wave 1`] = `"#7aa89f"`;
+
+exports[`style helpers: Kanagawa Wave > commentForeground > Kanagawa Wave 1`] = `"#727169"`;
+
+exports[`style helpers: Kanagawa Wave > constantForeground > Kanagawa Wave 1`] = `"#d27e99"`;
+
+exports[`style helpers: Kanagawa Wave > emphasisForeground > Kanagawa Wave 1`] = `"#dcd7ba"`;
+
+exports[`style helpers: Kanagawa Wave > foreground > Kanagawa Wave 1`] = `"#dcd7ba"`;
+
+exports[`style helpers: Kanagawa Wave > functionForeground > Kanagawa Wave 1`] = `"#7e9cd8"`;
+
+exports[`style helpers: Kanagawa Wave > keywordForeground > Kanagawa Wave 1`] = `"#957fb8"`;
+
+exports[`style helpers: Kanagawa Wave > mutedForeground > Kanagawa Wave 1`] = `"#938aa9"`;
+
+exports[`style helpers: Kanagawa Wave > selection > Kanagawa Wave 1`] = `"#223249"`;
+
+exports[`style helpers: Kanagawa Wave > stringForeground > Kanagawa Wave 1`] = `"#98bb6c"`;
+
+exports[`style helpers: Kanagawa Wave > supportForeground > Kanagawa Wave 1`] = `"#7fb4ca"`;
+
+exports[`style helpers: Kanagawa Wave > variableForeground > Kanagawa Wave 1`] = `"#e46876"`;
+
 exports[`style helpers: Monokai > accent > Monokai 1`] = `"#66d9ef"`;
 
 exports[`style helpers: Monokai > background > Monokai 1`] = `"#272822"`;
@@ -389,6 +629,36 @@ exports[`style helpers: Night Owl > stringForeground > Night Owl 1`] = `"#ecc48d
 exports[`style helpers: Night Owl > supportForeground > Night Owl 1`] = `"#7fdbca"`;
 
 exports[`style helpers: Night Owl > variableForeground > Night Owl 1`] = `"#addb67"`;
+
+exports[`style helpers: Night Owl Light > accent > Night Owl Light 1`] = `"#4876d6"`;
+
+exports[`style helpers: Night Owl Light > background > Night Owl Light 1`] = `"#fbfbfb"`;
+
+exports[`style helpers: Night Owl Light > backgroundAlt > Night Owl Light 1`] = `"#f0f0f0"`;
+
+exports[`style helpers: Night Owl Light > classForeground > Night Owl Light 1`] = `"#111111"`;
+
+exports[`style helpers: Night Owl Light > commentForeground > Night Owl Light 1`] = `"#989fb1"`;
+
+exports[`style helpers: Night Owl Light > constantForeground > Night Owl Light 1`] = `"#aa0982"`;
+
+exports[`style helpers: Night Owl Light > emphasisForeground > Night Owl Light 1`] = `"#111111"`;
+
+exports[`style helpers: Night Owl Light > foreground > Night Owl Light 1`] = `"#403f53"`;
+
+exports[`style helpers: Night Owl Light > functionForeground > Night Owl Light 1`] = `"#4876d6"`;
+
+exports[`style helpers: Night Owl Light > keywordForeground > Night Owl Light 1`] = `"#994cc3"`;
+
+exports[`style helpers: Night Owl Light > mutedForeground > Night Owl Light 1`] = `"#90a7b2"`;
+
+exports[`style helpers: Night Owl Light > selection > Night Owl Light 1`] = `"#e0e0e0"`;
+
+exports[`style helpers: Night Owl Light > stringForeground > Night Owl Light 1`] = `"#c96765"`;
+
+exports[`style helpers: Night Owl Light > supportForeground > Night Owl Light 1`] = `"#0c969b"`;
+
+exports[`style helpers: Night Owl Light > variableForeground > Night Owl Light 1`] = `"#ec5f67"`;
 
 exports[`style helpers: Nord > accent > Nord 1`] = `"#81a1c1"`;
 
