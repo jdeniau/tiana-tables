@@ -30,6 +30,36 @@ exports[`style helpers: Active4D > supportForeground > Active4D 1`] = `"#a535ae"
 
 exports[`style helpers: Active4D > variableForeground > Active4D 1`] = `"#0053ff"`;
 
+exports[`style helpers: Catppuccin Frappé > accent > Catppuccin Frappé 1`] = `"#8caaee"`;
+
+exports[`style helpers: Catppuccin Frappé > background > Catppuccin Frappé 1`] = `"#303446"`;
+
+exports[`style helpers: Catppuccin Frappé > backgroundAlt > Catppuccin Frappé 1`] = `"#292c3c"`;
+
+exports[`style helpers: Catppuccin Frappé > classForeground > Catppuccin Frappé 1`] = `"#e5c890"`;
+
+exports[`style helpers: Catppuccin Frappé > commentForeground > Catppuccin Frappé 1`] = `"#51576d"`;
+
+exports[`style helpers: Catppuccin Frappé > constantForeground > Catppuccin Frappé 1`] = `"#ef9f76"`;
+
+exports[`style helpers: Catppuccin Frappé > emphasisForeground > Catppuccin Frappé 1`] = `"#babbf1"`;
+
+exports[`style helpers: Catppuccin Frappé > foreground > Catppuccin Frappé 1`] = `"#c6d0f5"`;
+
+exports[`style helpers: Catppuccin Frappé > functionForeground > Catppuccin Frappé 1`] = `"#8caaee"`;
+
+exports[`style helpers: Catppuccin Frappé > keywordForeground > Catppuccin Frappé 1`] = `"#ca9ee6"`;
+
+exports[`style helpers: Catppuccin Frappé > mutedForeground > Catppuccin Frappé 1`] = `"#626880"`;
+
+exports[`style helpers: Catppuccin Frappé > selection > Catppuccin Frappé 1`] = `"#414559"`;
+
+exports[`style helpers: Catppuccin Frappé > stringForeground > Catppuccin Frappé 1`] = `"#a6d189"`;
+
+exports[`style helpers: Catppuccin Frappé > supportForeground > Catppuccin Frappé 1`] = `"#81c8be"`;
+
+exports[`style helpers: Catppuccin Frappé > variableForeground > Catppuccin Frappé 1`] = `"#e78284"`;
+
 exports[`style helpers: Catppuccin Latte > accent > Catppuccin Latte 1`] = `"#1e66f5"`;
 
 exports[`style helpers: Catppuccin Latte > background > Catppuccin Latte 1`] = `"#eff1f5"`;
@@ -59,6 +89,36 @@ exports[`style helpers: Catppuccin Latte > stringForeground > Catppuccin Latte 1
 exports[`style helpers: Catppuccin Latte > supportForeground > Catppuccin Latte 1`] = `"#179299"`;
 
 exports[`style helpers: Catppuccin Latte > variableForeground > Catppuccin Latte 1`] = `"#d20f39"`;
+
+exports[`style helpers: Catppuccin Macchiato > accent > Catppuccin Macchiato 1`] = `"#8aadf4"`;
+
+exports[`style helpers: Catppuccin Macchiato > background > Catppuccin Macchiato 1`] = `"#24273a"`;
+
+exports[`style helpers: Catppuccin Macchiato > backgroundAlt > Catppuccin Macchiato 1`] = `"#1e2030"`;
+
+exports[`style helpers: Catppuccin Macchiato > classForeground > Catppuccin Macchiato 1`] = `"#eed49f"`;
+
+exports[`style helpers: Catppuccin Macchiato > commentForeground > Catppuccin Macchiato 1`] = `"#494d64"`;
+
+exports[`style helpers: Catppuccin Macchiato > constantForeground > Catppuccin Macchiato 1`] = `"#f5a97f"`;
+
+exports[`style helpers: Catppuccin Macchiato > emphasisForeground > Catppuccin Macchiato 1`] = `"#b7bdf8"`;
+
+exports[`style helpers: Catppuccin Macchiato > foreground > Catppuccin Macchiato 1`] = `"#cad3f5"`;
+
+exports[`style helpers: Catppuccin Macchiato > functionForeground > Catppuccin Macchiato 1`] = `"#8aadf4"`;
+
+exports[`style helpers: Catppuccin Macchiato > keywordForeground > Catppuccin Macchiato 1`] = `"#c6a0f6"`;
+
+exports[`style helpers: Catppuccin Macchiato > mutedForeground > Catppuccin Macchiato 1`] = `"#5b6078"`;
+
+exports[`style helpers: Catppuccin Macchiato > selection > Catppuccin Macchiato 1`] = `"#363a4f"`;
+
+exports[`style helpers: Catppuccin Macchiato > stringForeground > Catppuccin Macchiato 1`] = `"#a6da95"`;
+
+exports[`style helpers: Catppuccin Macchiato > supportForeground > Catppuccin Macchiato 1`] = `"#8bd5ca"`;
+
+exports[`style helpers: Catppuccin Macchiato > variableForeground > Catppuccin Macchiato 1`] = `"#ed8796"`;
 
 exports[`style helpers: Catppuccin Mocha > accent > Catppuccin Mocha 1`] = `"#89b4fa"`;
 
@@ -510,6 +570,36 @@ exports[`style helpers: Rosé Pine Dawn > supportForeground > Rosé Pine Dawn 1`
 
 exports[`style helpers: Rosé Pine Dawn > variableForeground > Rosé Pine Dawn 1`] = `"#b4637a"`;
 
+exports[`style helpers: Rosé Pine Moon > accent > Rosé Pine Moon 1`] = `"#c4a7e7"`;
+
+exports[`style helpers: Rosé Pine Moon > background > Rosé Pine Moon 1`] = `"#232136"`;
+
+exports[`style helpers: Rosé Pine Moon > backgroundAlt > Rosé Pine Moon 1`] = `"#2a273f"`;
+
+exports[`style helpers: Rosé Pine Moon > classForeground > Rosé Pine Moon 1`] = `"#ea9a97"`;
+
+exports[`style helpers: Rosé Pine Moon > commentForeground > Rosé Pine Moon 1`] = `"#6e6a86"`;
+
+exports[`style helpers: Rosé Pine Moon > constantForeground > Rosé Pine Moon 1`] = `"#f6c177"`;
+
+exports[`style helpers: Rosé Pine Moon > emphasisForeground > Rosé Pine Moon 1`] = `"#56526e"`;
+
+exports[`style helpers: Rosé Pine Moon > foreground > Rosé Pine Moon 1`] = `"#e0def4"`;
+
+exports[`style helpers: Rosé Pine Moon > functionForeground > Rosé Pine Moon 1`] = `"#c4a7e7"`;
+
+exports[`style helpers: Rosé Pine Moon > keywordForeground > Rosé Pine Moon 1`] = `"#f6c177"`;
+
+exports[`style helpers: Rosé Pine Moon > mutedForeground > Rosé Pine Moon 1`] = `"#908caa"`;
+
+exports[`style helpers: Rosé Pine Moon > selection > Rosé Pine Moon 1`] = `"#393552"`;
+
+exports[`style helpers: Rosé Pine Moon > stringForeground > Rosé Pine Moon 1`] = `"#3e8fb0"`;
+
+exports[`style helpers: Rosé Pine Moon > supportForeground > Rosé Pine Moon 1`] = `"#9ccfd8"`;
+
+exports[`style helpers: Rosé Pine Moon > variableForeground > Rosé Pine Moon 1`] = `"#eb6f92"`;
+
 exports[`style helpers: Solarized Dark > accent > Solarized Dark 1`] = `"#268bd2"`;
 
 exports[`style helpers: Solarized Dark > background > Solarized Dark 1`] = `"#002b36"`;
@@ -689,6 +779,36 @@ exports[`style helpers: Tokyo Night Light > stringForeground > Tokyo Night Light
 exports[`style helpers: Tokyo Night Light > supportForeground > Tokyo Night Light 1`] = `"#3e6968"`;
 
 exports[`style helpers: Tokyo Night Light > variableForeground > Tokyo Night Light 1`] = `"#343b58"`;
+
+exports[`style helpers: Tokyo Night Storm > accent > Tokyo Night Storm 1`] = `"#2ac3de"`;
+
+exports[`style helpers: Tokyo Night Storm > background > Tokyo Night Storm 1`] = `"#24283b"`;
+
+exports[`style helpers: Tokyo Night Storm > backgroundAlt > Tokyo Night Storm 1`] = `"#16161e"`;
+
+exports[`style helpers: Tokyo Night Storm > classForeground > Tokyo Night Storm 1`] = `"#0db9d7"`;
+
+exports[`style helpers: Tokyo Night Storm > commentForeground > Tokyo Night Storm 1`] = `"#444b6a"`;
+
+exports[`style helpers: Tokyo Night Storm > constantForeground > Tokyo Night Storm 1`] = `"#a9b1d6"`;
+
+exports[`style helpers: Tokyo Night Storm > emphasisForeground > Tokyo Night Storm 1`] = `"#d5d6db"`;
+
+exports[`style helpers: Tokyo Night Storm > foreground > Tokyo Night Storm 1`] = `"#a9b1d6"`;
+
+exports[`style helpers: Tokyo Night Storm > functionForeground > Tokyo Night Storm 1`] = `"#2ac3de"`;
+
+exports[`style helpers: Tokyo Night Storm > keywordForeground > Tokyo Night Storm 1`] = `"#bb9af7"`;
+
+exports[`style helpers: Tokyo Night Storm > mutedForeground > Tokyo Night Storm 1`] = `"#787c99"`;
+
+exports[`style helpers: Tokyo Night Storm > selection > Tokyo Night Storm 1`] = `"#343a52"`;
+
+exports[`style helpers: Tokyo Night Storm > stringForeground > Tokyo Night Storm 1`] = `"#9ece6a"`;
+
+exports[`style helpers: Tokyo Night Storm > supportForeground > Tokyo Night Storm 1`] = `"#b4f9f8"`;
+
+exports[`style helpers: Tokyo Night Storm > variableForeground > Tokyo Night Storm 1`] = `"#c0caf5"`;
 
 exports[`style helpers: Unikitty Light > accent > Unikitty Light 1`] = `"#775dff"`;
 

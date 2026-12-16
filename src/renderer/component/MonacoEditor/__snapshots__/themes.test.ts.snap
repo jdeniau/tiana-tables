@@ -106,6 +106,112 @@ exports[`buildMonacoTheme > should build a Monaco theme from the Active4D palett
 }
 `;
 
+exports[`buildMonacoTheme > should build a Monaco theme from the Catppuccin Frappé palette 1`] = `
+{
+  "base": "vs-dark",
+  "colors": {
+    "editor.background": "#303446",
+    "editor.foreground": "#c6d0f5",
+    "editor.lineHighlightBackground": "#292c3c",
+    "editor.selectionBackground": "#414559",
+    "editorCursor.foreground": "#c6d0f5",
+    "editorIndentGuide.activeBackground": "#414559",
+    "editorIndentGuide.background": "#292c3c",
+    "editorLineNumber.activeForeground": "#c6d0f5",
+    "editorLineNumber.foreground": "#51576d",
+    "editorWhitespace.foreground": "#51576d",
+    "scrollbar.shadow": "#303446",
+    "scrollbarSlider.activeBackground": "#51576d",
+    "scrollbarSlider.background": "#414559",
+    "scrollbarSlider.hoverBackground": "#51576d",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "c6d0f5",
+      "token": "",
+    },
+    {
+      "foreground": "51576d",
+      "token": "comment",
+    },
+    {
+      "foreground": "a6d189",
+      "token": "string",
+    },
+    {
+      "foreground": "ef9f76",
+      "token": "number",
+    },
+    {
+      "foreground": "ef9f76",
+      "token": "constant",
+    },
+    {
+      "foreground": "ca9ee6",
+      "token": "keyword",
+    },
+    {
+      "foreground": "c6d0f5",
+      "token": "operator",
+    },
+    {
+      "foreground": "c6d0f5",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "c6d0f5",
+      "token": "identifier",
+    },
+    {
+      "foreground": "e5c890",
+      "token": "type",
+    },
+    {
+      "foreground": "8caaee",
+      "token": "predefined",
+    },
+    {
+      "foreground": "8caaee",
+      "token": "function",
+    },
+    {
+      "foreground": "e78284",
+      "token": "variable",
+    },
+    {
+      "foreground": "eebebe",
+      "token": "invalid",
+    },
+    {
+      "foreground": "a6d189",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "8caaee",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "ca9ee6",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "c6d0f5",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "e5c890",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "81c8be",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
 exports[`buildMonacoTheme > should build a Monaco theme from the Catppuccin Latte palette 1`] = `
 {
   "base": "vs",
@@ -206,6 +312,112 @@ exports[`buildMonacoTheme > should build a Monaco theme from the Catppuccin Latt
     {
       "fontStyle": "italic",
       "foreground": "179299",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
+exports[`buildMonacoTheme > should build a Monaco theme from the Catppuccin Macchiato palette 1`] = `
+{
+  "base": "vs-dark",
+  "colors": {
+    "editor.background": "#24273a",
+    "editor.foreground": "#cad3f5",
+    "editor.lineHighlightBackground": "#1e2030",
+    "editor.selectionBackground": "#363a4f",
+    "editorCursor.foreground": "#cad3f5",
+    "editorIndentGuide.activeBackground": "#363a4f",
+    "editorIndentGuide.background": "#1e2030",
+    "editorLineNumber.activeForeground": "#cad3f5",
+    "editorLineNumber.foreground": "#494d64",
+    "editorWhitespace.foreground": "#494d64",
+    "scrollbar.shadow": "#24273a",
+    "scrollbarSlider.activeBackground": "#494d64",
+    "scrollbarSlider.background": "#363a4f",
+    "scrollbarSlider.hoverBackground": "#494d64",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "cad3f5",
+      "token": "",
+    },
+    {
+      "foreground": "494d64",
+      "token": "comment",
+    },
+    {
+      "foreground": "a6da95",
+      "token": "string",
+    },
+    {
+      "foreground": "f5a97f",
+      "token": "number",
+    },
+    {
+      "foreground": "f5a97f",
+      "token": "constant",
+    },
+    {
+      "foreground": "c6a0f6",
+      "token": "keyword",
+    },
+    {
+      "foreground": "cad3f5",
+      "token": "operator",
+    },
+    {
+      "foreground": "cad3f5",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "cad3f5",
+      "token": "identifier",
+    },
+    {
+      "foreground": "eed49f",
+      "token": "type",
+    },
+    {
+      "foreground": "8aadf4",
+      "token": "predefined",
+    },
+    {
+      "foreground": "8aadf4",
+      "token": "function",
+    },
+    {
+      "foreground": "ed8796",
+      "token": "variable",
+    },
+    {
+      "foreground": "f0c6c6",
+      "token": "invalid",
+    },
+    {
+      "foreground": "a6da95",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "8aadf4",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "c6a0f6",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "cad3f5",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "eed49f",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "8bd5ca",
       "token": "alias.sql",
     },
   ],
@@ -1696,6 +1908,112 @@ exports[`buildMonacoTheme > should build a Monaco theme from the Rosé Pine Dawn
 }
 `;
 
+exports[`buildMonacoTheme > should build a Monaco theme from the Rosé Pine Moon palette 1`] = `
+{
+  "base": "vs-dark",
+  "colors": {
+    "editor.background": "#232136",
+    "editor.foreground": "#e0def4",
+    "editor.lineHighlightBackground": "#2a273f",
+    "editor.selectionBackground": "#393552",
+    "editorCursor.foreground": "#e0def4",
+    "editorIndentGuide.activeBackground": "#393552",
+    "editorIndentGuide.background": "#2a273f",
+    "editorLineNumber.activeForeground": "#e0def4",
+    "editorLineNumber.foreground": "#6e6a86",
+    "editorWhitespace.foreground": "#6e6a86",
+    "scrollbar.shadow": "#232136",
+    "scrollbarSlider.activeBackground": "#6e6a86",
+    "scrollbarSlider.background": "#393552",
+    "scrollbarSlider.hoverBackground": "#6e6a86",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "e0def4",
+      "token": "",
+    },
+    {
+      "foreground": "6e6a86",
+      "token": "comment",
+    },
+    {
+      "foreground": "3e8fb0",
+      "token": "string",
+    },
+    {
+      "foreground": "f6c177",
+      "token": "number",
+    },
+    {
+      "foreground": "f6c177",
+      "token": "constant",
+    },
+    {
+      "foreground": "f6c177",
+      "token": "keyword",
+    },
+    {
+      "foreground": "e0def4",
+      "token": "operator",
+    },
+    {
+      "foreground": "e0def4",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "e0def4",
+      "token": "identifier",
+    },
+    {
+      "foreground": "ea9a97",
+      "token": "type",
+    },
+    {
+      "foreground": "c4a7e7",
+      "token": "predefined",
+    },
+    {
+      "foreground": "c4a7e7",
+      "token": "function",
+    },
+    {
+      "foreground": "eb6f92",
+      "token": "variable",
+    },
+    {
+      "foreground": "56526e",
+      "token": "invalid",
+    },
+    {
+      "foreground": "3e8fb0",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "c4a7e7",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "f6c177",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "e0def4",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "ea9a97",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "9ccfd8",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
 exports[`buildMonacoTheme > should build a Monaco theme from the Rosé Pine palette 1`] = `
 {
   "base": "vs-dark",
@@ -2432,6 +2750,112 @@ exports[`buildMonacoTheme > should build a Monaco theme from the Tokyo Night Lig
     {
       "fontStyle": "italic",
       "foreground": "3e6968",
+      "token": "alias.sql",
+    },
+  ],
+}
+`;
+
+exports[`buildMonacoTheme > should build a Monaco theme from the Tokyo Night Storm palette 1`] = `
+{
+  "base": "vs-dark",
+  "colors": {
+    "editor.background": "#24283b",
+    "editor.foreground": "#a9b1d6",
+    "editor.lineHighlightBackground": "#16161e",
+    "editor.selectionBackground": "#343a52",
+    "editorCursor.foreground": "#a9b1d6",
+    "editorIndentGuide.activeBackground": "#343a52",
+    "editorIndentGuide.background": "#16161e",
+    "editorLineNumber.activeForeground": "#a9b1d6",
+    "editorLineNumber.foreground": "#444b6a",
+    "editorWhitespace.foreground": "#444b6a",
+    "scrollbar.shadow": "#24283b",
+    "scrollbarSlider.activeBackground": "#444b6a",
+    "scrollbarSlider.background": "#343a52",
+    "scrollbarSlider.hoverBackground": "#444b6a",
+  },
+  "inherit": true,
+  "rules": [
+    {
+      "foreground": "a9b1d6",
+      "token": "",
+    },
+    {
+      "foreground": "444b6a",
+      "token": "comment",
+    },
+    {
+      "foreground": "9ece6a",
+      "token": "string",
+    },
+    {
+      "foreground": "a9b1d6",
+      "token": "number",
+    },
+    {
+      "foreground": "a9b1d6",
+      "token": "constant",
+    },
+    {
+      "foreground": "bb9af7",
+      "token": "keyword",
+    },
+    {
+      "foreground": "a9b1d6",
+      "token": "operator",
+    },
+    {
+      "foreground": "a9b1d6",
+      "token": "delimiter",
+    },
+    {
+      "foreground": "a9b1d6",
+      "token": "identifier",
+    },
+    {
+      "foreground": "0db9d7",
+      "token": "type",
+    },
+    {
+      "foreground": "2ac3de",
+      "token": "predefined",
+    },
+    {
+      "foreground": "2ac3de",
+      "token": "function",
+    },
+    {
+      "foreground": "c0caf5",
+      "token": "variable",
+    },
+    {
+      "foreground": "f7768e",
+      "token": "invalid",
+    },
+    {
+      "foreground": "9ece6a",
+      "token": "string.sql",
+    },
+    {
+      "foreground": "2ac3de",
+      "token": "predefined.sql",
+    },
+    {
+      "foreground": "bb9af7",
+      "token": "operator.keyword.sql",
+    },
+    {
+      "foreground": "a9b1d6",
+      "token": "identifier.sql",
+    },
+    {
+      "foreground": "0db9d7",
+      "token": "table.sql",
+    },
+    {
+      "fontStyle": "italic",
+      "foreground": "b4f9f8",
       "token": "alias.sql",
     },
   ],

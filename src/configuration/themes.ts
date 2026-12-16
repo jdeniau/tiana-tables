@@ -1,5 +1,7 @@
 import { active4d } from './palettes/active4d';
+import { catppuccinFrappe } from './palettes/catppuccinFrappe';
 import { catppuccinLatte } from './palettes/catppuccinLatte';
+import { catppuccinMacchiato } from './palettes/catppuccinMacchiato';
 import { catppuccinMocha } from './palettes/catppuccinMocha';
 import { dracula } from './palettes/dracula';
 import { eva } from './palettes/eva';
@@ -15,12 +17,14 @@ import { onedark } from './palettes/onedark';
 import { outrunDark } from './palettes/outrunDark';
 import { rosePine } from './palettes/rosePine';
 import { rosePineDawn } from './palettes/rosePineDawn';
+import { rosePineMoon } from './palettes/rosePineMoon';
 import { solarizedDark } from './palettes/solarizedDark';
 import { solarizedLight } from './palettes/solarizedLight';
 import { synthMidnight } from './palettes/synthMidnight';
 import { synthwave84 } from './palettes/synthwave84';
 import { tokyoNightDark } from './palettes/tokyoNightDark';
 import { tokyoNightLight } from './palettes/tokyoNightLight';
+import { tokyoNightStorm } from './palettes/tokyoNightStorm';
 import { AppTheme } from './palettes/types';
 import { unikittyLight } from './palettes/unikittyLight';
 import { visualStudio } from './palettes/visualStudio';
@@ -31,7 +35,9 @@ const THEME_LIST_AS_ARRAY: Array<AppTheme> = [
   // the default theme comes first
   dracula,
   active4d,
+  catppuccinFrappe,
   catppuccinLatte,
+  catppuccinMacchiato,
   catppuccinMocha,
   eva,
   github,
@@ -46,12 +52,14 @@ const THEME_LIST_AS_ARRAY: Array<AppTheme> = [
   outrunDark,
   rosePine,
   rosePineDawn,
+  rosePineMoon,
   solarizedDark,
   solarizedLight,
   synthMidnight,
   synthwave84,
   tokyoNightDark,
   tokyoNightLight,
+  tokyoNightStorm,
   unikittyLight,
   visualStudio,
 ];
