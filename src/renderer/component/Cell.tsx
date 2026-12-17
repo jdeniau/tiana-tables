@@ -13,6 +13,7 @@ import {
 } from '../theme';
 import { formatDateText } from '../utils/dateFormatter';
 import { isNullish } from '../utils/isNullish';
+import { colorSwatchStyle, hexColorOf } from './colorSwatch';
 import toHexLiteral from './hexLiteral';
 
 interface TableCellFactoryProps {
@@ -86,6 +87,7 @@ function CellShell({
       title={title}
       data-offset={offset}
       data-label={label}
+      data-color={hexColorOf(children)}
     >
       {children}
     </div>
@@ -112,6 +114,7 @@ const BaseCell = styled(CellShell)`
 
   /* an attribute rather than a span: one more element per cell costs on every scroll tick */
   ${foreignKeyLabelStyle}
+  ${colorSwatchStyle}
 `;
 
 interface CellProps<T> {

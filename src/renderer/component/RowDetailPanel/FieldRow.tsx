@@ -16,6 +16,7 @@ import {
 } from '../../theme';
 import { isNullish } from '../../utils/isNullish';
 import { foreignKeyLabelStyle } from '../Cell';
+import { colorSwatchStyle, hexColorOf } from '../colorSwatch';
 import type { RowDetailField } from './rowDetailFields';
 
 /** past this many characters, or lines, a value opens folded */
@@ -71,6 +72,7 @@ export function FieldRow({
           data-tone={toneOf(field.kind, value)}
           data-clamped={(isLong && !expanded) || undefined}
           data-label={label}
+          data-color={hexColorOf(value)}
         >
           {isNull ? t('cell.detail.nullPlaceholder') : text}
         </Value>
@@ -170,6 +172,7 @@ const Value = styled.span`
   }
 
   ${foreignKeyLabelStyle}
+  ${colorSwatchStyle}
 `;
 
 export const TextButton = styled.button`

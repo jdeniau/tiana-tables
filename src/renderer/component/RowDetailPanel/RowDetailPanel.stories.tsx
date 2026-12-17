@@ -301,6 +301,35 @@ export const WithForeignKeyLabels: Story = {
   },
 };
 
+const CATEGORIES: Array<ResultRow> = [
+  { id: 1, nom: 'Actualité', couleur: '#b45f4d' },
+  { id: 2, nom: 'Culture', couleur: '#8a5fa8' },
+];
+
+const CATEGORIE_FIELDS: Array<ResultField> = [
+  tableField('shop', 'categorie', 'id', FieldKind.Number),
+  tableField('shop', 'categorie', 'nom', FieldKind.String),
+  tableField('shop', 'categorie', 'couleur', FieldKind.String),
+];
+
+/** A colour has its swatch in the panel, as in the grid. */
+export const WithColor: Story = {
+  args: { rows: CATEGORIES, fields: CATEGORIE_FIELDS, primaryKeys: ['id'] },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(eyes(canvasElement)[1]);
+
+    await waitFor(() => expect(panel(canvasElement)).not.toBeNull());
+    const aside = within(panel(canvasElement) as HTMLElement);
+
+    expect(
+      getComputedStyle(aside.getByText('#8a5fa8'), '::before').backgroundColor
+    ).toBe('rgb(138, 95, 168)');
+    expect(
+      getComputedStyle(aside.getByText('Culture'), '::before').content
+    ).toBe('none');
+  },
+};
+
 /** A double click on a field opens its detail, as on its cell, and a secondary click its menu, which acts on the field and its row alone. */
 export const EditAndMenuOfAField: Story = {
   args: { rows: ROWS, fields: FIELDS, primaryKeys: ['id'] },
