@@ -27,7 +27,8 @@ const CONTINUATION = new HistoryContinuation({
 function ghostTextAt(
   sqlWithCaret: string,
   queryPrefix?: string,
-  continuations = [CONTINUATION]
+  continuations = [CONTINUATION],
+  starters: ReadonlyArray<string> = []
 ): Array<string> {
   const caret = sqlWithCaret.indexOf('|');
   const before = sqlWithCaret.slice(0, caret);
@@ -41,7 +42,8 @@ function ghostTextAt(
   try {
     const result = buildGhostTextProvider(
       DatabaseEngine.MySQL,
-      continuations
+      continuations,
+      starters
     ).provideInlineCompletions(
       model,
       new Position(before.split('\n').length, caret - before.lastIndexOf('\n')),
@@ -90,5 +92,48 @@ describe('the ghost text', () => {
     expect(
       ghostTextAt('DELETE FROM lecture|', undefined, [recent, CONTINUATION])
     ).toEqual(['\nWHERE id = ?']);
+  });
+
+  describe('from the starting queries', () => {
+    const starters = [
+      'SELECT l.id, l.lu\nFROM lecture l',
+      'SELECT *\nFROM lecture l',
+    ];
+
+    function startedAt(sqlWithCaret: string, queryPrefix?: string) {
+      return ghostTextAt(sqlWithCaret, queryPrefix, [CONTINUATION], starters);
+    }
+
+    it('proposes them on a blank line out of any statement', () => {
+      expect(startedAt('|')).toEqual(starters);
+      expect(startedAt('SELECT 1;\n\n|')).toEqual(starters);
+      expect(startedAt('|\nSELECT 1;')).toEqual(starters);
+    });
+
+    it('proposes none on a line holding a statement, or its end', () => {
+      expect(startedAt('SELECT 1; |')).toEqual([]);
+      expect(startedAt('SELECT 1\n|')).toEqual([]);
+      expect(startedAt('|SELECT 1')).toEqual([]);
+      expect(startedAt('SEL|\nFROM lecture')).toEqual([]);
+    });
+
+    it('completes those the statement begins, before what the history ran', () => {
+      expect(startedAt('SELECT 1;\nSEL|')).toEqual([
+        'ECT l.id, l.lu\nFROM lecture l',
+        'ECT *\nFROM lecture l',
+        'ECT *',
+      ]);
+      expect(startedAt('SELECT * |')).toEqual([
+        'FROM lecture l',
+        'FROM lecture',
+      ]);
+      expect(startedAt('DELETE FROM lecture|')).toEqual(['\nWHERE id = ?']);
+    });
+
+    it('proposes none in the table filter', () => {
+      expect(startedAt('|', 'SELECT * FROM `lecture` WHERE ')).toEqual([
+        '`lecture`.lu = 1',
+      ]);
+    });
   });
 });

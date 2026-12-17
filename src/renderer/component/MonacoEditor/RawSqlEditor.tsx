@@ -25,7 +25,7 @@ import useCurrentStatementHighlight, {
   CURRENT_STATEMENT_BAR_CLASS,
   CURRENT_STATEMENT_CLASS,
 } from './useCurrentStatementHighlight';
-import useGhostText from './useGhostText';
+import useGhostText, { showGhostText } from './useGhostText';
 import useMonaco, { MONACO_THEME } from './useMonaco';
 import useSemanticTokens from './useSemanticTokens';
 
@@ -137,6 +137,8 @@ type Props = {
    * columns coming from nowhere. Must stay on a single line.
    */
   queryPrefix?: string;
+  /** the table the ghost text starts a query on, `null` for a query on no table: none when `undefined` */
+  startingTable?: string | null;
   style?: CSSProperties;
   monacoOptions?: monaco.editor.IStandaloneEditorConstructionOptions;
 };
@@ -150,6 +152,7 @@ export function RawSqlEditor({
   onCaretStatementChange,
   onSubmit,
   queryPrefix,
+  startingTable,
   ref,
   style,
   monacoOptions,
@@ -166,7 +169,7 @@ export function RawSqlEditor({
   const theme = useTheme();
 
   useCompletion();
-  useGhostText();
+  useGhostText(startingTable);
   useSemanticTokens();
 
   useImperativeHandle(
@@ -212,6 +215,11 @@ export function RawSqlEditor({
         // before Monaco asks for the first semantic tokens: the provider has
         // no `onDidChange`, they are only recomputed on a content change
         setQueryPrefix(model, queryPrefix);
+      }
+
+      // a blank editor holds no change of content to show the starting queries on
+      if (startingTable !== undefined) {
+        createdEditor.onDidFocusEditorText(() => showGhostText(createdEditor));
       }
 
       if (autoFocus && model) {

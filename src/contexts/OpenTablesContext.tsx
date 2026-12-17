@@ -1,5 +1,5 @@
 import { ReactNode, createContext, use, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useMatch, useNavigate, useParams } from 'react-router-dom';
 import {
   TableTab,
   buildTableTabs,
@@ -14,6 +14,9 @@ type OpenTablesContextProps = {
   memoriseTable(tableName: string): void;
 
   closeTable(tableName: string): void;
+
+  /** the table the SQL page was reached from: that of the last other page of the database, `undefined` when it showed none */
+  sqlOriginTable: string | undefined;
 };
 
 const OpenTablesContext = createContext<OpenTablesContextProps | null>(null);
@@ -47,6 +50,13 @@ export function OpenTablesContextProvider({
   );
 
   const [routeTable, setRouteTable] = useState(tableName);
+  const onSqlPage =
+    useMatch('/connections/:connectionSlug/:databaseName/sql') !== null;
+  const [sqlOriginTable, setSqlOriginTable] = useState(tableName);
+
+  if (!onSqlPage && sqlOriginTable !== tableName) {
+    setSqlOriginTable(tableName);
+  }
 
   // The route is the one thing every way of opening a table goes through, the back button included.
   // It follows a change of route and nothing else: on a change of `openTables` it would hand the tab we just closed straight back.
@@ -104,6 +114,7 @@ export function OpenTablesContextProvider({
     tabs: buildTableTabs(openTables, previewTable),
     memoriseTable,
     closeTable,
+    sqlOriginTable,
   };
 
   return <OpenTablesContext value={value}>{children}</OpenTablesContext>;
