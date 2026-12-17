@@ -1,7 +1,7 @@
 // The README screenshots, from the Electron app in dev mode against the dev MariaDB (`docker compose up -d --wait`).
 // A throwaway profile gets a "Le Fil (dev)" connection, then every shot is driven through the devtools protocol.
 //
-//   node docs/screenshots/shots.mjs
+//   yarn screenshots
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -93,19 +93,29 @@ if ((await isListening(PAGE_PORT)) || (await isListening(MAIN_PORT))) {
 }
 
 const profile = mkdtempSync(join(tmpdir(), 'tiana-shots-'));
-// electron-forge quits as soon as its stdin closes, hence the pipe kept open
-const app = spawn(
+// a virtual screen: no window shows up, and the real mouse and keyboard cannot reach the app
+const virtualScreen = process.platform === 'linux';
+const [command, ...args] = [
+  ...(virtualScreen
+    ? ['xvfb-run', '--auto-servernum', '--server-args=-screen 0 1920x1200x24']
+    : []),
   'yarn',
-  [
-    'electron-forge',
-    'start',
-    '--inspect-electron',
-    '--',
-    `--user-data-dir=${profile}`,
-    `--remote-debugging-port=${PAGE_PORT}`,
-  ],
-  { cwd: ROOT, stdio: ['pipe', 'ignore', 'inherit'], detached: true }
-);
+  'electron-forge',
+  'start',
+  '--inspect-electron',
+  '--',
+  `--user-data-dir=${profile}`,
+  `--remote-debugging-port=${PAGE_PORT}`,
+  ...(virtualScreen ? ['--ozone-platform=x11'] : []),
+];
+// electron-forge quits as soon as its stdin closes, hence the pipe kept open
+const app = spawn(command, args, {
+  cwd: ROOT,
+  // killed, xvfb-run leaves its temporary directory behind: it goes with the profile
+  env: { ...process.env, TMPDIR: profile },
+  stdio: ['pipe', 'ignore', 'inherit'],
+  detached: true,
+});
 
 let page;
 
@@ -203,9 +213,26 @@ try {
     );
   };
 
+  // forced until the next reload, as `Page.captureScreenshot` can move a pointer's hover to another row
+  const forceHover = async (selector) => {
+    await send('DOM.enable');
+    await send('CSS.enable');
+    const { root } = await send('DOM.getDocument');
+    const { nodeId } = await send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector,
+    });
+    await send('CSS.forcePseudoState', {
+      nodeId,
+      forcedPseudoClasses: ['hover'],
+    });
+  };
+
   // `getClip` runs once the marks are hidden: the path bar shifts everything below it
   const capture = async (file, getClip) => {
     await hideDevMarks();
+    // the window's corner: the virtual screen starts its pointer in the middle, over the grid or the chart
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
     await sleep(300);
     const clip = await getClip?.();
     const { data } = await send('Page.captureScreenshot', {
@@ -277,7 +304,7 @@ try {
   const widths = {
     id: 56,
     titre: 160,
-    statut: 95,
+    statut: 96,
     auteur_id: 128,
     vues: 65,
     note_moyenne: 125,
@@ -301,8 +328,9 @@ try {
     await waitFor(`the ${TABLE} grid`, gridReady);
   };
 
-  // hero: the whole window
+  // hero: the whole window, as if the mouse were on the fourth row
   await showTable('Dracula');
+  await forceHover('.tg-row:nth-child(4)');
   await capture('hero.png');
 
   // themes: the top-left corner of the same window in nine themes, a checkerboard of five dark and four light

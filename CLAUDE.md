@@ -84,6 +84,7 @@ yarn lint:types       # TypeScript type check only
 yarn lint:eslint      # ESLint only
 yarn storybook        # Start Storybook dev server on port 6006
 yarn make             # Build distributable packages
+yarn screenshots      # Retake the README screenshots (dev MariaDB up, no other Tiana running, see docs/screenshots/SHOTLIST.md)
 yarn website          # Website dev server (tiana-tables.deniau.me, `website/`)
 yarn website:build    # Build the website into website/dist
 ```
