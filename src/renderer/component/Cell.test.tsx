@@ -160,3 +160,24 @@ describe('the order of the tiers', () => {
     );
   });
 });
+
+describe('a value that is a colour', () => {
+  test.each([FieldKind.String, FieldKind.Text])(
+    'a %s column gives it to the swatch, whatever its case',
+    (kind) => {
+      expect(renderCell(kind, '#8a5fa8')).toContain('data-color="#8a5fa8"');
+      expect(renderCell(kind, '#8A5FA8')).toContain('data-color="#8A5FA8"');
+    }
+  );
+
+  test.each([
+    '8a5fa8',
+    '#8a5fa',
+    '#8a5fa80',
+    '#8a5fag',
+    'in #8a5fa8',
+    '#8a5fa8 ',
+  ])('%j is a text', (value) => {
+    expect(renderCell(FieldKind.String, value)).not.toContain('data-color');
+  });
+});

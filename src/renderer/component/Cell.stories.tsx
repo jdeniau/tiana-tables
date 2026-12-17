@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { action } from 'storybook/actions';
+import { expect } from 'storybook/test';
 import { ConnectionContext } from '../../contexts/ConnectionContext';
 import { DatabaseContext } from '../../contexts/DatabaseContext';
 import { FieldKind } from '../../sql/resultField';
@@ -67,6 +68,37 @@ export const WithStringType: Story = {
   args: {
     kind: FieldKind.String,
     value: 'VARCHAR value',
+  },
+};
+
+/** A colour is drawn after its text, by CSS: what a selection of the cell takes is the text alone. */
+export const WithColor: Story = {
+  args: {
+    kind: FieldKind.String,
+    value: '#8a5fa8',
+  },
+  play: async ({ canvas }) => {
+    const cell = canvas.getByText('#8a5fa8');
+
+    expect(getComputedStyle(cell, '::after').backgroundColor).toBe(
+      'rgb(138, 95, 168)'
+    );
+    expect(cell.textContent).toBe('#8a5fa8');
+  },
+};
+
+/** A foreign key on a colour keeps its label, drawn in the place of the swatch. */
+export const WithColorAndLabel: Story = {
+  args: {
+    kind: FieldKind.String,
+    value: '#8a5fa8',
+    label: 'Culture',
+  },
+  play: async ({ canvas }) => {
+    const after = getComputedStyle(canvas.getByText('#8a5fa8'), '::after');
+
+    expect(after.content).toBe('"Culture"');
+    expect(after.backgroundColor).toBe('rgba(0, 0, 0, 0)');
   },
 };
 
