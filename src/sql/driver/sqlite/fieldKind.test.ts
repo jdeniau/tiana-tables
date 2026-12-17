@@ -37,7 +37,7 @@ describe('toFieldKind', () => {
     expect(toFieldKind('TEXT BLOB')).toBe(FieldKind.Text);
   });
 
-  it('knows nothing of an expression, or of a column declared with no type', () => {
+  it('knows nothing of a column declared with no type', () => {
     expect(toFieldKind(null)).toBe(FieldKind.Unknown);
     expect(toFieldKind('')).toBe(FieldKind.Unknown);
   });
