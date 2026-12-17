@@ -251,7 +251,8 @@ export function RawSqlEditor({
         $bar={accent({ theme })}
         $dot={`color-mix(in srgb, ${selection({ theme })} ${DOT_ALPHA}, transparent)`}
       />
-      <div style={style} ref={monacoEl}></div>
+      {/* `monaco-component` declares the theme's colours: with `fixedOverflowWidgets`, the context menu mounts here, beside `.monaco-editor` */}
+      <div className="monaco-component" style={style} ref={monacoEl}></div>
     </>
   );
 }

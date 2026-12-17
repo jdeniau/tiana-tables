@@ -287,6 +287,34 @@ export const SuggestionsOverflowTheRegion: Story = {
   },
 };
 
+/** the right-click menu, painted in the theme's colours though Monaco mounts it outside its own element */
+export const ContextMenu: Story = {
+  args: Primary.args,
+  play: async ({ canvasElement }) => {
+    const editor = await findEditor();
+
+    editor.trigger('mouse', 'editor.action.showContextMenu', {});
+
+    // in a shadow root, which the queries of `canvas` do not enter; its scroller holds the background
+    const menu = await waitFor(() => {
+      const opened = canvasElement
+        .querySelector('.shadow-root-host')
+        ?.shadowRoot?.querySelector('.monaco-scrollable-element');
+
+      if (!opened) {
+        throw new Error('the menu has not opened yet');
+      }
+
+      return opened;
+    });
+
+    await expect(menu).toHaveTextContent('Command Palette');
+    await expect(getComputedStyle(menu).backgroundColor).not.toBe(
+      'rgba(0, 0, 0, 0)'
+    );
+  },
+};
+
 /** the SQL page: focused once mounted, the caret after the last character and scrolled into view */
 export const AutoFocus: Story = {
   args: {
