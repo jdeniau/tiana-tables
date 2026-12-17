@@ -10,7 +10,14 @@ import {
 import type monaco from 'monaco-editor';
 import { createGlobalStyle, useTheme } from 'styled-components';
 import type { DatabaseEngine } from '../../../sql/engine';
-import { accent, fontScale, mono, selection, size } from '../../theme';
+import {
+  accent,
+  commentForeground,
+  fontScale,
+  mono,
+  selection,
+  size,
+} from '../../theme';
 import { languageOf } from './language';
 import { setQueryPrefix } from './queryPrefix';
 import useCompletion from './useCompletion';
@@ -38,7 +45,7 @@ const DOT_ALPHA = '35%';
  */
 const CURRENT_STATEMENT_ALPHA = '30%';
 
-const CurrentStatementStyle = createGlobalStyle<{
+const EditorStyle = createGlobalStyle<{
   $background: string;
   $bar: string;
   $dot: string;
@@ -69,6 +76,13 @@ const CurrentStatementStyle = createGlobalStyle<{
        on its edge rather than by resizing it — on the left edge, since the
        margin it lives in clips anything past its own width */
     border-left: 3px solid ${({ $bar }) => $bar};
+  }
+
+  /* The context menu's host: only what it inherits reaches into its shadow
+     root. Its shadow becomes the hairline of the grid's menu. */
+  .shadow-root-host {
+    font-family: ${mono};
+    --vscode-shadow-lg: 0 0 0 1px ${commentForeground};
   }
 `;
 
@@ -246,12 +260,13 @@ export function RawSqlEditor({
 
   return (
     <>
-      <CurrentStatementStyle
+      <EditorStyle
         $background={`color-mix(in srgb, ${selection({ theme })} ${CURRENT_STATEMENT_ALPHA}, transparent)`}
         $bar={accent({ theme })}
         $dot={`color-mix(in srgb, ${selection({ theme })} ${DOT_ALPHA}, transparent)`}
       />
-      <div style={style} ref={monacoEl}></div>
+      {/* `monaco-component` declares the theme's colours: with `fixedOverflowWidgets`, the context menu mounts here, beside `.monaco-editor` */}
+      <div className="monaco-component" style={style} ref={monacoEl}></div>
     </>
   );
 }

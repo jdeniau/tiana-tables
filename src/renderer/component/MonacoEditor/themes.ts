@@ -1,5 +1,5 @@
 import { editor } from 'monaco-editor';
-import { AppTheme } from '../../../configuration/themes';
+import { AppTheme, isDarkTheme } from '../../../configuration/themes';
 
 /** monaco token rules want colors without the leading `#` */
 function token(color: string): string {
@@ -15,9 +15,10 @@ function token(color: string): string {
  */
 export function buildMonacoTheme(theme: AppTheme): editor.IStandaloneThemeData {
   const palette = theme.palette;
+  const isDark = isDarkTheme(theme);
 
   return {
-    base: theme.variant === 'dark' ? 'vs-dark' : 'vs',
+    base: isDark ? 'vs-dark' : 'vs',
     inherit: true,
     rules: [
       { token: '', foreground: token(palette.base05) },
@@ -75,6 +76,13 @@ export function buildMonacoTheme(theme: AppTheme): editor.IStandaloneThemeData {
       'scrollbarSlider.hoverBackground': palette.base03,
       'scrollbarSlider.activeBackground': palette.base03,
       'scrollbar.shadow': palette.base00,
+      // the context menu, as antd paints the grid's
+      'menu.background': palette.base00,
+      'menu.foreground': palette.base05,
+      'menu.separatorBackground': palette.base03,
+      // a hovered item: antd's `controlItemBgHover`, the text at 8% on a dark theme and 4% on a light one
+      'list.hoverBackground': `${palette.base05}${isDark ? '14' : '0a'}`,
+      'list.hoverForeground': palette.base05,
     },
   };
 }
