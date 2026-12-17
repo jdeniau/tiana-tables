@@ -171,10 +171,34 @@ describe('reading', () => {
           origin: { database: 'main', table: 'orders', column: 'id' },
           kind: FieldKind.Number,
         },
-        { name: 'n', origin: null, kind: FieldKind.Unknown },
+        { name: 'n', origin: null, kind: FieldKind.Number },
       ],
     ]);
   });
+
+  it.each([
+    ['every value is a number', 'SELECT sum(x) AS v FROM t GROUP BY g', true],
+    ['some are NULL', 'SELECT nullif(x, 1) AS v FROM t', true],
+    ['one is past 2^53', 'SELECT x + 9007199254740992 AS v FROM t', true],
+    ['one is a text', "SELECT iif(x = 1, 'one', x) AS v FROM t", false],
+    ['all are NULL', 'SELECT nullif(x, x) AS v FROM t', false],
+    ['there is no row', 'SELECT x + 1 AS v FROM t WHERE x > 9', false],
+  ])(
+    'reads the kind of an expression from its values: %s',
+    async (_, sql, numeric) => {
+      const db = await connectTo(
+        'CREATE TABLE t (x INTEGER, g INTEGER); INSERT INTO t VALUES (1, 1), (2, 2), (3, 2)'
+      );
+      const kind = numeric ? FieldKind.Number : FieldKind.Unknown;
+
+      for (const rowsAsArray of [true, false]) {
+        await expect(db.query({ sql, rowsAsArray })).resolves.toEqual([
+          expect.any(Array),
+          [{ name: 'v', origin: null, kind }],
+        ]);
+      }
+    }
+  );
 
   it('finds a row by a key past 2^53, sent back as the text it was read as', async () => {
     const db = await connectTo(schema);

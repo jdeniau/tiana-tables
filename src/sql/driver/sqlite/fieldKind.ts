@@ -27,7 +27,7 @@ const KIND_BY_AFFINITY_MARK: ReadonlyArray<[string, FieldKind]> = [
 ];
 
 /**
- * The kind of a column from the type it was declared with, `null` for an expression or a column declared with none.
+ * The kind of a column from the type it was declared with, `null` for one declared with none.
  * A value may still be of another type: SQLite stores what it cannot convert as it was given.
  */
 export function toFieldKind(declaredType: string | null): FieldKind {

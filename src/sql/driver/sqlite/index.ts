@@ -7,7 +7,7 @@ import {
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import type { Driver, FileConnectionParams } from '..';
-import { type ResultField, columnOrigin } from '../../resultField';
+import { FieldKind, type ResultField, columnOrigin } from '../../resultField';
 import { asSqlError } from '../../sqlError';
 import type { SqlBoundValues, WriteResult } from '../../types';
 import { toFieldKind } from './fieldKind';
@@ -82,14 +82,38 @@ function toAppRow(
   return row;
 }
 
+/** The kind of an expression, which SQLite gives no type: numeric when it holds numbers alone, `NULL` aside. */
+function toExpressionKind(
+  rows: Array<Record<string, SQLOutputValue>>,
+  key: string | number
+): FieldKind {
+  let kind = FieldKind.Unknown;
+
+  for (const { [key]: value } of rows) {
+    if (typeof value === 'number' || typeof value === 'bigint') {
+      kind = FieldKind.Number;
+    } else if (value !== null) {
+      return FieldKind.Unknown;
+    }
+  }
+
+  return kind;
+}
+
+/** `rows` as SQLite answers them, their integers not yet read by `toAppRow`. */
 function toResultFields(
-  columns: Array<StatementColumnMetadata>
+  columns: Array<StatementColumnMetadata>,
+  rows: Array<Record<string, SQLOutputValue>>,
+  rowsAsArray: boolean
 ): Array<ResultField> {
-  return columns.map((column) => ({
+  return columns.map((column, index) => ({
     name: column.name,
     // the table itself, not its alias, as PostgreSQL answers it
     origin: columnOrigin(column.database, column.table, column.column),
-    kind: toFieldKind(column.type),
+    kind:
+      column.column === null
+        ? toExpressionKind(rows, rowsAsArray ? index : column.name)
+        : toFieldKind(column.type),
   }));
 }
 
@@ -167,16 +191,18 @@ export const sqliteDriver: Driver<FileConnectionParams> = {
 
           assertOneStatement(sql, statement);
 
-          const fields = toResultFields(statement.columns());
+          const columns = statement.columns();
 
-          if (fields.length === 0) {
-            return [write(statement, values), fields];
+          if (columns.length === 0) {
+            return [write(statement, values), []];
           }
 
           // answered as arrays, which `@types/node` still types as records
           statement.setReturnArrays(rowsAsArray);
 
           const rows = values ? statement.all(values) : statement.all();
+
+          const fields = toResultFields(columns, rows, rowsAsArray);
 
           return [rows.map(toAppRow), fields];
         } catch (error) {
