@@ -1,19 +1,19 @@
-// The README screenshots, from the Electron app in dev mode against the dev MariaDB (`docker compose up -d --wait`).
-// A throwaway profile gets a "Le Fil (dev)" connection, then every shot is driven through the devtools protocol.
+// The README screenshots, from the Electron app in dev mode on the sample database it ships.
+// A throwaway profile opens it, then every shot is driven through the devtools protocol.
 //
 //   yarn screenshots
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../..');
 const PAGE_PORT = 9222;
 const MAIN_PORT = 9229;
-const CONNECTION = 'le-fil-dev';
-const DATABASE = 'tiana_dev';
+const CONNECTION = 'le-fil-sample';
+const DATABASE = 'main';
 const TABLE = 'article';
 // 1200 css px at 1.5 gives the 1800 px the README shows at 900
 const VIEWPORT = { width: 1200, height: 760, deviceScaleFactor: 1.5 };
@@ -111,27 +111,38 @@ const [command, ...args] = [
 // electron-forge quits as soon as its stdin closes, hence the pipe kept open
 const app = spawn(command, args, {
   cwd: ROOT,
-  // killed, xvfb-run leaves its temporary directory behind: it goes with the profile
-  env: { ...process.env, TMPDIR: profile },
+  env: {
+    ...process.env,
+    // killed, xvfb-run leaves its temporary directory behind: it goes with the profile
+    TMPDIR: profile,
+    // the zone `hero` shows its dates in, whatever the machine's
+    TZ: 'Europe/Paris',
+  },
   stdio: ['pipe', 'ignore', 'inherit'],
   detached: true,
 });
+const exited = new Promise((r) => app.once('exit', r));
 
 let page;
 
 try {
-  await until(
-    'the app window',
-    async () => {
-      const targets = await (
-        await fetch(`http://localhost:${PAGE_PORT}/json/list`)
-      ).json();
-      return targets.some(
-        (t) => t.type === 'page' && t.url.startsWith('http://localhost:517')
-      );
-    },
-    180_000
-  );
+  await Promise.race([
+    until(
+      'the app window',
+      async () => {
+        const targets = await (
+          await fetch(`http://localhost:${PAGE_PORT}/json/list`)
+        ).json();
+        return targets.some(
+          (t) => t.type === 'page' && t.url.startsWith('http://localhost:517')
+        );
+      },
+      180_000
+    ),
+    exited.then((code) => {
+      throw new Error(`the app exited with ${code} before its window opened`);
+    }),
+  ]);
 
   page = await connect(
     PAGE_PORT,
@@ -229,18 +240,19 @@ try {
   };
 
   // `getClip` runs once the marks are hidden: the path bar shifts everything below it
-  const capture = async (file, getClip) => {
+  const capture = async (name, getClip) => {
     await hideDevMarks();
     // the window's corner: the virtual screen starts its pointer in the middle, over the grid or the chart
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
     await sleep(300);
+    await evaluate('document.fonts.ready.then(() => true)');
     const clip = await getClip?.();
     const { data } = await send('Page.captureScreenshot', {
       format: 'png',
       ...(clip && { clip: { ...clip, scale: 1 } }),
     });
-    writeFileSync(resolve(HERE, file), Buffer.from(data, 'base64'));
-    console.log('wrote', file);
+    writeFileSync(join(profile, `${name}.png`), Buffer.from(data, 'base64'));
+    console.log('captured', name);
   };
 
   // from a region's name to the bottom right of the window, or `height` css px down
@@ -264,29 +276,18 @@ try {
     await send('Input.insertText', { text });
   };
 
-  // a new profile opens on the welcome page, in English, whose MySQL link leads to the connection form
-  const mysqlLink = `document.querySelector('a[href$="/connect/create?engine=mysql"]')`;
-  await waitFor('the welcome page', `!!${mysqlLink}`);
-  await evaluate(`${mysqlLink}.click()`);
-  await waitFor('the connection form', `!!document.getElementById('name')`);
-  for (const [id, value] of Object.entries({
-    name: 'Le Fil (dev)',
-    host: '127.0.0.1',
-    port: '13306',
-    password: 'devpassword',
-  })) {
-    await evaluate(
-      `(() => { const e = document.getElementById('${id}'); e.focus(); e.select(); })()`
-    );
-    await send('Input.insertText', { text: value });
-  }
-  await clickText('button', 'Save and connect');
+  // a new profile opens on the welcome page, in English
+  await waitFor(
+    'the welcome page',
+    `[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Explore')`
+  );
+  await clickText('button', 'Explore');
   await waitFor(
     'the connection',
     `location.hash.startsWith('#/connections/${CONNECTION}/')`
   );
 
-  // what each type looks like, side by side: an enum, a foreign key and its label, a datetime and its NULLs, numbers, a decimal, a boolean, JSON
+  // what each type looks like, side by side: a status, a foreign key and its label, a datetime and its NULLs, numbers, a decimal, a boolean, JSON
   const order = [
     'id',
     'titre',
@@ -320,7 +321,10 @@ try {
   })()`);
 
   const tablePath = `#/connections/${CONNECTION}/${DATABASE}/tables/${TABLE}`;
-  const gridReady = `document.querySelectorAll('tbody tr').length > 10`;
+  // the rows, then what comes after them: the labels of the foreign keys, and the colors of the filter
+  const gridReady = `document.querySelectorAll('tbody tr').length > 10
+    && !!document.querySelector('.tg-row [data-label]')
+    && new Set([...document.querySelectorAll('.view-line span span')].map((e) => e.className)).size > 1`;
   const showTable = async (theme) => {
     await evaluate(`window.config.changeTheme(${JSON.stringify(theme)})`);
     await evaluate(`location.hash = ${JSON.stringify(tablePath)}`);
@@ -331,7 +335,7 @@ try {
   // hero: the whole window, as if the mouse were on the fourth row
   await showTable('Dracula');
   await forceHover('.tg-row:nth-child(4)');
-  await capture('hero.png');
+  await capture('hero');
 
   // themes: the top-left corner of the same window in nine themes, a checkerboard of five dark and four light
   const THEMES = [
@@ -340,32 +344,10 @@ try {
     ['Monokai', 'Gruvbox Light', 'Outrun Dark'],
   ];
   const corner = { x: 0, y: 0, width: 400, height: 270 };
-  const tiles = [];
-  for (const theme of THEMES.flat()) {
-    const tile = join(profile, `theme-${tiles.length}.png`);
+  for (const [index, theme] of THEMES.flat().entries()) {
     await showTable(theme);
-    await capture(tile, () => corner);
-    tiles.push(tile);
+    await capture(`theme-${index}`, () => corner);
   }
-  execFileSync(
-    'python3',
-    [
-      '-c',
-      `
-import sys
-from PIL import Image
-columns, tiles = int(sys.argv[1]), [Image.open(f) for f in sys.argv[2:]]
-w, h = tiles[0].size
-out = Image.new('RGB', (columns * w, -(-len(tiles) // columns) * h))
-for i, tile in enumerate(tiles):
-    out.paste(tile, ((i % columns) * w, (i // columns) * h))
-out.save('themes.png', optimize=True)
-`,
-      String(THEMES[0].length),
-      ...tiles,
-    ],
-    { cwd: HERE }
-  );
 
   // sql-editor: retyped up to `WHERE a.` so the suggest widget opens on the alias
   await evaluate(`window.config.changeTheme('Dracula')`);
@@ -379,11 +361,17 @@ out.save('themes.png', optimize=True)
   await sleep(300);
   await key('.', 'Period', 190, { text: '.' });
   await waitFor(
-    'the suggest widget',
-    `!!document.querySelector('.monaco-editor .suggest-widget.visible')`
+    'the suggest widget and the italic of the aliases',
+    `!!document.querySelector('.monaco-editor .suggest-widget.visible') && !!document.querySelector('.view-line .mtki')`
   );
   await sleep(500);
-  await capture('sql-editor.png', () => regionClip('Query', 322));
+  // what moves on its own: the caret blinks, and the widget's scrollbar fades away once it opened
+  await evaluate(`(() => {
+    const style = document.createElement('style');
+    style.textContent = '.monaco-editor .cursor { visibility: visible !important; } .suggest-widget .scrollbar { display: none !important; }';
+    document.head.append(style);
+  })()`);
+  await capture('sql-editor', () => regionClip('Query', 322));
 
   // chart: a raw SQL result flipped to a chart, on the axes it picks itself, with the editor shrunk to leave the result the room
   await evaluate(`window.config.setPanelSize('sqlEditor', '28%')`);
@@ -401,9 +389,44 @@ out.save('themes.png', optimize=True)
     `[...document.querySelectorAll('label, .ant-segmented-item')].some((e) => e.textContent.trim() === 'Chart')`
   );
   await clickText('.ant-segmented-item', 'Chart');
-  await waitFor('the chart', `!!document.querySelector('svg')`);
+  // the chart alone holds the role: the svg of an icon has none
+  await waitFor('the chart', `!!document.querySelector('svg[role="img"]')`);
   await sleep(1500);
-  await capture('chart.png', () => regionClip('Result'));
+  // the duration of the query, the one thing a run changes from the last
+  await evaluate(`(() => {
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (!/ \\d+ ms$/.test(texts.nextNode().data));
+    texts.currentNode.data = texts.currentNode.data.replace(/\\d+ ms$/, '4 ms');
+  })()`);
+  await capture('chart', () => regionClip('Result'));
+
+  // lossless WebP: the very pixels of the captures, at 40 % of their weight
+  execFileSync(
+    'python3',
+    [
+      '-c',
+      `
+import sys
+from PIL import Image
+captures, columns, count = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+def read(name):
+    return Image.open(f'{captures}/{name}.png').convert('RGB')
+tiles = [read(f'theme-{i}') for i in range(count)]
+w, h = tiles[0].size
+themes = Image.new('RGB', (columns * w, -(-count // columns) * h))
+for i, tile in enumerate(tiles):
+    themes.paste(tile, ((i % columns) * w, (i // columns) * h))
+shots = {name: read(name) for name in ('hero', 'sql-editor', 'chart')}
+for name, shot in {**shots, 'themes': themes}.items():
+    shot.save(f'{name}.webp', lossless=True, method=6)
+    print('wrote', f'{name}.webp', shot.size)
+`,
+      profile,
+      String(THEMES[0].length),
+      String(THEMES.flat().length),
+    ],
+    { cwd: HERE, stdio: 'inherit' }
+  );
 
   page.close();
   main.close();
@@ -420,22 +443,10 @@ out.save('themes.png', optimize=True)
   }
   throw error;
 } finally {
-  const exited = new Promise((r) => app.once('exit', r));
-  process.kill(-app.pid, 'SIGTERM');
-  await exited;
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
-}
+  if (app.exitCode === null) {
+    process.kill(-app.pid, 'SIGTERM');
+    await exited;
+  }
 
-for (const file of ['hero.png', 'chart.png', 'themes.png', 'sql-editor.png']) {
-  execFileSync(
-    'python3',
-    [
-      '-c',
-      `from PIL import Image; im = Image.open('${file}'); print('${file}', im.size, im.mode)`,
-    ],
-    {
-      cwd: HERE,
-      stdio: 'inherit',
-    }
-  );
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
 }

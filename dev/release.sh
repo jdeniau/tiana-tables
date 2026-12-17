@@ -17,6 +17,9 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
+# the last release may have left a commit of its screenshots there
+git pull --ff-only origin main
+
 yarn version "$1"
 VERSION="v$(node -p "require('./package.json').version")"
 

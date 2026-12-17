@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.png" alt="Tiana Tables browsing a table" width="900" />
+  <img src="docs/screenshots/hero.webp" alt="Tiana Tables browsing a table" width="900" />
 </p>
 
 ## Why
@@ -31,7 +31,7 @@ the daily job, and it tries to be:
 
 ## SQL editor
 
-<img src="docs/screenshots/sql-editor.png" alt="SQL editor with completion" width="700" />
+<img src="docs/screenshots/sql-editor.webp" alt="SQL editor with completion" width="700" />
 
 The editor is Monaco, the one from VS Code. It knows the grammar of your
 connection's engine and your schema, so it can do more than color keywords:
@@ -76,7 +76,7 @@ A cell of a SQL result is edited the same way, in the row of the table it is rea
 
 ## Charts
 
-<img src="docs/screenshots/chart.png" alt="Line chart of a SQL result" width="700" />
+<img src="docs/screenshots/chart.webp" alt="Line chart of a SQL result" width="700" />
 
 Any raw SQL result with a numeric column can be flipped to a bar or line chart —
 you pick the X axis and the series. A result with a `LIMIT` is refused on
@@ -84,7 +84,7 @@ purpose: a chart of a partial result is a lie.
 
 ## Themes and languages
 
-<img src="docs/screenshots/themes.png" alt="The app in nine themes, five dark and four light" width="900" />
+<img src="docs/screenshots/themes.webp" alt="The app in nine themes, five dark and four light" width="900" />
 
 38 base16 themes, light and dark — Dracula, Nord, Solarized, Gruvbox,
 Catppuccin, Tokyo Night, Rosé Pine… The theme applies to the whole app, grid and

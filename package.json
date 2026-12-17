@@ -31,7 +31,7 @@
     "chromatic": "npx chromatic",
     "prepare": "husky",
     "knip": "knip",
-    "screenshots": "node docs/screenshots/shots.mjs",
+    "screenshots": "install-electron && node docs/screenshots/shots.mjs",
     "history:generate": "drizzle-kit generate",
     "website": "vite website",
     "website:build": "vite build website",
