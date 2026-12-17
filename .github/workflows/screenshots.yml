@@ -1,0 +1,87 @@
+name: Screenshots
+
+on:
+  release:
+    types: [published]
+  # on the branch it is run from
+  workflow_dispatch: ~
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: false
+
+jobs:
+  retake:
+    runs-on: ubuntu-latest
+
+    steps:
+      # a release checks its tag out by default, and a commit needs a branch
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.repository.default_branch || github.ref_name }}
+          lfs: true
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      # Node ships corepack no more since 25
+      - name: enable corepack
+        run: |
+          npm install -g corepack
+          corepack enable yarn
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Install the virtual screen and Pillow
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb python3-pil
+
+      # the app takes it from the system, where Ubuntu prefers DejaVu
+      - name: Make Noto the monospace font
+        run: |
+          sudo apt-get install -y fonts-noto-mono
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="strong"><family>monospace</family><prefer><family>Noto Sans Mono</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-match monospace | grep 'Noto Sans Mono'
+
+      # Ubuntu refuses the user namespaces of Electron's sandbox to a binary without an AppArmor profile
+      - name: Allow Electron's sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Retake the screenshots
+        run: yarn screenshots
+
+      - name: Keep the window of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failure
+          path: /tmp/tiana-shots-failure.png
+          if-no-files-found: ignore
+
+      - name: Commit them if they changed
+        run: |
+          git add docs/screenshots
+          if git diff --cached --quiet; then
+            echo "No screenshot changed."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Retake the README screenshots"
+          git pull --rebase
+          git push
