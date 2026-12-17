@@ -287,7 +287,7 @@ export const SuggestionsOverflowTheRegion: Story = {
   },
 };
 
-/** the right-click menu, painted in the theme's colours though Monaco mounts it outside its own element */
+/** the right-click menu, painted as the grid's though Monaco mounts it outside its own element */
 export const ContextMenu: Story = {
   args: Primary.args,
   play: async ({ canvasElement }) => {
@@ -309,8 +309,12 @@ export const ContextMenu: Story = {
     });
 
     await expect(menu).toHaveTextContent('Command Palette');
-    await expect(getComputedStyle(menu).backgroundColor).not.toBe(
-      'rgba(0, 0, 0, 0)'
+    await expect(getComputedStyle(menu).backgroundColor).toBe(
+      getComputedStyle(editor.getDomNode()!).backgroundColor
+    );
+    // the hairline of the app's popups, in place of Monaco's blurred shadow
+    await expect(getComputedStyle(menu.parentElement!).boxShadow).toContain(
+      ' 0px 0px 0px 1px'
     );
   },
 };
