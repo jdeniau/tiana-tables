@@ -322,10 +322,10 @@ export const WithColor: Story = {
     const aside = within(panel(canvasElement) as HTMLElement);
 
     expect(
-      getComputedStyle(aside.getByText('#8a5fa8'), '::before').backgroundColor
+      getComputedStyle(aside.getByText('#8a5fa8'), '::after').backgroundColor
     ).toBe('rgb(138, 95, 168)');
     expect(
-      getComputedStyle(aside.getByText('Culture'), '::before').content
+      getComputedStyle(aside.getByText('Culture'), '::after').content
     ).toBe('none');
   },
 };

@@ -25,7 +25,7 @@ So structure is carried by **`base03` hairlines**, the only slot guaranteed to s
 
 ## Slot contract
 
-Every colour on screen comes from this table. Nothing else gets a colour, the user's data excepted: a value that is a `#rrggbb` colour is preceded by an 11px square of that colour, framed by a `base03` rule so that it shows on any background (`colorSwatchStyle`).
+Every colour on screen comes from this table. Nothing else gets a colour, the user's data excepted: a value that is a `#rrggbb` colour is followed by an 11px square of that colour, framed by a `base03` rule so that it shows on any background (`colorSwatchStyle`).
 
 | Slot     | Role                                                | Dracula   | Unikitty Light |
 | -------- | --------------------------------------------------- | --------- | -------------- |

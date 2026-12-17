@@ -8,15 +8,15 @@ export function hexColorOf(value: unknown): string | undefined {
     : undefined;
 }
 
-/** The colour a value names, drawn before it: first, it stays in view when a narrow column cuts the text. */
+/** The colour a value names, drawn after it. The label of a foreign key takes the same `::after`, and wins. */
 export const colorSwatchStyle = css`
-  &[data-color]::before {
+  &[data-color]:not([data-label])::after {
     content: '';
     display: inline-block;
     box-sizing: border-box;
     width: ${fontSize.sm};
     height: ${fontSize.sm};
-    margin-inline-end: ${space.sm};
+    margin-inline-start: ${space.sm};
     vertical-align: -1px;
     /* a colour close to the background of the theme keeps an outline */
     border: 1px solid ${commentForeground};

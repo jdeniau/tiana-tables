@@ -71,7 +71,7 @@ export const WithStringType: Story = {
   },
 };
 
-/** A colour is drawn before its text, by CSS: what a selection of the cell takes is the text alone. */
+/** A colour is drawn after its text, by CSS: what a selection of the cell takes is the text alone. */
 export const WithColor: Story = {
   args: {
     kind: FieldKind.String,
@@ -80,10 +80,25 @@ export const WithColor: Story = {
   play: async ({ canvas }) => {
     const cell = canvas.getByText('#8a5fa8');
 
-    expect(getComputedStyle(cell, '::before').backgroundColor).toBe(
+    expect(getComputedStyle(cell, '::after').backgroundColor).toBe(
       'rgb(138, 95, 168)'
     );
     expect(cell.textContent).toBe('#8a5fa8');
+  },
+};
+
+/** A foreign key on a colour keeps its label, drawn in the place of the swatch. */
+export const WithColorAndLabel: Story = {
+  args: {
+    kind: FieldKind.String,
+    value: '#8a5fa8',
+    label: 'Culture',
+  },
+  play: async ({ canvas }) => {
+    const after = getComputedStyle(canvas.getByText('#8a5fa8'), '::after');
+
+    expect(after.content).toBe('"Culture"');
+    expect(after.backgroundColor).toBe('rgba(0, 0, 0, 0)');
   },
 };
 
