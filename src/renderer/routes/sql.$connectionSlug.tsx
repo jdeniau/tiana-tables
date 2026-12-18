@@ -20,6 +20,7 @@ import { getDisplayAfterByTable } from '../../configuration/appState';
 import type { DisplayAfterByTable } from '../../configuration/columnOrder';
 import { PANEL } from '../../configuration/panels';
 import { useForeignKeysContext } from '../../contexts/ForeignKeysContext';
+import { useOpenTablesContext } from '../../contexts/OpenTablesContext';
 import { useTranslation } from '../../i18n';
 import type { DatabaseEngine } from '../../sql/engine';
 import { hasLimitClause } from '../../sql/hasLimitClause';
@@ -383,6 +384,7 @@ function ConnectionSqlPage() {
   const { panelProps, onResizeEnd } = usePanelSize(PANEL.SQL_EDITOR);
   const editorRef = useRef<RawSqlEditorHandle>(null);
   const { engine } = useDialect();
+  const { sqlOriginTable } = useOpenTablesContext();
   const [statementCount, setStatementCount] = useState(0);
   const [caretStatement, setCaretStatement] = useState<string>();
 
@@ -480,6 +482,7 @@ function ConnectionSqlPage() {
                   <RawSqlEditor
                     autoFocus
                     engine={engine}
+                    startingTable={sqlOriginTable ?? null}
                     ref={editorRef}
                     style={{ height: '100%' }}
                     onStatementCountChange={setStatementCount}
