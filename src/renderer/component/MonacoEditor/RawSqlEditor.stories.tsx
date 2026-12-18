@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient } from '@tanstack/react-query';
 import type monaco from 'monaco-editor';
@@ -366,22 +366,6 @@ function WithHistory({ children }: { children: ReactNode }) {
   return children;
 }
 
-/** the history, loaded once the editor has the focus */
-function WithLateHistory({ children }: { children: ReactNode }) {
-  const queryClient = useQueryClient();
-
-  useEffect(() => {
-    const loading = setTimeout(
-      () => queryClient.setQueryData(queryKeys.queryHistory('', ''), HISTORY),
-      500
-    );
-
-    return () => clearTimeout(loading);
-  }, [queryClient]);
-
-  return children;
-}
-
 /** the ghost text the editor shows: Monaco draws its first line on the caret's, those below it in a zone of their own */
 function ghostText(canvasElement: HTMLElement): string {
   const textOf = (selector: string) =>
@@ -404,7 +388,7 @@ function announced(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 100));
 }
 
-/** the SQL page reached from a table: the ghost text starts a query on it, its usual columns first, before anything is typed */
+/** the SQL page reached from a table: from its first letter, the ghost text starts a query on it, its usual columns first */
 export const StartingQuery: Story = {
   args: { autoFocus: true, defaultValue: '', startingTable: 'employe' },
   decorators: [
@@ -417,52 +401,29 @@ export const StartingQuery: Story = {
   play: async ({ canvasElement }) => {
     const editor = await findEditor();
 
+    // a letter typed in the first few hundred milliseconds opens the list of keywords instead
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    editor.trigger('keyboard', 'type', { text: 'S' });
     await waitFor(() =>
       expect(ghostText(canvasElement)).toBe(
-        'SELECT e.id, e.gender\nFROM employe e'
+        'ELECT e.id, e.gender\nFROM employe e'
       )
     );
     await announced();
 
     editor.trigger('keyboard', 'editor.action.inlineSuggest.showNext', {});
     await waitFor(() =>
-      expect(ghostText(canvasElement)).toBe('SELECT *\nFROM employe e')
+      expect(ghostText(canvasElement)).toBe('ELECT *\nFROM employe e')
     );
     await announced();
 
-    editor.trigger('keyboard', 'type', { text: 'select *' });
+    editor.trigger('keyboard', 'type', { text: 'elect *' });
     await waitFor(() =>
       expect(ghostText(canvasElement)).toBe('FROM employe e')
     );
     await announced();
 
     editor.trigger('keyboard', 'editor.action.inlineSuggest.commit', {});
-    await expect(editor.getValue()).toBe('select *\nFROM employe e');
-  },
-};
-
-/** the history loading after the editor took the focus: the ghost text waits for it, with nothing typed */
-export const StartingQueryOnceHistoryLoads: Story = {
-  args: StartingQuery.args,
-  decorators: [
-    (Story) => (
-      <WithLateHistory>
-        <Story />
-      </WithLateHistory>
-    ),
-  ],
-  play: async ({ canvasElement }) => {
-    const editor = await findEditor();
-
-    await waitFor(() => expect(editor.hasTextFocus()).toBe(true));
-    await expect(ghostText(canvasElement)).toBe('');
-    await waitFor(
-      () =>
-        expect(ghostText(canvasElement)).toBe(
-          'SELECT e.id, e.gender\nFROM employe e'
-        ),
-      { timeout: 3_000 }
-    );
-    await announced();
+    await expect(editor.getValue()).toBe('Select *\nFROM employe e');
   },
 };

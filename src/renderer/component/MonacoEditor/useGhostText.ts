@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { editor, languages } from 'monaco-editor';
+import { languages } from 'monaco-editor';
 import type { DatabaseEngine } from '../../../sql/engine';
 import { HistoryContinuation } from '../../../sql/history/HistoryContinuation';
 import type {
@@ -118,11 +118,10 @@ export default function useGhostText(startingTable?: string | null): void {
 
   useEffect(() => {
     const continuations = recent ? [recent, continuation] : [continuation];
-    // none before the history: Monaco keeps showing `SELECT *` once the usual columns come before it
     const starters =
-      startingTable === undefined || blocks === undefined
+      startingTable === undefined
         ? []
-        : startingQueries(startingTable, blocks);
+        : startingQueries(startingTable, blocks ?? []);
     const providers = SQL_LANGUAGES.map(([engine, language]) =>
       languages.registerInlineCompletionsProvider(
         language,
@@ -130,42 +129,6 @@ export default function useGhostText(startingTable?: string | null): void {
       )
     );
 
-    // Monaco asks again on a change of content only: a blank editor would keep the starting queries the history had before it loaded
-    if (startingTable !== undefined) {
-      editor
-        .getEditors()
-        .filter((shown) => shown.hasTextFocus())
-        .forEach(showGhostText);
-    }
-
     return () => providers.forEach((provider) => provider.dispose());
   }, [recent, continuation, blocks, startingTable]);
-}
-
-/** the part of Monaco's ghost text controller that fetches anew, which its API leaves out */
-interface InlineCompletionsController extends editor.IEditorContribution {
-  model?: {
-    get():
-      | {
-          trigger(
-            tx?: undefined,
-            options?: { explicit: boolean }
-          ): Promise<void>;
-        }
-      | undefined;
-  };
-}
-
-/**
- * Asks the providers for the ghost text at the caret, as Monaco does on a change of content.
- * Not through `editor.action.inlineSuggest.trigger`: that command also starts announcing the ghost text shown to screen readers,
- * which the one it fetches cancels, rejecting a promise nothing catches.
- */
-export function showGhostText(shown: editor.ICodeEditor): void {
-  shown
-    .getContribution<InlineCompletionsController>(
-      'editor.contrib.inlineCompletionsController'
-    )
-    ?.model?.get()
-    ?.trigger(undefined, { explicit: true });
 }

@@ -25,7 +25,7 @@ import useCurrentStatementHighlight, {
   CURRENT_STATEMENT_BAR_CLASS,
   CURRENT_STATEMENT_CLASS,
 } from './useCurrentStatementHighlight';
-import useGhostText, { showGhostText } from './useGhostText';
+import useGhostText from './useGhostText';
 import useMonaco, { MONACO_THEME } from './useMonaco';
 import useSemanticTokens from './useSemanticTokens';
 
@@ -215,11 +215,6 @@ export function RawSqlEditor({
         // before Monaco asks for the first semantic tokens: the provider has
         // no `onDidChange`, they are only recomputed on a content change
         setQueryPrefix(model, queryPrefix);
-      }
-
-      // a blank editor holds no change of content to show the starting queries on
-      if (startingTable !== undefined) {
-        createdEditor.onDidFocusEditorText(() => showGhostText(createdEditor));
       }
 
       if (autoFocus && model) {
