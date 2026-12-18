@@ -28,7 +28,8 @@ function ghostTextAt(
   sqlWithCaret: string,
   queryPrefix?: string,
   continuations = [CONTINUATION],
-  starters: ReadonlyArray<string> = []
+  starters: ReadonlyArray<string> = [],
+  completeTyped = true
 ): Array<string> {
   const caret = sqlWithCaret.indexOf('|');
   const before = sqlWithCaret.slice(0, caret);
@@ -40,11 +41,10 @@ function ghostTextAt(
   setQueryPrefix(model, queryPrefix);
 
   try {
-    const result = buildGhostTextProvider(
-      DatabaseEngine.MySQL,
-      continuations,
-      starters
-    ).provideInlineCompletions(
+    const result = buildGhostTextProvider(DatabaseEngine.MySQL, continuations, {
+      queries: starters,
+      completeTyped,
+    }).provideInlineCompletions(
       model,
       new Position(before.split('\n').length, caret - before.lastIndexOf('\n')),
       {} as languages.InlineCompletionContext,
@@ -128,6 +128,17 @@ describe('the ghost text', () => {
         'FROM lecture',
       ]);
       expect(startedAt('DELETE FROM lecture|')).toEqual(['\nWHERE id = ?']);
+    });
+
+    it('leaves what is typed to the history when they start on no table', () => {
+      const noTable = ['SELECT *\nFROM '];
+
+      expect(
+        ghostTextAt('|', undefined, [CONTINUATION], noTable, false)
+      ).toEqual(noTable);
+      expect(
+        ghostTextAt('S|', undefined, [CONTINUATION], noTable, false)
+      ).toEqual(['ELECT *']);
     });
 
     it('proposes none in the table filter', () => {

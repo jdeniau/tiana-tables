@@ -19,7 +19,7 @@ describe('startingQueries', () => {
   it('starts a query on no table when there is none', () => {
     expect(
       startingQueries(null, blocksOf('SELECT a.id FROM article a'))
-    ).toEqual(['SELECT *\nFROM ']);
+    ).toEqual({ queries: ['SELECT *\nFROM '], completeTyped: false });
   });
 
   it('proposes the select list most run on the table alone, then all its columns', () => {
@@ -36,7 +36,7 @@ describe('startingQueries', () => {
       ...blocksOf('SELECT a.id FROM article a', 3),
     ].sort((one, other) => other.runCount - one.runCount);
 
-    expect(startingQueries('article', blocks)).toEqual([
+    expect(startingQueries('article', blocks).queries).toEqual([
       'SELECT a.id, a.titre, a.chapeau\nFROM article a',
       'SELECT *\nFROM article art',
     ]);
@@ -45,12 +45,16 @@ describe('startingQueries', () => {
   it('reads all the columns of a table the history never selected from', () => {
     expect(
       startingQueries('commentaire', blocksOf('SELECT a.id FROM article a'))
-    ).toEqual(['SELECT *\nFROM commentaire c']);
+    ).toEqual({
+      queries: ['SELECT *\nFROM commentaire c'],
+      completeTyped: true,
+    });
   });
 
   it('keeps a select list without alias without one', () => {
     expect(
       startingQueries('auteur', blocksOf('SELECT nom, prenom FROM auteur'))
+        .queries
     ).toEqual(['SELECT nom, prenom\nFROM auteur', 'SELECT *\nFROM auteur']);
   });
 });
@@ -62,7 +66,11 @@ describe('startingQueriesAfter', () => {
   ];
 
   function after(typed: string): Array<string> {
-    return startingQueriesAfter(starters, typed, DatabaseEngine.MySQL);
+    return startingQueriesAfter(
+      { queries: starters, completeTyped: true },
+      typed,
+      DatabaseEngine.MySQL
+    );
   }
 
   it('proposes every starting query on a blank statement', () => {
@@ -82,5 +90,16 @@ describe('startingQueriesAfter', () => {
   it('proposes nothing once the statement leaves them or ends them', () => {
     expect(after('SELECT 1')).toEqual([]);
     expect(after('SELECT *\nFROM article a')).toEqual([]);
+  });
+
+  it('proposes those of no table on a blank statement alone', () => {
+    const noTable = { queries: ['SELECT *\nFROM '], completeTyped: false };
+
+    expect(startingQueriesAfter(noTable, '', DatabaseEngine.MySQL)).toEqual([
+      'SELECT *\nFROM ',
+    ]);
+    expect(startingQueriesAfter(noTable, 'S', DatabaseEngine.MySQL)).toEqual(
+      []
+    );
   });
 });

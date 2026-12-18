@@ -7,6 +7,7 @@ import type {
   QueryHistoryContent,
 } from '../../../sql/history/recordedStatement';
 import {
+  type StartingQueries,
   startingQueries,
   startingQueriesAfter,
 } from '../../../sql/history/startingQueries';
@@ -19,6 +20,11 @@ import { getQueryPrefix, prefixedValue } from './queryPrefix';
 import useQueryHistory, { useRecentRuns } from './useQueryHistory';
 
 const NO_CONTINUATION = new HistoryContinuation({ runs: [], blocks: [] });
+
+const NO_STARTING_QUERIES: StartingQueries = {
+  queries: [],
+  completeTyped: false,
+};
 
 function toContinuation(content: QueryHistoryContent): HistoryContinuation {
   return new HistoryContinuation(content);
@@ -39,7 +45,7 @@ function toRecentContinuation(runs: Array<string>): HistoryContinuation {
 export function buildGhostTextProvider(
   engine: DatabaseEngine,
   continuations: ReadonlyArray<HistoryContinuation>,
-  starters: ReadonlyArray<string> = []
+  starters: StartingQueries = NO_STARTING_QUERIES
 ): languages.InlineCompletionsProvider {
   return {
     provideInlineCompletions(model, position) {
@@ -120,7 +126,7 @@ export default function useGhostText(startingTable?: string | null): void {
     const continuations = recent ? [recent, continuation] : [continuation];
     const starters =
       startingTable === undefined
-        ? []
+        ? NO_STARTING_QUERIES
         : startingQueries(startingTable, blocks ?? []);
     const providers = SQL_LANGUAGES.map(([engine, language]) =>
       languages.registerInlineCompletionsProvider(

@@ -6,16 +6,23 @@ import { Clause, type HistoryBlock } from './recordedStatement';
 
 const SELECT_ALL = 'SELECT *';
 
+/** The queries the ghost text proposes on a blank statement, a `SELECT` on its own line and its `FROM` on the next. */
+export interface StartingQueries {
+  queries: ReadonlyArray<string>;
+  /** whether they are kept, ahead of the history, while what is typed begins one */
+  completeTyped: boolean;
+}
+
 /**
- * The queries the ghost text proposes on a blank statement, a `SELECT` on its own line and its `FROM` on the next.
  * From a table: the select list the history runs most on that table alone, then `SELECT *`, both under its usual alias.
+ * From no table: `SELECT *` and a bare `FROM`, on a blank statement alone, the history completing what is typed.
  */
 export function startingQueries(
   table: string | null,
   blocks: ReadonlyArray<HistoryBlock>
-): Array<string> {
+): StartingQueries {
   if (table === null) {
-    return [`${SELECT_ALL}\nFROM `];
+    return { queries: [`${SELECT_ALL}\nFROM `], completeTyped: false };
   }
 
   const columns = blocks.find(
@@ -32,18 +39,21 @@ export function startingQueries(
   const selectAll = `${SELECT_ALL}\n${fromLine(table, alias)}`;
 
   if (columns === undefined) {
-    return [selectAll];
+    return { queries: [selectAll], completeTyped: true };
   }
 
-  return [
-    `${columns.sql}\n${fromLine(table, aliasIn(columns, table) ?? alias)}`,
-    selectAll,
-  ];
+  return {
+    queries: [
+      `${columns.sql}\n${fromLine(table, aliasIn(columns, table) ?? alias)}`,
+      selectAll,
+    ],
+    completeTyped: true,
+  };
 }
 
 /** the rest of each starting query `typed` begins, a statement from its start to the caret */
 export function startingQueriesAfter(
-  starters: ReadonlyArray<string>,
+  { queries, completeTyped }: StartingQueries,
   typed: string,
   engine: DatabaseEngine
 ): Array<string> {
@@ -51,9 +61,14 @@ export function startingQueriesAfter(
   const start = getParser(engine)
     .getAllTokens(typed)
     .find((token) => token.channel === CODE_CHANNEL)?.start;
-  const code = start === undefined ? '' : typed.slice(start);
 
-  return starters.flatMap((starter) => {
+  if (start === undefined) {
+    return [...queries];
+  }
+
+  const code = typed.slice(start);
+
+  return (completeTyped ? queries : []).flatMap((starter) => {
     const end = endOfPrefix(starter, code);
     const rest = end === -1 ? '' : starter.slice(end);
 
