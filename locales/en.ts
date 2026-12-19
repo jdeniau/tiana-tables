@@ -299,6 +299,32 @@ export default {
     '{count, plural, one {# statement} other {# statements}}',
   'rawSql.query.title': 'Query',
   'rawSql.result.affectedRows': 'Affected rows:',
+  'rawSql.result.compare.columnsChanged':
+    'The columns changed since {time}: nothing to compare.',
+  'rawSql.result.compare.count':
+    '{change, select, added {+{count, number}} removed {−{count, number}} other {~{count, number}}}',
+  'rawSql.result.compare.count.title':
+    '{change, select,' +
+    ' added {{count, plural, one {# row added} other {# rows added}}}' +
+    ' removed {{count, plural, one {# row removed} other {# rows removed}}}' +
+    ' other {{count, plural, one {# row changed} other {# rows changed}}}}',
+  'rawSql.result.compare.hidden':
+    '{count, plural, one {# unchanged row hidden} other {# unchanged rows hidden}}',
+  'rawSql.result.compare.limit':
+    'The query has a LIMIT: a row that leaves its window reads as removed, though it still exists.',
+  'rawSql.result.compare.matching':
+    '{matching, select,' +
+    ' primaryKey {Rows matched by primary key · kept result: {time}, in memory for this session}' +
+    ' other {No primary key in the result: rows matched by their whole content, so a changed row reads as removed and added}}',
+  'rawSql.result.compare.nothingChanged': 'Nothing changed since {time}.',
+  'rawSql.result.compare.rerun': 'Run again & compare',
+  'rawSql.result.compare.rerun.title':
+    'Run the same query again and compare with the result kept in memory',
+  'rawSql.result.compare.rows':
+    '{rows, select, changes {Changes} other {All rows}}',
+  'rawSql.result.compare.stop': 'Stop comparing',
+  'rawSql.result.compare.versus': 'vs {time}',
+  'rawSql.result.compare.with': 'Compare with {time}',
   'rawSql.result.insertId': 'Insert ID:',
   'rawSql.result.meta.duration': '{ms, number} ms',
   'rawSql.result.meta.rows':

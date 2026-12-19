@@ -423,7 +423,7 @@ function ConnectionSqlPage() {
 
   // Which statement to run is decided from the caret, which only the editor
   // knows about, so the whole content and the caret travel to the action.
-  const run = (mode: RunMode): void => {
+  const run = (mode: RunMode, statement?: string): void => {
     const content: string = form.getFieldValue('raw') ?? '';
 
     saveSqlQuery(content);
@@ -432,6 +432,7 @@ function ConnectionSqlPage() {
         raw: content,
         mode,
         caretOffset: String(editorRef.current?.getCaretOffset() ?? 0),
+        ...(statement !== undefined && { statement }),
       },
       { method: 'post' }
     );
@@ -534,6 +535,7 @@ function ConnectionSqlPage() {
           rowsAsArray
           displayAfterByTable={displayAfterByTable}
           onValueUpdated={onValueUpdated}
+          onRerun={(statement) => run(RunMode.Current, statement)}
         />
       </Splitter.Panel>
     </Splitter>

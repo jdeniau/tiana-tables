@@ -1,6 +1,6 @@
 import { type ComponentProps, useEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import connectionDecorator from '../../../../../.storybook/decorators/connectionDecorator';
 import reactRouterDecorator from '../../../../../.storybook/decorators/reactRouterDecorator';
 import { AllColumnsContextProvider } from '../../../../contexts/AllColumnsContext';
@@ -19,6 +19,7 @@ import type { TableKeys } from '../../../../sql/tableKeys';
 import type { ResultRow, WriteResult } from '../../../../sql/types';
 import { UpdateCellStatus } from '../../../../sql/updateCell';
 import RawSqlResult, {
+  type AnsweredOutcome,
   type SqlActionReturnTypes,
   StatementOutcome,
 } from './RowDataPacketResult';
@@ -664,5 +665,274 @@ export const StaleJoinedCells: Story = {
       { text: '4', title: tooltip, opacity: '0.3' },
       { text: 'International', title: tooltip, opacity: '0.3' },
     ]);
+  },
+};
+
+/** the articles, read by their key */
+const ARTICLES: AnsweredOutcome = {
+  sql: 'SELECT id, titre, prix FROM article;',
+  result: [
+    [
+      [1, 'Le Fil', 12],
+      [2, 'La Trame', 8],
+      [3, 'La Navette', 5],
+    ] as unknown as Array<ResultRow>,
+    [
+      tableField('db', 'article', 'id', FieldKind.Number),
+      tableField('db', 'article', 'titre', FieldKind.String),
+      tableField('db', 'article', 'prix', FieldKind.Number),
+    ],
+  ],
+  hasLimit: false,
+  durationMs: 4,
+  ranAt: RAN_AT,
+  tableKeys: {
+    byTable: { article: { primaryKey: ['id'] } },
+    withoutTable: NotEditableReason.UnknownColumn,
+    viewFields: [],
+  },
+};
+
+/** the articles a minute later: 1 costs more, 2 is gone, 4 is new */
+const ARTICLES_LATER: AnsweredOutcome = {
+  ...ARTICLES,
+  result: [
+    [
+      [1, 'Le Fil', 14],
+      [3, 'La Navette', 5],
+      [4, 'La Bobine', 3],
+    ] as unknown as Array<ResultRow>,
+    ARTICLES.result[1],
+  ],
+  ranAt: RAN_AT.add({ minutes: 1 }),
+};
+
+/** the statement run again: what it answers now, and what it answered before */
+function rerunOf(
+  current: AnsweredOutcome,
+  previous: AnsweredOutcome | undefined = ARTICLES
+): SqlActionReturnTypes {
+  const run = runOf([current], 'again');
+
+  return {
+    ...run,
+    outcomes: run.outcomes.map((outcome) => ({ ...outcome, previous })),
+  };
+}
+
+const IN_DATABASE: Story['decorators'] = [
+  (Story) => (
+    <DatabaseContext value={{ database: 'db', setDatabase: () => {} }}>
+      <Story />
+    </DatabaseContext>
+  ),
+];
+
+/** the change each row of the grid shows, `same` for a row drawn as it ran */
+const changesShown = (canvasElement: HTMLElement) =>
+  Array.from(
+    canvasElement.querySelectorAll<HTMLElement>('tr[data-row-id]'),
+    (row) => row.dataset.change ?? 'same'
+  );
+
+/**
+ * The result kept from the run before is compared with the current one, row by row on the article's key:
+ * a changed price shows what it was, a row gone stays struck out where it was, a new one is marked.
+ * « Changes » hides the rows that did not change, the cross ends the comparison.
+ */
+export const ComparedByKey: Story = {
+  args: { data: rerunOf(ARTICLES_LATER), submitting: false, rowsAsArray: true },
+  decorators: IN_DATABASE,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    expect(changesShown(canvasElement)).toEqual(['same', 'same', 'same']);
+
+    // a selection is dropped: the rows it named moved
+    await userEvent.click(canvas.getByText('Le Fil'));
+    await userEvent.keyboard('{Shift>}');
+    await userEvent.click(canvas.getByText('Le Fil'));
+    await userEvent.keyboard('{/Shift}');
+    expect(canvas.getByText(/^1 row \/ 3 rows/)).toBeInTheDocument();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Compare with \d{1,2}:52:05/ })
+    );
+
+    expect(changesShown(canvasElement)).toEqual([
+      'changed',
+      'removed',
+      'same',
+      'added',
+    ]);
+    expect(canvas.getByTitle('1 row added')).toHaveTextContent('+1');
+    expect(canvas.getByTitle('1 row removed')).toHaveTextContent('−1');
+    expect(canvas.getByTitle('1 row changed')).toHaveTextContent('~1');
+    expect(
+      canvas.getByText(/^Rows matched by primary key · kept result: /)
+    ).toBeInTheDocument();
+    expect(canvas.getByText(/^3 rows · /)).toBeInTheDocument();
+    expect(canvasElement.querySelector('[data-selected]')).toBeNull();
+    expect(canvas.queryByText(/LIMIT/)).toBeNull();
+
+    await userEvent.click(canvas.getByText('Changes'));
+    expect(changesShown(canvasElement)).toEqual([
+      'changed',
+      'removed',
+      'added',
+    ]);
+    expect(canvas.getByText('1 unchanged row hidden')).toBeInTheDocument();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Stop comparing' })
+    );
+    expect(changesShown(canvasElement)).toEqual(['same', 'same', 'same']);
+    expect(canvasElement.querySelector('[data-selected]')).toBeNull();
+    expect(canvas.queryByTitle('1 row added')).toBeNull();
+  },
+};
+
+/**
+ * Without a key in the result, rows are matched on all their values: the changed price reads as a row removed and one added.
+ * The `LIMIT` is named in the foot, since a row leaving its window reads as removed.
+ */
+export const ComparedByContent: Story = {
+  args: {
+    data: rerunOf(
+      { ...ARTICLES_LATER, hasLimit: true, tableKeys: NO_TABLE_KEYS },
+      { ...ARTICLES, tableKeys: NO_TABLE_KEYS }
+    ),
+    submitting: false,
+    rowsAsArray: true,
+  },
+  decorators: IN_DATABASE,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Compare with/ })
+    );
+
+    // the kept rows before the first one matched lead the result
+    expect(changesShown(canvasElement)).toEqual([
+      'removed',
+      'removed',
+      'added',
+      'same',
+      'added',
+    ]);
+    expect(canvas.getByTitle('2 rows added')).toHaveTextContent('+2');
+    expect(canvas.getByTitle('0 rows changed')).toHaveTextContent('~0');
+    expect(
+      canvas.getByText(/^No primary key in the result: /)
+    ).toBeInTheDocument();
+    expect(canvas.getByText(/^The query has a LIMIT: /)).toBeInTheDocument();
+  },
+};
+
+/** the same rows as before: the foot says so */
+export const NothingChanged: Story = {
+  args: { data: rerunOf(ARTICLES), submitting: false, rowsAsArray: true },
+  decorators: IN_DATABASE,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Compare with/ })
+    );
+
+    expect(
+      canvas.getByText(/^Nothing changed since \d{1,2}:52:05/)
+    ).toBeInTheDocument();
+    expect(canvas.queryByText(/^Rows matched/)).toBeNull();
+  },
+};
+
+/** a column added since the run before: the rows are shown as they ran */
+export const ColumnsChanged: Story = {
+  args: {
+    data: rerunOf(ARTICLES_LATER, {
+      ...ARTICLES,
+      result: [ARTICLES.result[0], ARTICLES.result[1].slice(0, 2)],
+    }),
+    submitting: false,
+    rowsAsArray: true,
+  },
+  decorators: IN_DATABASE,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Compare with/ })
+    );
+
+    expect(
+      canvas.getByText(/^The columns changed since .*: nothing to compare\.$/)
+    ).toBeInTheDocument();
+    expect(changesShown(canvasElement)).toEqual(['same', 'same', 'same']);
+  },
+};
+
+/** a statement run for the first time has nothing kept: it can only be run again, compared from then on */
+export const RunAgainAndCompare: Story = {
+  args: {
+    data: runOf([ARTICLES]),
+    submitting: false,
+    rowsAsArray: true,
+    onRerun: fn(),
+  },
+  decorators: IN_DATABASE,
+  play: async ({ args, canvas, userEvent }) => {
+    expect(canvas.queryByRole('button', { name: /^Compare with/ })).toBeNull();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: /Run again & compare/ })
+    );
+
+    expect(args.onRerun).toHaveBeenCalledWith(
+      '0:SELECT id, titre, prix FROM article'
+    );
+    expect(
+      canvas.getByRole('button', { name: 'Stop comparing' })
+    ).toBeInTheDocument();
+  },
+};
+
+/**
+ * A cell written while compared becomes the new value of its row, the one it replaced shown as what it was.
+ * Right-click a `titre` to set it to NULL.
+ */
+export const WrittenWhileCompared: Story = {
+  args: { data: rerunOf(ARTICLES_LATER), submitting: false, rowsAsArray: true },
+  decorators: [
+    (Story) => (
+      <AllColumnsContextProvider
+        allColumns={[
+          { ...auteurColumn('id'), table: 'article' },
+          { ...auteurColumn('titre'), table: 'article', nullable: true },
+        ]}
+      >
+        <Story />
+      </AllColumnsContextProvider>
+    ),
+    ...IN_DATABASE,
+  ],
+  render: (args) => <EditableResult {...args} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Compare with/ })
+    );
+    expect(changesShown(canvasElement)[2]).toBe('same');
+
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: canvas.getByText('La Navette'),
+    });
+    await userEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /Set to NULL/,
+      })
+    );
+
+    await waitFor(() => expect(changesShown(canvasElement)[2]).toBe('changed'));
+
+    const titre = canvasElement.querySelectorAll<HTMLElement>(
+      'tr[data-row-id="2"] td'
+    )[1];
+
+    expect(getComputedStyle(titre, '::before').content).toBe('"La Navette"');
+    expect(canvas.getByTitle('2 rows changed')).toHaveTextContent('~2');
   },
 };

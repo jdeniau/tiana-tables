@@ -1,9 +1,10 @@
-import { ReactElement, RefObject, createRef, useState } from 'react';
+import { ReactElement, RefObject, createRef, useMemo, useState } from 'react';
 import { type Atom, createAtom, useSelector } from '@tanstack/react-store';
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Empty } from 'antd';
 import { styled } from 'styled-components';
 import type { DisplayAfterByTable } from '../../../../configuration/columnOrder';
+import { useDatabaseContext } from '../../../../contexts/DatabaseContext';
 import { useTranslation } from '../../../../i18n';
 import { FieldKind, type ResultField } from '../../../../sql/resultField';
 import type { SqlError } from '../../../../sql/sqlError';
@@ -42,6 +43,17 @@ import {
 import { type GridCopied, copiedText } from '../../useGridCopy';
 import { useLastCopy } from '../../useLastCopy';
 import SqlErrorComponent from '../SqlErrorComponent';
+import {
+  ComparisonCounts,
+  ComparisonFoot,
+  ComparisonTools,
+} from './ResultComparison';
+import {
+  type Comparison,
+  type ShownResult,
+  rowsOf,
+  shownResult,
+} from './shownResult';
 
 /** What one statement of the editor answered with. */
 export type StatementOutcome =
@@ -119,6 +131,8 @@ type Props = {
     detail: CellDetail,
     value: unknown
   ) => void;
+  /** runs one statement again, by its `statementIdentity`, wherever the caret is */
+  onRerun?: (statement: string) => void;
 };
 
 enum View {
@@ -152,21 +166,25 @@ interface StatementSelection {
   grid: RefObject<TableGridHandle | null>;
 }
 
+/** nothing selected in the grid `grid` */
+function emptySelection(
+  grid = createRef<TableGridHandle>()
+): StatementSelection {
+  return {
+    atom: createAtom<RowSelectionState>({}),
+    cursor: createAtom<RowCursor>(NO_CURSOR),
+    panelOpen: createAtom(false),
+    grid,
+  };
+}
+
 /** The selection of each result by its `runId`: a statement run again starts with nothing selected, the others keep theirs. */
 function selectionsOf(
   outcomes: Array<StatementRun>,
   previous: Record<string, StatementSelection>
 ): Record<string, StatementSelection> {
   return Object.fromEntries(
-    outcomes.map(({ runId }) => [
-      runId,
-      previous[runId] ?? {
-        atom: createAtom<RowSelectionState>({}),
-        cursor: createAtom<RowCursor>(NO_CURSOR),
-        panelOpen: createAtom(false),
-        grid: createRef<TableGridHandle>(),
-      },
-    ])
+    outcomes.map(({ runId }) => [runId, previous[runId] ?? emptySelection()])
   );
 }
 
@@ -180,13 +198,6 @@ function statementSummary(sql: string): string {
   return oneLine.length > LABEL_LENGTH
     ? `${oneLine.slice(0, LABEL_LENGTH)}…`
     : oneLine;
-}
-
-/** the tabular part of an outcome, when it has one */
-function rowsOf(outcome: StatementOutcome) {
-  const first = outcome.result?.[0];
-
-  return first && !isWriteResult(first) ? first : null;
 }
 
 /**
@@ -211,6 +222,8 @@ const Written = styled.div`
 
 function OutcomePane({
   outcome,
+  shown,
+  comparison,
   view,
   rowsAsArray,
   selectionAtom,
@@ -223,6 +236,9 @@ function OutcomePane({
   onValueUpdated,
 }: {
   outcome: StatementOutcome;
+  /** the rows the grid shows, `null` for an outcome without rows */
+  shown: ShownResult | null;
+  comparison: Comparison | undefined;
   view: View;
   rowsAsArray: boolean;
   selectionAtom: Atom<RowSelectionState>;
@@ -245,12 +261,15 @@ function OutcomePane({
   const rows = rowsOf(outcome);
   const fields = result[1] ?? [];
 
-  if (rows) {
+  if (rows && shown) {
     return (
       <>
         <Pane $active={view === View.Data}>
           <TableGrid
-            result={rows}
+            // the grid binds its selection once, and keeps it by position: other rows start a grid anew
+            key={comparison ? `compared/${comparison.onlyChanges}` : 'as-ran'}
+            result={shown.rows}
+            rowDiffs={shown.rowDiffs}
             fields={fields}
             rowsAsArray={rowsAsArray}
             selectionAtom={selectionAtom}
@@ -260,7 +279,7 @@ function OutcomePane({
             labels={labels}
             onRowsShown={onRowsShown}
             tableKeys={outcome.tableKeys}
-            staleFields={outcome.staleFields}
+            staleFields={shown.staleFields}
             onValueUpdated={onValueUpdated}
             ref={gridRef}
           />
@@ -305,8 +324,10 @@ export default function RawSqlResult({
   rowsAsArray = false,
   displayAfterByTable,
   onValueUpdated,
+  onRerun,
 }: Props) {
   const { t } = useTranslation();
+  const { database } = useDatabaseContext();
   const outcomes = data?.outcomes ?? NO_OUTCOMES;
 
   // the tab picked, or the failure of the run that answered; `null` shows the caret's
@@ -317,6 +338,10 @@ export default function RawSqlResult({
   );
   const [answeredRun, setAnsweredRun] = useState(data?.runId);
   const [reachedStatement, setReachedStatement] = useState(caretStatement);
+  // by `statementIdentity`: a statement run again stays compared
+  const [comparisons, setComparisons] = useState<
+    Readonly<Record<string, Comparison>>
+  >({});
 
   // built in this render: the panes read the selection of a result run again at once
   const known = outcomes.some(({ runId }) => !(runId in selections))
@@ -348,9 +373,51 @@ export default function RawSqlResult({
     );
   }
 
+  // the compiler rebuilds a `.map()` of `outcomes` on every render: each grid would redraw every row
+  const shownResults = useMemo(
+    () =>
+      outcomes.map((one) =>
+        shownResult(
+          one,
+          comparisons[one.statement] ?? null,
+          rowsAsArray,
+          database
+        )
+      ),
+    [outcomes, comparisons, rowsAsArray, database]
+  );
+  const shown = shownResults.at(active) ?? null;
+  const comparison = (outcome && comparisons[outcome.statement]) ?? null;
+  const keptAt =
+    outcome?.previous && rowsOf(outcome.previous)
+      ? outcome.previous.ranAt
+      : undefined;
+
+  const compare = (next: Comparison | null) => {
+    if (!outcome) {
+      return;
+    }
+
+    const { statement } = outcome;
+
+    setComparisons(
+      next
+        ? { ...comparisons, [statement]: next }
+        : Object.fromEntries(
+            Object.entries(comparisons).filter(([one]) => one !== statement)
+          )
+    );
+    // a selection is kept by position, which the rows shown no longer hold
+    setSelections({
+      ...known,
+      [outcome.runId]: emptySelection(known[outcome.runId].grid),
+    });
+  };
+
   const selection = outcome && known[outcome.runId];
-  const rows = outcome ? rowsOf(outcome) : null;
+  const rows = shown?.rows ?? null;
   const fields = outcome?.result?.[1] ?? NO_FIELDS;
+  const ranRows = outcome ? rowsOf(outcome) : null;
 
   const { pages, onRowsShown } = useSeenPages(
     outcome && rows ? outcome.runId : null
@@ -365,9 +432,9 @@ export default function RawSqlResult({
 
   const unavailable = outcome
     ? chartUnavailableReason({
-        isTabular: rows !== null,
+        isTabular: ranRows !== null,
         hasLimit: outcome.hasLimit ?? false,
-        rowCount: rows?.length ?? 0,
+        rowCount: ranRows?.length ?? 0,
         fields: outcome.result?.[1] ?? [],
       })
     : null;
@@ -383,15 +450,15 @@ export default function RawSqlResult({
   const meta = lastCopy
     ? copiedText(lastCopy, t)
     : outcome && outcome.durationMs !== undefined
-      ? rows
+      ? ranRows
         ? selectedCount > 0
           ? t('rawSql.result.meta.selectedRows', {
               selected: selectedCount,
-              count: rows.length,
+              count: ranRows.length,
               ms: outcome.durationMs,
             })
           : t('rawSql.result.meta.rows', {
-              count: rows.length,
+              count: ranRows.length,
               ms: outcome.durationMs,
             })
         : t('rawSql.result.meta.duration', { ms: outcome.durationMs })
@@ -413,6 +480,8 @@ export default function RawSqlResult({
           <Pane key={one.runId} $active={!submitting && index === active}>
             <OutcomePane
               outcome={one}
+              shown={shownResults[index]}
+              comparison={comparisons[one.statement]}
               view={shownView}
               rowsAsArray={rowsAsArray}
               selectionAtom={known[one.runId].atom}
@@ -450,7 +519,7 @@ export default function RawSqlResult({
       fields={fields}
       rowsAsArray={rowsAsArray}
       labels={labels}
-      staleFields={outcome?.staleFields}
+      staleFields={shown?.staleFields}
       selectionAtom={selection?.atom ?? NO_SELECTION}
       cursorAtom={selection?.cursor ?? NO_CURSOR_ATOM}
       panelOpenAtom={selection?.panelOpen ?? PANEL_CLOSED}
@@ -485,6 +554,17 @@ export default function RawSqlResult({
                 ) : (
                   <RegionMeta>{meta}</RegionMeta>
                 ))}
+              {shownView === View.Data && shown?.diff && keptAt && (
+                <ComparisonCounts diff={shown.diff} keptAt={keptAt} />
+              )}
+              {shownView === View.Data && rows && (
+                <ComparisonTools
+                  comparison={comparison}
+                  keptAt={keptAt}
+                  onRerun={onRerun && (() => onRerun(outcome.statement))}
+                  onChange={compare}
+                />
+              )}
               {rows && <DateDisplaySwitch fields={outcome.result?.[1] ?? []} />}
               {rows && (
                 <RegionSegmented<View>
@@ -511,6 +591,19 @@ export default function RawSqlResult({
         </RegionHeader>
 
         <RegionBody>{body}</RegionBody>
+        {!submitting &&
+          shownView === View.Data &&
+          comparison &&
+          shown &&
+          keptAt &&
+          shown.diff !== undefined && (
+            <ComparisonFoot
+              diff={shown.diff}
+              keptAt={keptAt}
+              hasLimit={outcome?.hasLimit ?? false}
+              shownCount={shown.rows.length}
+            />
+          )}
       </Region>
     </WithRowDetailPanel>
   );
