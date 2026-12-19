@@ -24,6 +24,8 @@ import RawSqlResult, {
 } from './RowDataPacketResult';
 import { patchRun } from './patchRun';
 
+const RAN_AT = Temporal.Instant.from('2026-12-18T16:52:05Z');
+
 const FIELDS: Array<ResultField> = [
   tableField('db', 'employe', 'id', FieldKind.Number),
   tableField('db', 'employe', 'name', FieldKind.String),
@@ -58,6 +60,7 @@ const SELECT: StatementOutcome = {
   result: [ROWS, FIELDS],
   hasLimit: true,
   durationMs: 42,
+  ranAt: RAN_AT,
   tableKeys: NO_TABLE_KEYS,
 };
 
@@ -66,6 +69,7 @@ const UPDATE: StatementOutcome = {
   result: [WRITTEN, []],
   hasLimit: false,
   durationMs: 7,
+  ranAt: RAN_AT,
   tableKeys: NO_TABLE_KEYS,
 };
 
@@ -82,6 +86,7 @@ const COUNT: StatementOutcome = {
   ],
   hasLimit: false,
   durationMs: 3,
+  ranAt: RAN_AT,
   tableKeys: NO_TABLE_KEYS,
 };
 
@@ -327,6 +332,7 @@ const BY_AUTHOR: StatementOutcome = {
   ],
   hasLimit: false,
   durationMs: 12,
+  ranAt: RAN_AT,
   tableKeys: NO_TABLE_KEYS,
 };
 
@@ -423,6 +429,7 @@ const BY_TAG: StatementOutcome = {
   ],
   hasLimit: false,
   durationMs: 9,
+  ranAt: RAN_AT,
   tableKeys: {
     byTable: {
       article: { primaryKey: ['id'] },
@@ -539,6 +546,7 @@ const BY_CATEGORY: StatementOutcome = {
   ],
   hasLimit: false,
   durationMs: 7,
+  ranAt: RAN_AT,
   tableKeys: {
     byTable: {
       article: { primaryKey: ['id'] },

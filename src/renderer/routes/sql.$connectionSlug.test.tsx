@@ -17,6 +17,7 @@ import { FieldKind } from '../../sql/resultField';
 import { tableField } from '../../sql/resultField.testing';
 import { RunMode } from '../../sql/runMode';
 import type { SqlError } from '../../sql/sqlError';
+import type { ResultRow } from '../../sql/types';
 import type { CellDetail } from '../component/CellDetailModal';
 import { createQueryClient } from '../queryClient';
 import { queryKeys } from '../queryKeys';
@@ -59,7 +60,14 @@ function runAction(
   {
     mode = RunMode.Current,
     caretOffset = 0,
+    statement,
     queryClient = createQueryClient(),
+  }: {
+    mode?: RunMode;
+    caretOffset?: number;
+    /** the statement run again from its result, by its identity */
+    statement?: string;
+    queryClient?: ReturnType<typeof createQueryClient>;
   } = {}
 ) {
   return action(queryClient)({
@@ -71,6 +79,7 @@ function runAction(
         raw,
         mode,
         caretOffset: String(caretOffset),
+        ...(statement === undefined ? {} : { statement }),
       }),
     }),
     context: {},
@@ -477,6 +486,116 @@ describe('action', () => {
           runId: expect.any(String),
         },
       ]);
+    });
+  });
+
+  describe('what a statement answered before', () => {
+    const EDITOR = 'SELECT * FROM article;\n\nSELECT * FROM book';
+    const ARTICLE = '0:SELECT * FROM article';
+
+    /** answers each query with rows of its own, a query naming `nope` with an error */
+    const answerInTurn = () => {
+      let answers = 0;
+
+      vi.mocked(window.sql.executeQuery).mockImplementation((query) => {
+        if (query.includes('nope')) {
+          return Promise.reject(sqlError('Table `nope` does not exist'));
+        }
+
+        answers += 1;
+
+        // the page asks for rows as arrays
+        return Promise.resolve([
+          [[answers]] as Array<unknown> as Array<ResultRow>,
+          [],
+        ]);
+      });
+    };
+
+    test('is kept with the outcome that replaced it, when it ran, and nothing older', async () => {
+      answerInTurn();
+      const queryClient = createQueryClient();
+
+      const first = await runAction('shop', EDITOR, { queryClient });
+
+      expect(first.outcomes[0].previous).toBeUndefined();
+
+      await runAction('shop', EDITOR, { queryClient });
+      const third = await runAction('shop', EDITOR, { queryClient });
+      const { previous } = third.outcomes[0];
+
+      // each run answers its USE first
+      expect(third.outcomes[0].result?.[0]).toEqual([[6]]);
+      expect(previous?.result[0]).toEqual([[4]]);
+      expect(previous?.ranAt).toBeInstanceOf(Temporal.Instant);
+      expect(previous).not.toHaveProperty('previous');
+      expect(previous).not.toHaveProperty('runId');
+    });
+
+    test('is the last answer, past the runs that failed', async () => {
+      answerInTurn();
+      const queryClient = createQueryClient();
+
+      await runAction('shop', 'SELECT * FROM nope', { queryClient });
+      expect(
+        (await runAction('shop', 'SELECT * FROM nope', { queryClient }))
+          .outcomes[0].previous
+      ).toBeUndefined();
+
+      await runAction('shop', EDITOR, { queryClient });
+      vi.mocked(window.sql.executeQuery).mockImplementation((query) =>
+        query.startsWith('USE')
+          ? Promise.resolve([[], []])
+          : Promise.reject(sqlError('Lost connection'))
+      );
+      await runAction('shop', EDITOR, { queryClient });
+      answerInTurn();
+
+      const after = await runAction('shop', EDITOR, { queryClient });
+
+      expect(after.outcomes[0].previous?.result[0]).toEqual([[4]]);
+    });
+
+    test('is not that of another statement', async () => {
+      answerInTurn();
+      const queryClient = createQueryClient();
+
+      await runAction('shop', EDITOR, { queryClient });
+
+      const book = await runAction('shop', EDITOR, {
+        caretOffset: EDITOR.indexOf('book'),
+        queryClient,
+      });
+
+      expect(book.outcomes.map(({ previous }) => previous)).toEqual([
+        undefined,
+        undefined,
+      ]);
+    });
+
+    test('runs the statement named, wherever the caret is', async () => {
+      const queryClient = createQueryClient();
+
+      await runAction('shop', EDITOR, { mode: RunMode.All, queryClient });
+      vi.mocked(window.sql.executeQuery).mockClear();
+
+      const { outcomes } = await runAction('shop', EDITOR, {
+        caretOffset: EDITOR.indexOf('book'),
+        statement: ARTICLE,
+        queryClient,
+      });
+
+      expect(sentQueries()).toEqual(['SELECT * FROM article;']);
+      expect(outcomes.map(({ statement }) => statement)).toEqual([
+        ARTICLE,
+        '0:SELECT * FROM book',
+      ]);
+    });
+
+    test('runs nothing when the statement named is no longer in the editor', async () => {
+      await runAction('shop', EDITOR, { statement: '0:SELECT * FROM author' });
+
+      expect(window.sql.executeQuery).not.toHaveBeenCalled();
     });
   });
 

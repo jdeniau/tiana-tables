@@ -6,6 +6,8 @@ import type { ResultRow } from '../../../../sql/types';
 import type { SqlActionReturnTypes, StatementRun } from './RowDataPacketResult';
 import { patchRun } from './patchRun';
 
+const RAN_AT = Temporal.Instant.from('2026-12-18T16:52:05Z');
+
 const field = (table: string, column: string, name = column): ResultField => ({
   ...tableField('shop', table, column, FieldKind.String),
   name,
@@ -24,6 +26,7 @@ function selected(
     result: [rows as Array<unknown> as Array<ResultRow>, fields],
     hasLimit: false,
     durationMs: 1,
+    ranAt: RAN_AT,
     tableKeys: {
       byTable: {},
       withoutTable: NotEditableReason.UnknownColumn,

@@ -56,6 +56,8 @@ export type StatementOutcome =
       hasLimit: boolean;
       /** how long the server took to answer */
       durationMs: number;
+      /** when the server answered */
+      ranAt: Temporal.Instant;
       /** how the cells of each table it reads reach their row, none for a write */
       tableKeys: TableKeys;
       /** the fields a cell written since the run may have changed, by row */
@@ -68,6 +70,7 @@ export type StatementOutcome =
       result?: undefined;
       hasLimit?: undefined;
       durationMs?: undefined;
+      ranAt?: undefined;
       tableKeys?: undefined;
       staleFields?: undefined;
     };
@@ -84,7 +87,12 @@ export type StatementRun = StatementOutcome & {
   statement: string;
   /** a new id each time the statement runs: a cell written patches its rows, which stay the same run */
   runId: string;
+  /** what the statement last answered before this run, kept in memory to compare with */
+  previous?: AnsweredOutcome;
 };
+
+/** An outcome the server answered without an error. */
+export type AnsweredOutcome = Exclude<StatementOutcome, { error: SqlError }>;
 
 export type SqlActionReturnTypes = {
   /** the outcome of each statement of the editor that ran, in the editor's order */
