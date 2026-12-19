@@ -22,6 +22,7 @@ import { tableField } from '../../sql/resultField.testing';
 import type { SelectLabelsRequest } from '../../sql/selectLabels';
 import type { ResultRow } from '../../sql/types';
 import { type UpdateCellRequest, UpdateCellStatus } from '../../sql/updateCell';
+import { RowChange } from './Query/RawSqlResult/resultDiff';
 import {
   Region,
   RegionBody,
@@ -319,6 +320,66 @@ export const Loading: Story = {
     result: null,
     loading: true,
     primaryKeys: ['id'],
+  },
+};
+
+const COMPARED_FIELDS = makeFields(4);
+
+/**
+ * A result compared with the one it replaced: a rule opens each row that differs, in the colour of its change;
+ * a changed cell is framed, the value it held struck through before the one it holds; a removed row is struck through and read-only.
+ */
+export const Compared: Story = {
+  args: {
+    fields: COMPARED_FIELDS,
+    primaryKeys: ['id'],
+    result: [
+      { id: 1, name: 'loom', linkedId: 10, price: 12 },
+      { id: 2, name: 'shuttle', linkedId: 11, price: 9 },
+      { id: 3, name: 'bobbin', linkedId: 12, price: 5 },
+      { id: 4, name: 'spindle', linkedId: 13, price: 3 },
+      { id: 5, name: 'warp', linkedId: 14, price: 7 },
+    ],
+    rowDiffs: [
+      { change: RowChange.Same },
+      { change: RowChange.Changed, was: new Map([[3, 8]]) },
+      { change: RowChange.Removed },
+      { change: RowChange.Added },
+      { change: RowChange.Changed, was: new Map([[1, null]]) },
+    ],
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    const row = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`tr[data-row-id="${id}"]`);
+    const cell = (id: string, column: number) =>
+      row(id)?.querySelectorAll<HTMLElement>('td')[column];
+
+    await waitFor(() => expect(row('1')).not.toBeNull());
+    expect(
+      ['1', '2', '3', '4', '5'].map((id) => row(id)?.dataset.change)
+    ).toEqual([undefined, 'changed', 'removed', 'added', 'changed']);
+
+    const price = cell('2', 3);
+
+    expect(getComputedStyle(price!, '::before').content).toBe('"8"');
+    expect(getComputedStyle(cell('5', 1)!, '::before').content).toBe(
+      '"(NULL)"'
+    );
+    expect(cell('2', 2)?.dataset.was).toBeUndefined();
+    expect(getComputedStyle(cell('4', 0)!).boxShadow).toContain('inset');
+    expect(getComputedStyle(cell('1', 0)!).boxShadow).toBe('none');
+    expect(
+      getComputedStyle(cell('3', 1)!.firstElementChild!).textDecorationLine
+    ).toBe('line-through');
+
+    await userEvent.dblClick(cell('3', 1)!);
+
+    const reason = await within(document.body).findByText(
+      'Read-only: this row is no longer in the result, shown to compare with the one kept.'
+    );
+
+    // the modal fades in
+    await waitFor(() => expect(reason).toBeVisible());
   },
 };
 

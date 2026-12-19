@@ -11,7 +11,7 @@ export enum RowChange {
 }
 
 /** The difference of one row, which the grid draws. */
-interface RowDiff {
+export interface RowDiff {
   change: RowChange;
   /** for a changed row, the value each changed field held, by its index in the fields */
   was?: ReadonlyMap<number, unknown>;

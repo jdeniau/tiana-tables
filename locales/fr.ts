@@ -23,6 +23,7 @@ const fr: Translation = {
     ' keyNotInResult {Lecture seule : sélectionnez toute la clé primaire de la table de cette colonne pour la modifier.}' +
     " keysUnread {Lecture seule : la clé primaire de la table de cette colonne n'a pas pu être lue.}" +
     " noPrimaryKey {Lecture seule : aucune clé primaire n'identifie cette ligne.}" +
+    " removed {Lecture seule : cette ligne n'est plus dans le résultat, montrée pour comparer avec celui gardé.}" +
     ' stale {Lecture seule : lue avant la dernière écriture dans sa ligne. Relancez la requête pour la modifier.}' +
     ' tableReadTwice {Lecture seule : la requête lit deux fois la table de cette colonne, sa ligne est ambiguë.}' +
     " unknownColumn {Lecture seule : cette colonne n'appartient à aucune table de cette base.}" +

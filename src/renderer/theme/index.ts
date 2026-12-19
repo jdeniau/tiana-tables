@@ -70,6 +70,18 @@ export const keywordForeground = ({ theme }: StyledProps): string =>
 export const emphasisForeground = ({ theme }: StyledProps): string =>
   theme.palette.base07;
 
+/** A row of a result added since the result kept to compare with (base0B, diff inserted) */
+export const insertedForeground = ({ theme }: StyledProps): string =>
+  theme.palette.base0B;
+
+/** A row of a result removed since the result kept to compare with (base08, diff deleted) */
+export const deletedForeground = ({ theme }: StyledProps): string =>
+  theme.palette.base08;
+
+/** A cell of a result changed since the result kept to compare with (base0E) */
+export const changedForeground = ({ theme }: StyledProps): string =>
+  theme.palette.base0E;
+
 /**
  * The accent mark of the frame: the Run fill, the pip on the active item, the
  * rule beside the current statement (base0D). Same slot as
