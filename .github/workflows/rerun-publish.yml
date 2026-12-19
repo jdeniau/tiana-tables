@@ -1,0 +1,27 @@
+name: Re-run publish jobs that never started
+
+on:
+  workflow_run:
+    workflows: [Publish release]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  rerun:
+    # GitHub cancels a job no hosted runner acquired after about 15 minutes, and that delay cannot be raised
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run the jobs cancelled before their first step
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          never_started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '[.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0)] | length')
+          if [ "$never_started" -gt 0 ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs"
+          fi
