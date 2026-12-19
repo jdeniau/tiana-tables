@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # one macOS job builds both architectures: an arm64 runner sometimes never starts (capacity), leaving its zip out of the release
-        os: [ubuntu-latest, windows-latest, macos-15-intel]
+        # one arm64 job builds both macOS architectures: GitHub retires its Intel runners in August 2027
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
 
     steps:
