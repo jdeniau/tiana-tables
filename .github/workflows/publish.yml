@@ -15,7 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15-intel, macos-latest]
+        # one macOS job builds both architectures: an arm64 runner sometimes never starts (capacity), leaving its zip out of the release
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -77,18 +78,8 @@ jobs:
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           cp $PP_PATH ~/Library/MobileDevice/Provisioning\ Profiles
 
-        # Issue with max opened file on arm macos
-      - name: 'change ulimit for arm macos'
-        if: startsWith(matrix.os, 'macos-14')
-        run: ulimit -n 999999
-
-        # Issue with max opened file on arm macos
-      - name: 'change launchctl limit for arm macos'
-        if: startsWith(matrix.os, 'macos-14')
-        run: sudo launchctl limit maxfiles 999999 999999
-
       - name: Sign & Publish Electron app
-        run: yarn publish
+        run: yarn publish ${{ runner.os == 'macOS' && '--arch=x64,arm64' || '' }}
         env:
           # MacOS sign specific
           APPLE_SIGN_ID: ${{ secrets.APPLE_SIGN_ID }}
