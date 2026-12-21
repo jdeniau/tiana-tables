@@ -196,7 +196,7 @@ export class HistoryContinuation {
 }
 
 /** where `typed` ends in `run`, whatever their case and however long their blanks, `-1` when the run does not start with it */
-function endOfPrefix(run: string, typed: string): number {
+export function endOfPrefix(run: string, typed: string): number {
   let position = 0;
   let index = 0;
 

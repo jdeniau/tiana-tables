@@ -9,6 +9,7 @@ import { ThemeProvider } from 'styled-components';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_THEME } from '../../configuration/themes';
 import { ForeignKeysContextProvider } from '../../contexts/ForeignKeysContext';
+import { OpenTablesContextProvider } from '../../contexts/OpenTablesContext';
 import { NotEditableReason } from '../../sql/columnEditing';
 import { type ForeignKey, RelationKind } from '../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../sql/engine';
@@ -24,8 +25,14 @@ import SqlPage, { action, loader } from './sql.$connectionSlug';
 
 // the page alone: Monaco, the result grid and the contexts they read stay out
 vi.mock('../component/MonacoEditor/RawSqlEditor', () => ({
-  RawSqlEditor: ({ defaultValue }: { defaultValue?: string }) => (
-    <output>{defaultValue}</output>
+  RawSqlEditor: ({
+    defaultValue,
+    startingTable,
+  }: {
+    defaultValue?: string;
+    startingTable?: string | null;
+  }) => (
+    <output data-starting-table={String(startingTable)}>{defaultValue}</output>
   ),
 }));
 /** what the page hands its result panel */
@@ -710,7 +717,15 @@ describe('the page', () => {
       [
         {
           path: '/connections/:connectionSlug/:databaseName/sql',
-          Component: SqlPage,
+          Component: () => (
+            <OpenTablesContextProvider
+              connectionSlug="client-a"
+              database="shop"
+              openTables={[]}
+            >
+              <SqlPage />
+            </OpenTablesContextProvider>
+          ),
           // a navigation that resolves later, as in the app
           loader: () => ({ displayAfterByTable: {} }),
         },
@@ -751,6 +766,14 @@ describe('the page', () => {
 
     expect(container.querySelector('output')?.textContent).toBe(
       'SELECT 2 AS client_b'
+    );
+  });
+
+  test('starts a query on no table when the database opens on it', async () => {
+    await renderPage();
+
+    expect(container.querySelector('output')?.dataset.startingTable).toBe(
+      'null'
     );
   });
 

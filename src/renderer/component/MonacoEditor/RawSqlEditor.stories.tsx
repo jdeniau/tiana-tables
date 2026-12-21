@@ -1,4 +1,6 @@
+import { type ReactNode, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useQueryClient } from '@tanstack/react-query';
 import type monaco from 'monaco-editor';
 import { expect, fn, waitFor } from 'storybook/test';
 import { styled } from 'styled-components';
@@ -11,6 +13,11 @@ import {
   RelationKind,
 } from '../../../sql/dialect/metadata';
 import { DatabaseEngine } from '../../../sql/engine';
+import {
+  Clause,
+  type QueryHistoryContent,
+} from '../../../sql/history/recordedStatement';
+import { queryKeys } from '../../queryKeys';
 import { size } from '../../theme';
 import { RegionBody } from '../Style/Region';
 import { RawSqlEditor } from './RawSqlEditor';
@@ -331,5 +338,92 @@ export const AutoFocus: Story = {
     await expect(editor.hasTextFocus()).toBe(true);
     await expect(editor.getPosition()).toEqual({ lineNumber: 41, column: 21 });
     await expect(editor.getScrollTop()).toBeGreaterThan(0);
+  },
+};
+
+/** a history whose most run select list on `employe` alone is its id and gender */
+const HISTORY: QueryHistoryContent = {
+  runs: [],
+  blocks: [
+    {
+      clause: Clause.Select,
+      sql: 'SELECT e.id, e.gender',
+      shape: 'SELECT employe . id , employe . gender',
+      aliases: { e: 'employe' },
+      runCount: 4,
+    },
+  ],
+};
+
+/** the history, loaded before the editor mounts */
+function WithHistory({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+
+  useState(() =>
+    queryClient.setQueryData(queryKeys.queryHistory('', ''), HISTORY)
+  );
+
+  return children;
+}
+
+/** the ghost text the editor shows: Monaco draws its first line on the caret's, those below it in a zone of their own */
+function ghostText(canvasElement: HTMLElement): string {
+  const textOf = (selector: string) =>
+    [...canvasElement.querySelectorAll(selector)]
+      .map((element) => element.textContent)
+      .join('')
+      // Monaco draws a space as a non-breaking one
+      .replaceAll('\u00a0', ' ');
+
+  return [textOf('.ghost-text-decoration'), textOf('.ghost-text')]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * Waits out the 50 ms Monaco gives a ghost text before announcing it to screen readers:
+ * a ghost text that changes sooner rejects that wait, and nothing catches it.
+ */
+function announced(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 100));
+}
+
+/** the SQL page reached from a table: from its first letter, the ghost text starts a query on it, its usual columns first */
+export const StartingQuery: Story = {
+  args: { autoFocus: true, defaultValue: '', startingTable: 'employe' },
+  decorators: [
+    (Story) => (
+      <WithHistory>
+        <Story />
+      </WithHistory>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const editor = await findEditor();
+
+    // a letter typed in the first few hundred milliseconds opens the list of keywords instead
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    editor.trigger('keyboard', 'type', { text: 'S' });
+    await waitFor(() =>
+      expect(ghostText(canvasElement)).toBe(
+        'ELECT e.id, e.gender\nFROM employe e'
+      )
+    );
+    await announced();
+
+    editor.trigger('keyboard', 'editor.action.inlineSuggest.showNext', {});
+    await waitFor(() =>
+      expect(ghostText(canvasElement)).toBe('ELECT *\nFROM employe e')
+    );
+    await announced();
+
+    editor.trigger('keyboard', 'type', { text: 'elect *' });
+    await waitFor(() =>
+      expect(ghostText(canvasElement)).toBe('FROM employe e')
+    );
+    await announced();
+
+    editor.trigger('keyboard', 'editor.action.inlineSuggest.commit', {});
+    await expect(editor.getValue()).toBe('Select *\nFROM employe e');
   },
 };

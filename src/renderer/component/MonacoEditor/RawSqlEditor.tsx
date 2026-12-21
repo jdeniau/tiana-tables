@@ -137,6 +137,8 @@ type Props = {
    * columns coming from nowhere. Must stay on a single line.
    */
   queryPrefix?: string;
+  /** the table the ghost text starts a query on, `null` for a query on no table: none when `undefined` */
+  startingTable?: string | null;
   style?: CSSProperties;
   monacoOptions?: monaco.editor.IStandaloneEditorConstructionOptions;
 };
@@ -150,6 +152,7 @@ export function RawSqlEditor({
   onCaretStatementChange,
   onSubmit,
   queryPrefix,
+  startingTable,
   ref,
   style,
   monacoOptions,
@@ -166,7 +169,7 @@ export function RawSqlEditor({
   const theme = useTheme();
 
   useCompletion();
-  useGhostText();
+  useGhostText(startingTable);
   useSemanticTokens();
 
   useImperativeHandle(

@@ -33,6 +33,8 @@ Those features run in a worker it creates through Monaco's **pre-0.45** API. Fro
 
 Only the tokenizer and the language registration are kept from that package.
 
+**Monaco is driven through its public API alone: a behaviour it offers no option or provider field for waits for Monaco's own trigger.** `getContribution` and a contribution's fields are internals a version bump breaks silently. The ghost text is asked for on a change of content only, so a blank editor shows it from the first keystroke, not on focus.
+
 ## Token names — the trap that already bit twice
 
 The Monarch tokenizer appends `tokenPostfix: '.sql'` to **every** token, and its class names are not the ones Monaco's built-in SQL grammar uses:
