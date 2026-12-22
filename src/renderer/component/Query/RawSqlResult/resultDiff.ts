@@ -113,10 +113,7 @@ export function diffResults<Row extends ResultRow>(
     if (currentIndex !== undefined) {
       lastMatched = currentIndex;
     } else {
-      removedAfter.set(lastMatched, [
-        ...(removedAfter.get(lastMatched) ?? []),
-        keptIndex,
-      ]);
+      removedAfter.getOrInsert(lastMatched, []).push(keptIndex);
     }
   }
 

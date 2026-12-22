@@ -299,6 +299,16 @@ describe('diffResults', () => {
     ).toBeNull();
   });
 
+  test('lists the rows removed in a time that grows with their count, not its square', () => {
+    const rows = Array.from({ length: 50_000 }, (_, id) => [id, 'Le Fil', 12]);
+    const started = performance.now();
+    const diff = diffResults(result(rows), result([]), true, KEYED, 'shop');
+
+    // 0.07 s, 5.7 s when each removed row copied those before it
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(diff?.counts[RowChange.Removed]).toBe(50_000);
+  });
+
   test('compares an expression whose kind SQLite read from other values', () => {
     const doubled = (kind: FieldKind) =>
       FIELDS.with(2, { name: 'double', origin: null, kind });
