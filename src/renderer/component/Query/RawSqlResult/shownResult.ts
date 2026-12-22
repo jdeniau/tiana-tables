@@ -1,3 +1,5 @@
+import { NotEditableReason } from '../../../../sql/columnEditing';
+import type { TableKeys } from '../../../../sql/tableKeys';
 import { type ResultRow, isWriteResult } from '../../../../sql/types';
 import type { StaleFields } from '../../TableGrid';
 import type { StatementOutcome, StatementRun } from './RowDataPacketResult';
@@ -15,6 +17,8 @@ export interface ShownResult {
   rowDiffs: Array<RowDiff> | undefined;
   /** the fields of each of `rows` read before a write, by position */
   staleFields: StaleFields | undefined;
+  /** how its cells reach their row: none while compared, where a write would move the rows under their selection */
+  tableKeys: TableKeys;
   /** the comparison: none outside one, `null` when the columns changed since the answer kept */
   diff?: ResultDiff<ResultRow> | null;
 }
@@ -45,7 +49,12 @@ export function shownResult(
     return null;
   }
 
-  const plain = { rows, rowDiffs: undefined, staleFields: run.staleFields };
+  const plain = {
+    rows,
+    rowDiffs: undefined,
+    staleFields: run.staleFields,
+    tableKeys: run.tableKeys,
+  };
   const { previous } = run;
   const keptRows = previous && rowsOf(previous);
 
@@ -82,6 +91,21 @@ export function shownResult(
     rows: positions.map((position) => diff.rows[position]),
     rowDiffs: positions.map((position) => diff.diffs[position]),
     staleFields: run.staleFields && staleFields,
+    tableKeys: readOnly(run.tableKeys),
     diff,
+  };
+}
+
+/** `keys` with every table read-only while compared */
+function readOnly({ byTable, viewFields }: TableKeys): TableKeys {
+  return {
+    byTable: Object.fromEntries(
+      Object.keys(byTable).map((table) => [
+        table,
+        { reason: NotEditableReason.Compared },
+      ])
+    ),
+    withoutTable: NotEditableReason.Compared,
+    viewFields,
   };
 }

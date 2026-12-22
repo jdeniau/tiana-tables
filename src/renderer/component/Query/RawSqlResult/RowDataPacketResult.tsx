@@ -276,7 +276,7 @@ function OutcomePane({
             panelOpenAtom={panelOpenAtom}
             labels={labels}
             onRowsShown={onRowsShown}
-            tableKeys={outcome.tableKeys}
+            tableKeys={shown.tableKeys}
             staleFields={shown.staleFields}
             onValueUpdated={onValueUpdated}
             ref={gridRef}

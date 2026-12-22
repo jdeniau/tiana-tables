@@ -865,11 +865,8 @@ export const ColumnsChanged: Story = {
   },
 };
 
-/**
- * A cell written while compared becomes the new value of its row, the one it replaced shown as what it was.
- * Right-click a `titre` to set it to NULL.
- */
-export const WrittenWhileCompared: Story = {
+/** a cell compared cannot be written: double-click a `titre` */
+export const ReadOnlyWhileCompared: Story = {
   args: { data: rerunOf(ARTICLES_LATER), submitting: false, rowsAsArray: true },
   decorators: [
     (Story) => (
@@ -885,29 +882,14 @@ export const WrittenWhileCompared: Story = {
     ...IN_DATABASE,
   ],
   render: (args) => <EditableResult {...args} />,
-  play: async ({ canvas, canvasElement, userEvent }) => {
+  play: async ({ canvas, userEvent }) => {
     await userEvent.click(
       canvas.getByRole('button', { name: /^Compare with/ })
     );
-    expect(changesShown(canvasElement)[2]).toBe('same');
+    await userEvent.dblClick(canvas.getByText('La Navette'));
 
-    await userEvent.pointer({
-      keys: '[MouseRight]',
-      target: canvas.getByText('La Navette'),
-    });
-    await userEvent.click(
-      await within(document.body).findByRole('menuitem', {
-        name: /Set to NULL/,
-      })
-    );
-
-    await waitFor(() => expect(changesShown(canvasElement)[2]).toBe('changed'));
-
-    const titre = canvasElement.querySelectorAll<HTMLElement>(
-      'tr[data-row-id="2"] td'
-    )[1];
-
-    expect(getComputedStyle(titre, '::before').content).toBe('"La Navette"');
-    expect(canvas.getByTitle('2 rows changed')).toHaveTextContent('~2');
+    expect(
+      await within(document.body).findByText(/^Read-only while comparing/)
+    ).toBeTruthy();
   },
 };

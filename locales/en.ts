@@ -16,12 +16,12 @@ export default {
   'cell.detail.readOnly':
     '{reason, select,' +
     ' binary {Read-only: a binary column cannot be edited as text.}' +
+    ' compared {Read-only while comparing: stop comparing to edit it.}' +
     ' generated {Read-only: this column is computed by the server.}' +
     ' indirectRead {Read-only: the statement does not read this column straight from its table (a view, a subquery, a UNION or a WITH).}' +
     " keyNotInResult {Read-only: select the whole primary key of this column's table to edit it.}" +
     " keysUnread {Read-only: the primary key of this column's table could not be read.}" +
     ' noPrimaryKey {Read-only: no primary key identifies this row.}' +
-    ' removed {Read-only: this row is no longer in the result, shown to compare with the one kept.}' +
     ' stale {Read-only: read before the last write to its row. Run the query again to edit it.}' +
     " tableReadTwice {Read-only: the statement reads this column's table twice, so its row is ambiguous.}" +
     ' unknownColumn {Read-only: this column belongs to no table of this database.}' +

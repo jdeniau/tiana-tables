@@ -153,7 +153,7 @@ interface TableGridProps<R extends ResultRow> {
   tableKeys?: TableKeys;
   /** the cells drawn faded, with a tooltip: read before a write changed what they show */
   staleFields?: StaleFields;
-  /** how each row differs from a result kept to compare with, by its position in `result`; a removed row is read-only */
+  /** how each row differs from a result kept to compare with, by its position in `result` */
   rowDiffs?: ReadonlyArray<RowDiff>;
   /**
    * Called once a cell has been written, with the value the server now holds.
@@ -497,8 +497,7 @@ function TableGrid<Row extends ResultRow>({
           columnsMeta,
           rowsAsArray,
           primaryKeys,
-          staleFields?.[cell.row.index],
-          rowDiffs?.[cell.row.index]?.change === RowChange.Removed
+          staleFields?.[cell.row.index]
         )
       );
     }
@@ -527,8 +526,7 @@ function TableGrid<Row extends ResultRow>({
             columnsMeta,
             rowsAsArray,
             primaryKeys,
-            staleFields?.[cell.row.index],
-            rowDiffs?.[cell.row.index]?.change === RowChange.Removed
+            staleFields?.[cell.row.index]
           )
         );
       }
@@ -544,8 +542,7 @@ function TableGrid<Row extends ResultRow>({
             columnsMeta,
             rowsAsArray,
             primaryKeys,
-            staleFields?.[cell.row.index],
-            rowDiffs?.[cell.row.index]?.change === RowChange.Removed
+            staleFields?.[cell.row.index]
           ),
           x,
           y,
@@ -597,8 +594,7 @@ function TableGrid<Row extends ResultRow>({
             columnsMeta,
             rowsAsArray,
             primaryKeys,
-            staleFields?.[row.index],
-            rowDiffs?.[row.index]?.change === RowChange.Removed
+            staleFields?.[row.index]
           )
         )
     );
@@ -887,9 +883,7 @@ function cellDetailOf<Row extends ResultRow>(
   rowsAsArray: boolean,
   primaryKeys: Array<string> | undefined,
   /** the indexes of the row's fields read before a write */
-  staleFields: ReadonlyArray<number> | undefined,
-  /** the row is no longer in the result, shown to compare with */
-  removed: boolean
+  staleFields: ReadonlyArray<number> | undefined
 ): CellDetail {
   const cell = {
     column,
@@ -899,17 +893,13 @@ function cellDetailOf<Row extends ResultRow>(
   };
 
   if (!rowsAsArray) {
-    const rowKey = removed ? null : buildRowKey(row.original, primaryKeys);
+    const rowKey = buildRowKey(row.original, primaryKeys);
 
     return {
       ...cell,
       rowByColumn: row.original,
       rowKey,
-      noKeyReason: removed
-        ? NotEditableReason.Removed
-        : rowKey
-          ? null
-          : NotEditableReason.NoPrimaryKey,
+      noKeyReason: rowKey ? null : NotEditableReason.NoPrimaryKey,
     };
   }
 
@@ -935,15 +925,6 @@ function cellDetailOf<Row extends ResultRow>(
   const rowKey = tableKey?.primaryKey
     ? buildRowKey(rowByColumn, tableKey.primaryKey)
     : null;
-
-  if (rowKey && removed) {
-    return {
-      ...cell,
-      rowByColumn,
-      rowKey: null,
-      noKeyReason: NotEditableReason.Removed,
-    };
-  }
 
   if (rowKey && staleFields?.includes(column.fieldIndex)) {
     return {
@@ -974,8 +955,7 @@ function menuTargetOf<Row extends ResultRow>(
   columnsMeta: ReadonlyArray<ColumnMeta>,
   rowsAsArray: boolean,
   primaryKeys: Array<string> | undefined,
-  staleFields: ReadonlyArray<number> | undefined,
-  removed: boolean
+  staleFields: ReadonlyArray<number> | undefined
 ): Omit<CellMenuTarget, 'x' | 'y'> {
   return {
     ...cellDetailOf(
@@ -984,8 +964,7 @@ function menuTargetOf<Row extends ResultRow>(
       columnsMeta,
       rowsAsArray,
       primaryKeys,
-      staleFields,
-      removed
+      staleFields
     ),
     // the columns of the result, without the caller's own
     row: columnsMeta
@@ -1137,7 +1116,6 @@ function BodyRowInner<Row extends ResultRow>({
   const original = row.original;
   const valueOf = (column: ColumnMeta): unknown =>
     columnValue(original, column, rowsAsArray);
-  const removed = diff?.change === RowChange.Removed;
 
   return (
     <tr
@@ -1237,8 +1215,7 @@ function BodyRowInner<Row extends ResultRow>({
                   columnsMeta,
                   rowsAsArray,
                   primaryKeys,
-                  staleFields,
-                  removed
+                  staleFields
                 )
               );
             }}
@@ -1253,8 +1230,7 @@ function BodyRowInner<Row extends ResultRow>({
                   columnsMeta,
                   rowsAsArray,
                   primaryKeys,
-                  staleFields,
-                  removed
+                  staleFields
                 ),
                 x: event.clientX,
                 y: event.clientY,

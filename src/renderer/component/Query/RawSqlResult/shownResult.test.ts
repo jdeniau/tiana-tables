@@ -69,6 +69,7 @@ describe('shownResult', () => {
     ]);
     expect(shown?.rowDiffs).toBeUndefined();
     expect(shown?.staleFields).toEqual({ 1: [1] });
+    expect(shown?.tableKeys).toBe(KEYED);
     expect(shown?.diff).toBeUndefined();
   });
 
@@ -89,6 +90,16 @@ describe('shownResult', () => {
     ]);
     expect(shown?.staleFields).toEqual({ 2: [1] });
     expect(shown?.staleFields?.[2]).toBe(STALE);
+  });
+
+  test('holds every cell read-only while compared', () => {
+    const shown = shownResult(RUN, { onlyChanges: false }, true, 'shop');
+
+    expect(shown?.tableKeys).toEqual({
+      byTable: { article: { reason: NotEditableReason.Compared } },
+      withoutTable: NotEditableReason.Compared,
+      viewFields: [],
+    });
   });
 
   test('leaves the rows that did not change out when asked', () => {
@@ -131,6 +142,7 @@ describe('shownResult', () => {
 
     expect(shown?.rows).toHaveLength(3);
     expect(shown?.rowDiffs).toBeUndefined();
+    expect(shown?.tableKeys).toBe(KEYED);
     expect(shown?.diff).toBeNull();
   });
 

@@ -20,8 +20,8 @@ export enum NotEditableReason {
   KeysUnread = 'keysUnread',
   /** read before a write to its row, whose key may lead to another row since */
   Stale = 'stale',
-  /** a row of the result kept to compare with, which the current result no longer holds */
-  Removed = 'removed',
+  /** shown compared with a result kept: a write would move the rows under their selection */
+  Compared = 'compared',
 }
 
 /** Why no row of a table can be reached from a cell: every reason but those of the column itself. */
