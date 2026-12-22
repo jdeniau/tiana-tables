@@ -131,8 +131,6 @@ type Props = {
     detail: CellDetail,
     value: unknown
   ) => void;
-  /** runs one statement again, by its `statementIdentity`, wherever the caret is */
-  onRerun?: (statement: string) => void;
 };
 
 enum View {
@@ -324,7 +322,6 @@ export default function RawSqlResult({
   rowsAsArray = false,
   displayAfterByTable,
   onValueUpdated,
-  onRerun,
 }: Props) {
   const { t } = useTranslation();
   const { database } = useDatabaseContext();
@@ -561,7 +558,6 @@ export default function RawSqlResult({
                 <ComparisonTools
                   comparison={comparison}
                   keptAt={keptAt}
-                  onRerun={onRerun && (() => onRerun(outcome.statement))}
                   onChange={compare}
                 />
               )}

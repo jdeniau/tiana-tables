@@ -313,9 +313,6 @@ const fr: Translation = {
     ' primaryKey {Lignes rapprochées par clé primaire · résultat gardé : {time}, en mémoire pour cette session}' +
     ' other {Pas de clé primaire dans le résultat : lignes rapprochées sur tout leur contenu, une ligne modifiée paraît donc supprimée puis ajoutée}}',
   'rawSql.result.compare.nothingChanged': 'Rien n’a changé depuis {time}.',
-  'rawSql.result.compare.rerun': 'Relancer et comparer',
-  'rawSql.result.compare.rerun.title':
-    'Relance la même requête et compare avec le résultat gardé en mémoire',
   'rawSql.result.compare.rows':
     '{rows, select, changes {Changements} other {Toutes les lignes}}',
   'rawSql.result.compare.stop': 'Arrêter la comparaison',

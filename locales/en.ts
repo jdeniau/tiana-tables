@@ -317,9 +317,6 @@ export default {
     ' primaryKey {Rows matched by primary key · kept result: {time}, in memory for this session}' +
     ' other {No primary key in the result: rows matched by their whole content, so a changed row reads as removed and added}}',
   'rawSql.result.compare.nothingChanged': 'Nothing changed since {time}.',
-  'rawSql.result.compare.rerun': 'Run again & compare',
-  'rawSql.result.compare.rerun.title':
-    'Run the same query again and compare with the result kept in memory',
   'rawSql.result.compare.rows':
     '{rows, select, changes {Changes} other {All rows}}',
   'rawSql.result.compare.stop': 'Stop comparing',

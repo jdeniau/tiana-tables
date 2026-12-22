@@ -1,6 +1,6 @@
 import { type ComponentProps, useEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import connectionDecorator from '../../../../../.storybook/decorators/connectionDecorator';
 import reactRouterDecorator from '../../../../../.storybook/decorators/reactRouterDecorator';
 import { AllColumnsContextProvider } from '../../../../contexts/AllColumnsContext';
@@ -862,31 +862,6 @@ export const ColumnsChanged: Story = {
       canvas.getByText(/^The columns changed since .*: nothing to compare\.$/)
     ).toBeInTheDocument();
     expect(changesShown(canvasElement)).toEqual(['same', 'same', 'same']);
-  },
-};
-
-/** a statement run for the first time has nothing kept: it can only be run again, compared from then on */
-export const RunAgainAndCompare: Story = {
-  args: {
-    data: runOf([ARTICLES]),
-    submitting: false,
-    rowsAsArray: true,
-    onRerun: fn(),
-  },
-  decorators: IN_DATABASE,
-  play: async ({ args, canvas, userEvent }) => {
-    expect(canvas.queryByRole('button', { name: /^Compare with/ })).toBeNull();
-
-    await userEvent.click(
-      canvas.getByRole('button', { name: /Run again & compare/ })
-    );
-
-    expect(args.onRerun).toHaveBeenCalledWith(
-      '0:SELECT id, titre, prix FROM article'
-    );
-    expect(
-      canvas.getByRole('button', { name: 'Stop comparing' })
-    ).toBeInTheDocument();
   },
 };
 

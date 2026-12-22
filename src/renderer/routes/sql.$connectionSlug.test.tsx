@@ -4,11 +4,7 @@
 import { act } from 'react';
 import { QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
-import {
-  type ActionFunction,
-  RouterProvider,
-  createMemoryRouter,
-} from 'react-router-dom';
+import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_THEME } from '../../configuration/themes';
@@ -38,11 +34,10 @@ const resultPanel = vi.hoisted(() => ({
   onValueUpdated: undefined as
     | undefined
     | ((statement: number, detail: CellDetail, value: unknown) => void),
-  onRerun: undefined as undefined | ((statement: string) => void),
 }));
 vi.mock('../component/Query/RawSqlResult/RowDataPacketResult', () => ({
-  default: (props: typeof resultPanel) => {
-    Object.assign(resultPanel, props);
+  default: ({ onValueUpdated }: Pick<typeof resultPanel, 'onValueUpdated'>) => {
+    resultPanel.onValueUpdated = onValueUpdated;
 
     return null;
   },
@@ -65,14 +60,7 @@ function runAction(
   {
     mode = RunMode.Current,
     caretOffset = 0,
-    statement,
     queryClient = createQueryClient(),
-  }: {
-    mode?: RunMode;
-    caretOffset?: number;
-    /** the statement run again from its result, by its identity */
-    statement?: string;
-    queryClient?: ReturnType<typeof createQueryClient>;
   } = {}
 ) {
   return action(queryClient)({
@@ -84,7 +72,6 @@ function runAction(
         raw,
         mode,
         caretOffset: String(caretOffset),
-        ...(statement === undefined ? {} : { statement }),
       }),
     }),
     context: {},
@@ -496,7 +483,6 @@ describe('action', () => {
 
   describe('what a statement answered before', () => {
     const EDITOR = 'SELECT * FROM article;\n\nSELECT * FROM book';
-    const ARTICLE = '0:SELECT * FROM article';
 
     /** answers each query with rows of its own, a query naming `nope` with an error */
     const answerInTurn = () => {
@@ -576,31 +562,6 @@ describe('action', () => {
         undefined,
         undefined,
       ]);
-    });
-
-    test('runs the statement named, wherever the caret is', async () => {
-      const queryClient = createQueryClient();
-
-      await runAction('shop', EDITOR, { mode: RunMode.All, queryClient });
-      vi.mocked(window.sql.executeQuery).mockClear();
-
-      const { outcomes } = await runAction('shop', EDITOR, {
-        caretOffset: EDITOR.indexOf('book'),
-        statement: ARTICLE,
-        queryClient,
-      });
-
-      expect(sentQueries()).toEqual(['SELECT * FROM article;']);
-      expect(outcomes.map(({ statement }) => statement)).toEqual([
-        ARTICLE,
-        '0:SELECT * FROM book',
-      ]);
-    });
-
-    test('runs nothing when the statement named is no longer in the editor', async () => {
-      await runAction('shop', EDITOR, { statement: '0:SELECT * FROM author' });
-
-      expect(window.sql.executeQuery).not.toHaveBeenCalled();
     });
   });
 
@@ -801,14 +762,12 @@ describe('action', () => {
 });
 
 describe('the page', () => {
-  const LATEST: Record<string, string> = {
+  const latest: Record<string, string> = {
     'client-a': 'SELECT 1 AS client_a',
     'client-b': 'SELECT 2 AS client_b',
   };
-  let latest = LATEST;
 
   beforeEach(() => {
-    latest = { ...LATEST };
     window.sqlFileStorage = {
       loadLatest: vi.fn((slug: string) =>
         Promise.resolve(latest[slug] ?? null)
@@ -830,8 +789,7 @@ describe('the page', () => {
   /** the page of the database `shop` of `client-a` */
   async function renderPage(
     queryClient = createQueryClient(),
-    foreignKeys: Array<ForeignKey> = [],
-    action?: ActionFunction
+    foreignKeys: Array<ForeignKey> = []
   ) {
     const router = createMemoryRouter(
       [
@@ -840,7 +798,6 @@ describe('the page', () => {
           Component: SqlPage,
           // a navigation that resolves later, as in the app
           loader: () => ({ displayAfterByTable: {} }),
-          action,
         },
       ],
       { initialEntries: ['/connections/client-a/shop/sql'] }
@@ -880,27 +837,6 @@ describe('the page', () => {
     expect(container.querySelector('output')?.textContent).toBe(
       'SELECT 2 AS client_b'
     );
-  });
-
-  test('runs again the statement a result names, wherever the caret is', async () => {
-    latest['client-a'] = 'SELECT 1;\nSELECT 2';
-    const submitted: Array<Record<string, FormDataEntryValue>> = [];
-
-    await renderPage(createQueryClient(), [], async ({ request }) => {
-      submitted.push(Object.fromEntries(await request.formData()));
-
-      return null;
-    });
-    await act(async () => resultPanel.onRerun?.('0:SELECT 2'));
-
-    expect(submitted).toEqual([
-      {
-        raw: 'SELECT 1;\nSELECT 2',
-        mode: RunMode.Current,
-        caretOffset: '0',
-        statement: '0:SELECT 2',
-      },
-    ]);
   });
 
   test('writes the value of a cell into the run, and asks anew the labels and the rows read from its table alone', async () => {

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { CloseOutlined, ReloadOutlined } from '@ant-design/icons';
+import { CloseOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
 import { styled } from 'styled-components';
 import { useTranslation } from '../../../../i18n';
@@ -102,14 +102,11 @@ export function ComparisonCounts({
 export function ComparisonTools({
   comparison,
   keptAt,
-  onRerun,
   onChange,
 }: {
   comparison: Comparison | null;
   /** when the answer kept to compare with ran, none when nothing tabular was kept */
   keptAt: Temporal.Instant | undefined;
-  /** runs the statement again, comparing it with what it answers now */
-  onRerun: (() => void) | undefined;
   onChange: (comparison: Comparison | null) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -117,20 +114,6 @@ export function ComparisonTools({
 
   return (
     <>
-      {onRerun && (
-        <Button
-          type="text"
-          size="small"
-          icon={<ReloadOutlined />}
-          title={t('rawSql.result.compare.rerun.title')}
-          onClick={() => {
-            onChange(comparison ?? { onlyChanges: false });
-            onRerun();
-          }}
-        >
-          {t('rawSql.result.compare.rerun')}
-        </Button>
-      )}
       {!comparison && keptAt && (
         <Button
           type="text"

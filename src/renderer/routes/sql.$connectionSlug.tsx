@@ -312,20 +312,14 @@ async function runEditor(
   const content = formData.get('raw');
   const mode = toRunMode(formData.get('mode'));
   const caretOffset = Number(formData.get('caretOffset'));
-  // a statement run again from its result, wherever the caret is
-  const named = formData.get('statement');
 
   invariant(typeof content === 'string', 'Query as string is required');
 
   const dialect = await loadDialect(connectionSlug);
   const statements = splitStatements(content, dialect.engine);
-  const chosen =
-    typeof named === 'string'
-      ? statements.find(
-          (statement) => statementIdentity(statements, statement) === named
-        )
-      : statementAtOffset(statements, caretOffset);
-  const toRun = mode === RunMode.All ? statements : chosen ? [chosen] : [];
+  const caretStatement = statementAtOffset(statements, caretOffset);
+  const toRun =
+    mode === RunMode.All ? statements : caretStatement ? [caretStatement] : [];
   const replaced = new Map(
     (
       queryClient.getQueryData(
@@ -423,7 +417,7 @@ function ConnectionSqlPage() {
 
   // Which statement to run is decided from the caret, which only the editor
   // knows about, so the whole content and the caret travel to the action.
-  const run = (mode: RunMode, statement?: string): void => {
+  const run = (mode: RunMode): void => {
     const content: string = form.getFieldValue('raw') ?? '';
 
     saveSqlQuery(content);
@@ -432,7 +426,6 @@ function ConnectionSqlPage() {
         raw: content,
         mode,
         caretOffset: String(editorRef.current?.getCaretOffset() ?? 0),
-        ...(statement !== undefined && { statement }),
       },
       { method: 'post' }
     );
@@ -535,7 +528,6 @@ function ConnectionSqlPage() {
           rowsAsArray
           displayAfterByTable={displayAfterByTable}
           onValueUpdated={onValueUpdated}
-          onRerun={(statement) => run(RunMode.Current, statement)}
         />
       </Splitter.Panel>
     </Splitter>
