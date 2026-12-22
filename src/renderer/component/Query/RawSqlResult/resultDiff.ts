@@ -64,8 +64,10 @@ export function diffResults<Row extends ResultRow>(
   if (
     kept.fields.length !== fields.length ||
     kept.fields.some(
-      ({ name, kind }, index) =>
-        name !== fields[index].name || kind !== fields[index].kind
+      ({ name, kind, origin }, index) =>
+        name !== fields[index].name ||
+        // SQLite reads the kind of an expression from its values
+        (origin !== null && kind !== fields[index].kind)
     )
   ) {
     return null;

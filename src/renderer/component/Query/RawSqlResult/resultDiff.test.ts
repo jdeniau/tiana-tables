@@ -298,4 +298,21 @@ describe('diffResults', () => {
       )
     ).toBeNull();
   });
+
+  test('compares an expression whose kind SQLite read from other values', () => {
+    const doubled = (kind: FieldKind) =>
+      FIELDS.with(2, { name: 'double', origin: null, kind });
+
+    expect(
+      shown(
+        diffResults(
+          result([], doubled(FieldKind.Unknown)),
+          result([[1, 'Le Fil', 24]], doubled(FieldKind.Number)),
+          true,
+          KEYED,
+          'shop'
+        )
+      )
+    ).toEqual([[[1, 'Le Fil', 24], RowChange.Added]]);
+  });
 });
