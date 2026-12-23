@@ -385,7 +385,7 @@ export default function RawSqlResult({
   );
   const shown = shownResults.at(active) ?? null;
   const comparison = (outcome && comparisons[outcome.statement]) ?? null;
-  const keptAt = outcome?.kept[0]?.ranAt;
+  const keptAt = shown?.comparedAt ?? outcome?.kept[0]?.ranAt;
 
   const compare = (next: Comparison | null) => {
     if (!outcome) {

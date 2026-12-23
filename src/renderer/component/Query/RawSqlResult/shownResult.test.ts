@@ -19,15 +19,19 @@ const KEYED: TableKeys = {
   viewFields: [],
 };
 
+const LATEST_AT = Temporal.Instant.from('2026-12-18T16:52:05Z');
+const EARLIER_AT = Temporal.Instant.from('2026-12-18T16:50:00Z');
+
 const answered = (
   rows: Array<Array<unknown>>,
-  fields = FIELDS
+  fields = FIELDS,
+  ranAt = LATEST_AT
 ): AnsweredOutcome => ({
   sql: 'SELECT id, prix FROM article',
   result: [rows as Array<unknown> as Array<ResultRow>, fields],
   hasLimit: false,
   durationMs: 3,
-  ranAt: Temporal.Instant.from('2026-12-18T16:52:05Z'),
+  ranAt,
   tableKeys: KEYED,
 });
 
@@ -38,13 +42,15 @@ const WRITTEN: AnsweredOutcome['result'] = [
 
 const STALE = [1];
 
-/** kept: 1, 2, 3; now: 1 changed, 2 gone, 3 the same and written since, 4 new */
+const NOW: Array<Array<unknown>> = [
+  [1, 14],
+  [3, 5],
+  [4, 3],
+];
+
+/** kept last: 1, 2, 3; now: 1 changed, 2 gone, 3 the same and written since, 4 new; kept earlier: the rows of now */
 const RUN: StatementRun = {
-  ...answered([
-    [1, 14],
-    [3, 5],
-    [4, 3],
-  ]),
+  ...answered(NOW),
   staleFields: { 1: STALE },
   statement: 'article',
   runId: 'run',
@@ -54,8 +60,11 @@ const RUN: StatementRun = {
       [2, 8],
       [3, 5],
     ]),
+    answered(NOW, FIELDS, EARLIER_AT),
   ],
 };
+
+const WITH_LATEST = { onlyChanges: false, keptAt: LATEST_AT };
 
 const changesOf = (shown: ReturnType<typeof shownResult>) =>
   shown?.rowDiffs?.map(({ change }) => change);
@@ -73,10 +82,11 @@ describe('shownResult', () => {
     expect(shown?.staleFields).toEqual({ 1: [1] });
     expect(shown?.tableKeys).toBe(KEYED);
     expect(shown?.diff).toBeUndefined();
+    expect(shown?.comparedAt).toBeUndefined();
   });
 
   test('merges the rows kept, the written fields following their row', () => {
-    const shown = shownResult(RUN, { onlyChanges: false }, true, 'shop');
+    const shown = shownResult(RUN, WITH_LATEST, true, 'shop');
 
     expect(shown?.rows).toEqual([
       [1, 14],
@@ -92,10 +102,38 @@ describe('shownResult', () => {
     ]);
     expect(shown?.staleFields).toEqual({ 2: [1] });
     expect(shown?.staleFields?.[2]).toBe(STALE);
+    expect(shown?.comparedAt).toBe(LATEST_AT);
+  });
+
+  test('compares with the answer kept at the date asked', () => {
+    const shown = shownResult(
+      RUN,
+      { onlyChanges: false, keptAt: EARLIER_AT },
+      true,
+      'shop'
+    );
+
+    expect(changesOf(shown)).toEqual([
+      RowChange.Same,
+      RowChange.Same,
+      RowChange.Same,
+    ]);
+    expect(shown?.comparedAt).toBe(EARLIER_AT);
+  });
+
+  test('compares with the oldest answer kept once the one asked is no longer kept', () => {
+    const shown = shownResult(
+      RUN,
+      { onlyChanges: false, keptAt: EARLIER_AT.subtract({ minutes: 1 }) },
+      true,
+      'shop'
+    );
+
+    expect(shown?.comparedAt).toBe(EARLIER_AT);
   });
 
   test('holds every cell read-only while compared', () => {
-    const shown = shownResult(RUN, { onlyChanges: false }, true, 'shop');
+    const shown = shownResult(RUN, WITH_LATEST, true, 'shop');
 
     expect(shown?.tableKeys).toEqual({
       byTable: { article: { reason: NotEditableReason.Compared } },
@@ -105,7 +143,12 @@ describe('shownResult', () => {
   });
 
   test('leaves the rows that did not change out when asked', () => {
-    const shown = shownResult(RUN, { onlyChanges: true }, true, 'shop');
+    const shown = shownResult(
+      RUN,
+      { onlyChanges: true, keptAt: LATEST_AT },
+      true,
+      'shop'
+    );
 
     expect(shown?.rows).toEqual([
       [1, 14],
@@ -123,7 +166,7 @@ describe('shownResult', () => {
   test('marks nothing written when nothing was', () => {
     const shown = shownResult(
       { ...RUN, staleFields: undefined },
-      { onlyChanges: false },
+      WITH_LATEST,
       true,
       'shop'
     );
@@ -137,7 +180,7 @@ describe('shownResult', () => {
         ...RUN,
         kept: [answered([[1]], FIELDS.slice(0, 1))],
       },
-      { onlyChanges: false },
+      WITH_LATEST,
       true,
       'shop'
     );
@@ -146,15 +189,11 @@ describe('shownResult', () => {
     expect(shown?.rowDiffs).toBeUndefined();
     expect(shown?.tableKeys).toBe(KEYED);
     expect(shown?.diff).toBeNull();
+    expect(shown?.comparedAt).toBe(LATEST_AT);
   });
 
   test('compares with nothing when nothing was kept', () => {
-    const shown = shownResult(
-      { ...RUN, kept: [] },
-      { onlyChanges: false },
-      true,
-      'shop'
-    );
+    const shown = shownResult({ ...RUN, kept: [] }, WITH_LATEST, true, 'shop');
 
     expect(shown?.rows).toHaveLength(3);
     expect(shown?.diff).toBeUndefined();

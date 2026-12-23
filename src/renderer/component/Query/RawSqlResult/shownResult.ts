@@ -21,12 +21,16 @@ export interface ShownResult {
   tableKeys: TableKeys;
   /** the comparison: none outside one, `null` when the columns changed since the answer kept */
   diff?: ResultDiff<ResultRow> | null;
+  /** when the answer compared with ran: none outside a comparison */
+  comparedAt?: Temporal.Instant;
 }
 
-/** How a statement's result is compared with the answer it replaced. */
+/** How a statement's result is compared with an answer it kept. */
 export interface Comparison {
   /** the rows that did not change are left out */
   onlyChanges: boolean;
+  /** when the answer to compare with ran: the oldest kept stands in once it is no longer kept */
+  keptAt: Temporal.Instant;
 }
 
 /** the tabular part of an outcome, when it has one */
@@ -55,12 +59,17 @@ export function shownResult(
     staleFields: run.staleFields,
     tableKeys: run.tableKeys,
   };
-  const [kept] = run.kept;
+  const kept =
+    comparison &&
+    (run.kept.find(({ ranAt }) => ranAt.equals(comparison.keptAt)) ??
+      run.kept.at(-1));
   const keptRows = kept && rowsOf(kept);
 
-  if (!comparison || !keptRows) {
+  if (!comparison || !kept || !keptRows) {
     return plain;
   }
+
+  const comparedAt = kept.ranAt;
 
   const diff = diffResults(
     { rows: keptRows, fields: kept.result[1] },
@@ -71,7 +80,7 @@ export function shownResult(
   );
 
   if (!diff) {
-    return { ...plain, diff };
+    return { ...plain, diff, comparedAt };
   }
 
   const positions = diff.diffs.flatMap(({ change }, position) =>
@@ -93,6 +102,7 @@ export function shownResult(
     staleFields: run.staleFields && staleFields,
     tableKeys: readOnly(run.tableKeys),
     diff,
+    comparedAt,
   };
 }
 

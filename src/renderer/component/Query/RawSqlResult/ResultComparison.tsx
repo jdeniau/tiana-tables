@@ -118,7 +118,7 @@ export function ComparisonTools({
         <Button
           type="text"
           size="small"
-          onClick={() => onChange({ onlyChanges: false })}
+          onClick={() => onChange({ onlyChanges: false, keptAt })}
         >
           {t('rawSql.result.compare.with', { time: runTime(keptAt) })}
         </Button>
@@ -130,7 +130,10 @@ export function ComparisonTools({
               comparison.onlyChanges ? ComparedRows.Changes : ComparedRows.All
             }
             onChange={(rows) =>
-              onChange({ onlyChanges: rows === ComparedRows.Changes })
+              onChange({
+                ...comparison,
+                onlyChanges: rows === ComparedRows.Changes,
+              })
             }
             options={Object.values(ComparedRows).map((rows) => ({
               label: t('rawSql.result.compare.rows', { rows }),
