@@ -66,7 +66,7 @@ export default function ThemeSelector() {
 
   return (
     <Select
-      prefix={t('theme.switch.label')}
+      aria-label={t('theme.switch.label')}
       style={{ width: '100%' }}
       popupMatchSelectWidth={false}
       onChange={changeTheme}

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Layout } from 'antd';
-import { Outlet, useNavigate } from 'react-router';
+import { Outlet } from 'react-router';
 import { styled } from 'styled-components';
 import { ConfigurationContextProvider } from '../../contexts/ConfigurationContext';
 import { ThemeContextProvider } from '../../contexts/ThemeContext';
@@ -10,6 +10,7 @@ import ConnectionStack from '../component/Connection/ConnectionStack';
 import ConnectionNav from '../component/Connection/Nav';
 import SshQuestions from '../component/Connection/SshQuestions';
 import FindBar from '../component/FindBar/FindBar';
+import MenuNavigation from '../component/MenuNavigation';
 import PathBar from '../component/PathBar';
 import {
   Brand,
@@ -54,19 +55,11 @@ function AppTitleBar() {
 }
 
 export default function Root() {
-  const navigate = useNavigate();
-
   useEffect(() => {
     console.info(
       `[startup][renderer] root-route-ready: +${Math.round(performance.now())}ms`
     );
-
-    // returned, so the listener is removed with the component
-    return window.navigationListener.onNavigate((path) => {
-      console.log('onNavigate called with path: ', path);
-      navigate(path);
-    });
-  }, [navigate]);
+  }, []);
 
   useEffect(() => window.editMenu.onSelectAll(selectAllFromMenu), []);
 
@@ -89,6 +82,7 @@ export default function Root() {
             </Content>
           </Layout>
 
+          <MenuNavigation />
           <SshQuestions />
           <FindBar />
         </ConnectionStack>
