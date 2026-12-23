@@ -7,7 +7,8 @@ import { FieldKind } from '../../sql/resultField';
 import { tableField } from '../../sql/resultField.testing';
 import type { DateDisplaySegment, ServerZone } from '../utils/dateZones';
 import DateDisplaySwitch from './DateDisplaySwitch';
-import { RegionHeader, RegionName } from './Style/Region';
+import { RegionHeader, RegionName, RegionTools } from './Style/Region';
+import { RegionSegmented } from './Style/RegionSegmented';
 
 const { DateDisplayContext } = testables;
 
@@ -34,7 +35,16 @@ function Demo({
     >
       <RegionHeader>
         <RegionName>Result</RegionName>
-        <DateDisplaySwitch fields={[PUBLISHED_AT]} />
+        <RegionTools>
+          <DateDisplaySwitch fields={[PUBLISHED_AT]} />
+          <RegionSegmented
+            value="data"
+            options={[
+              { label: 'Data', value: 'data' },
+              { label: 'Chart', value: 'chart' },
+            ]}
+          />
+        </RegionTools>
       </RegionHeader>
     </DateDisplayContext>
   );

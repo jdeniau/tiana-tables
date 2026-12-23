@@ -5,7 +5,14 @@ import { DateDisplay } from '../../configuration/dateDisplay';
 import { useDateDisplay } from '../../contexts/DateDisplayContext';
 import { useTranslation } from '../../i18n';
 import { FieldKind, type ResultField } from '../../sql/resultField';
-import { fontSize, mutedForeground, space } from '../theme';
+import {
+  fontSize,
+  foreground,
+  mutedForeground,
+  selection,
+  size,
+  space,
+} from '../theme';
 import type { DateDisplaySegment } from '../utils/dateZones';
 
 const Switch = styled.div`
@@ -21,6 +28,21 @@ const Label = styled.span`
   text-transform: uppercase;
   letter-spacing: 0.08em;
 `;
+
+// the look of the view switch beside it (`RegionSegmented`): a segment framed by two hairlines,
+// muted small text that brightens on hover; antd's `:where(…)` rules have no specificity
+const ZoneSelect = styled(Select)`
+  && {
+    height: calc(${size.segment} + 2px);
+    border-color: ${selection};
+    font-size: ${fontSize.sm};
+    color: ${mutedForeground};
+  }
+
+  &&:hover {
+    color: ${foreground};
+  }
+` as unknown as typeof Select;
 
 /** a zone in the caps of the header's switches */
 const Option = styled.span`
@@ -67,9 +89,11 @@ export default function DateDisplaySwitch({
   return (
     <Switch>
       <Label>{t('dateDisplay.label')}</Label>
-      <Select<DateDisplay>
+      <ZoneSelect<DateDisplay>
         size="small"
         popupMatchSelectWidth={false}
+        // the entries of the header's menus (`menuEntry`)
+        styles={{ popup: { listItem: { fontSize: fontSize.sm } } }}
         aria-label={t('dateDisplay.label')}
         value={display}
         // the setter crosses IPC: the option holds a React element, which cannot be cloned
