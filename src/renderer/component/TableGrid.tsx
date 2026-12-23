@@ -56,9 +56,12 @@ import { useDialect } from '../hooks/useDialect';
 import {
   accent,
   background,
+  changedForeground,
   commentForeground,
+  deletedForeground,
   fontSize,
   foreground,
+  insertedForeground,
   selection,
   size,
   space,
@@ -66,12 +69,14 @@ import {
   supportForeground,
 } from '../theme';
 import { isCmdOrCtrlKey } from '../utils/isCmdOrCtrlKey';
+import { isNullish } from '../utils/isNullish';
 import Cell from './Cell';
 import CellContextMenu, { type CellMenuTarget } from './CellContextMenu';
 import CellDetailModal, { CellDetail } from './CellDetailModal';
 import { type CellWrite, CellWriteProvider } from './CellWrite';
 import CellsNull from './CellsNull';
 import ForeignKeyLink from './ForeignKeyLink';
+import { RowChange, type RowDiff } from './Query/RawSqlResult/resultDiff';
 import ReferencingKeysButton, {
   type ColumnReferencingKeys,
   type ReferencingKeysTarget,
@@ -80,6 +85,7 @@ import ReferencingKeysMenu from './ReferencingKeysMenu';
 import RowsDeleteModal from './RowsDeleteModal';
 import SkeletonBody, { skeletonStyle } from './SkeletonBody';
 import { fill } from './Style/fill';
+import cellValueToText from './cellValueToText';
 import {
   type CellSelection,
   NO_CURSOR,
@@ -147,6 +153,8 @@ interface TableGridProps<R extends ResultRow> {
   tableKeys?: TableKeys;
   /** the cells drawn faded, with a tooltip: read before a write changed what they show */
   staleFields?: StaleFields;
+  /** how each row differs from a result kept to compare with, by its position in `result` */
+  rowDiffs?: ReadonlyArray<RowDiff>;
   /**
    * Called once a cell has been written, with the value the server now holds.
    * The owner of `result` patches the row with it — without this the grid keeps
@@ -259,6 +267,18 @@ export interface ExtraColumn<Row extends ResultRow> {
 
 const NO_EXTRA_COLUMNS: Array<never> = [];
 
+/** how much of the value a changed cell held it draws before the value it holds now */
+const MAX_WAS_LENGTH = 200;
+
+/** the value a changed cell held, on one line, as the cell draws a NULL */
+function wasText(value: unknown, kind: FieldKind): string {
+  return isNullish(value)
+    ? '(NULL)'
+    : cellValueToText(value, kind)
+        .replace(/\s+/g, ' ')
+        .slice(0, MAX_WAS_LENGTH);
+}
+
 /**
  * PERFORMANCE NOTE: the virtualized body is the hot path of this component —
  * scrolling vertically MOUNTS new rows continuously (memo only prevents
@@ -279,6 +299,7 @@ function TableGrid<Row extends ResultRow>({
   primaryKeys,
   tableKeys,
   staleFields,
+  rowDiffs,
   rowsAsArray = false,
   onValueUpdated,
   onFilterChange,
@@ -710,6 +731,7 @@ function TableGrid<Row extends ResultRow>({
               pinnedRowCount={pinnedRowCount}
               onRowsShown={onRowsShown}
               staleFields={staleFields}
+              rowDiffs={rowDiffs}
             />
           )}
         </StyledTable>
@@ -972,6 +994,7 @@ interface TableBodyProps<Row extends ResultRow> {
   pinnedRowCount: number;
   onRowsShown: ((first: number, last: number) => void) | undefined;
   staleFields: StaleFields | undefined;
+  rowDiffs: ReadonlyArray<RowDiff> | undefined;
 }
 
 // keep the virtualizer in the lowest component possible: it re-renders on
@@ -992,6 +1015,7 @@ function TableBody<Row extends ResultRow>({
   pinnedRowCount,
   onRowsShown,
   staleFields,
+  rowDiffs,
 }: TableBodyProps<Row>): ReactElement {
   const { rows } = table.getRowModel();
   const selection = useSelector(table.atoms.rowSelection);
@@ -1031,6 +1055,7 @@ function TableBody<Row extends ResultRow>({
             selected={selection[row.id] === true}
             selectedColumns={cells[row.id]}
             staleFields={staleFields?.[row.index]}
+            diff={rowDiffs?.[row.index]}
             onSelectCell={onSelectCell}
             shown={shownId === row.id}
             onShowRow={onShowRow}
@@ -1064,6 +1089,8 @@ interface BodyRowProps<Row extends ResultRow> {
   selectedColumns: ReadonlyArray<string> | undefined;
   /** the indexes of the fields read before a write, `undefined` for a row with none */
   staleFields: ReadonlyArray<number> | undefined;
+  /** how the row differs from a result kept to compare with, `undefined` outside a comparison */
+  diff: RowDiff | undefined;
   onSelectCell: SelectCell<Row> | undefined;
   /** the row the side panel shows */
   shown: boolean;
@@ -1081,6 +1108,7 @@ function BodyRowInner<Row extends ResultRow>({
   selected,
   selectedColumns,
   staleFields,
+  diff,
   onSelectCell,
   shown,
   onShowRow,
@@ -1095,6 +1123,9 @@ function BodyRowInner<Row extends ResultRow>({
       // what `findCellElement` finds the row by
       data-row-id={row.id}
       data-selected={selected || undefined}
+      data-change={
+        diff && diff.change !== RowChange.Same ? diff.change : undefined
+      }
       style={{ transform: `translateY(${start}px)` }}
     >
       {columnsMeta.map((column) => {
@@ -1137,6 +1168,11 @@ function BodyRowInner<Row extends ResultRow>({
             data-selected={cellSelected || undefined}
             data-last-pinned={column.isLastPinned || undefined}
             data-stale={stale || undefined}
+            data-was={
+              diff?.was?.has(column.fieldIndex)
+                ? wasText(diff.was.get(column.fieldIndex), column.kind)
+                : undefined
+            }
             title={stale ? translate('table.cell.stale') : undefined}
             style={{
               width: column.width,
@@ -1263,6 +1299,7 @@ const BodyRow = memo(
     prevProps.selected === nextProps.selected &&
     prevProps.selectedColumns === nextProps.selectedColumns &&
     prevProps.staleFields === nextProps.staleFields &&
+    prevProps.diff === nextProps.diff &&
     prevProps.onSelectCell === nextProps.onSelectCell &&
     prevProps.shown === nextProps.shown &&
     prevProps.onShowRow === nextProps.onShowRow
@@ -1355,6 +1392,51 @@ const ScrollContainer = styled.div`
   &:focus-visible {
     outline: 1px solid ${accent};
     outline-offset: -1px;
+  }
+
+  /* a comparison: a rule of its colour opens each row that differs, a frame marks a cell changed; the selection wins over both */
+  :where(.tg-row[data-change]) > .tg-cell:first-child {
+    box-shadow: inset 3px 0 0 var(--tg-change);
+  }
+
+  :where(.tg-row[data-change]) > .tg-cell[data-was]:first-child {
+    box-shadow:
+      inset 3px 0 0 var(--tg-change),
+      inset 0 0 0 1px ${changedForeground};
+  }
+
+  .tg-row[data-change='changed'] {
+    --tg-change: ${changedForeground};
+  }
+
+  .tg-row[data-change='added'] {
+    --tg-change: ${insertedForeground};
+  }
+
+  .tg-row[data-change='removed'] {
+    --tg-change: ${deletedForeground};
+  }
+
+  .tg-row[data-change='removed'] .tg-cell > * {
+    color: ${commentForeground};
+    text-decoration: line-through;
+  }
+
+  .tg-cell[data-was] {
+    box-shadow: inset 0 0 0 1px ${changedForeground};
+  }
+
+  /* generated: a double click on the cell selects its value alone */
+  .tg-cell[data-was]::before {
+    content: attr(data-was);
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    margin-inline-end: ${space.sm};
+    color: ${commentForeground};
+    text-decoration: line-through;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* before the hover, which wins over it */

@@ -18,6 +18,7 @@ const fr: Translation = {
   'cell.detail.readOnly':
     '{reason, select,' +
     ' binary {Lecture seule : une colonne binaire ne peut pas être modifiée comme du texte.}' +
+    ' compared {Lecture seule pendant une comparaison : arrêtez la comparaison pour la modifier.}' +
     ' generated {Lecture seule : cette colonne est calculée par le serveur.}' +
     ' indirectRead {Lecture seule : la requête ne lit pas cette colonne directement dans sa table (vue, sous-requête, UNION ou WITH).}' +
     ' keyNotInResult {Lecture seule : sélectionnez toute la clé primaire de la table de cette colonne pour la modifier.}' +
@@ -294,6 +295,29 @@ const fr: Translation = {
     '{count, plural, one {# requête} other {# requêtes}}',
   'rawSql.query.title': 'Requête',
   'rawSql.result.affectedRows': 'Lignes affectées :',
+  'rawSql.result.compare.columnsChanged':
+    'Les colonnes ont changé depuis {time} : rien à comparer.',
+  'rawSql.result.compare.count':
+    '{change, select, added {+{count, number}} removed {−{count, number}} other {~{count, number}}}',
+  'rawSql.result.compare.count.title':
+    '{change, select,' +
+    ' added {{count, plural, one {# ligne ajoutée} other {# lignes ajoutées}}}' +
+    ' removed {{count, plural, one {# ligne supprimée} other {# lignes supprimées}}}' +
+    ' other {{count, plural, one {# ligne modifiée} other {# lignes modifiées}}}}',
+  'rawSql.result.compare.hidden':
+    '{count, plural, one {# ligne inchangée masquée} other {# lignes inchangées masquées}}',
+  'rawSql.result.compare.limit':
+    'La requête a un LIMIT : une ligne qui sort de sa fenêtre paraît supprimée, alors qu’elle existe encore.',
+  'rawSql.result.compare.matching':
+    '{matching, select,' +
+    ' primaryKey {Lignes rapprochées par clé primaire · résultat gardé : {time}, en mémoire pour cette session}' +
+    ' other {Pas de clé primaire dans le résultat : lignes rapprochées sur tout leur contenu, une ligne modifiée paraît donc supprimée puis ajoutée}}',
+  'rawSql.result.compare.nothingChanged': 'Rien n’a changé depuis {time}.',
+  'rawSql.result.compare.rows':
+    '{rows, select, changes {Changements} other {Toutes les lignes}}',
+  'rawSql.result.compare.stop': 'Arrêter la comparaison',
+  'rawSql.result.compare.versus': 'vs {time}',
+  'rawSql.result.compare.with': 'Comparer avec {time}',
   'rawSql.result.insertId': 'ID inséré :',
   'rawSql.result.meta.duration': '{ms, number} ms',
   'rawSql.result.meta.rows':

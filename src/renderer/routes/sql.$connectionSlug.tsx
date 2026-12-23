@@ -37,6 +37,7 @@ import type { QueryResult } from '../../sql/types';
 import type { CellDetail } from '../component/CellDetailModal';
 import type { RawSqlEditorHandle } from '../component/MonacoEditor/RawSqlEditor';
 import RawSqlResult, {
+  type AnsweredOutcome,
   SqlActionReturnTypes,
   StatementOutcome,
   StatementRun,
@@ -106,12 +107,14 @@ async function runStatement(
   }
 
   const durationMs = Math.round(performance.now() - started);
+  const ranAt = Temporal.Now.instant();
 
   return {
     sql,
     result,
     hasLimit: hasLimitClause(sql, engine),
     durationMs,
+    ranAt,
     tableKeys: await tableKeysOf(
       sql,
       engine,
@@ -278,6 +281,18 @@ function keptOutcomes(
   );
 }
 
+/** the outcome as it ran, its own kept outcome left out: one is kept in memory, not a chain of them */
+function answered(run: StatementRun & { error?: undefined }): AnsweredOutcome {
+  const {
+    statement: _statement,
+    runId: _runId,
+    previous: _previous,
+    ...outcome
+  } = run;
+
+  return outcome;
+}
+
 /** What one run of the editor sent, and what it answered. */
 interface EditorRun {
   /** every statement of the editor, run or not */
@@ -305,13 +320,25 @@ async function runEditor(
   const caretStatement = statementAtOffset(statements, caretOffset);
   const toRun =
     mode === RunMode.All ? statements : caretStatement ? [caretStatement] : [];
+  const replaced = new Map(
+    (
+      queryClient.getQueryData(
+        sqlResultQuery(connectionSlug, databaseName).queryKey
+      )?.outcomes ?? []
+    ).map((outcome) => [outcome.statement, outcome])
+  );
   const ran: Array<StatementRun> = [];
-  const answer = (statement: SqlStatement, outcome: StatementOutcome) =>
+  const answer = (statement: SqlStatement, outcome: StatementOutcome) => {
+    const identity = statementIdentity(statements, statement);
+    const before = replaced.get(identity);
+
     ran.push({
       ...outcome,
-      statement: statementIdentity(statements, statement),
+      statement: identity,
       runId: crypto.randomUUID(),
+      previous: before && (before.error ? before.previous : answered(before)),
     });
+  };
 
   if (toRun.length === 0) {
     return { statements, mode, ran };
