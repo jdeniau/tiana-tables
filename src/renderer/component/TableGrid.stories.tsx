@@ -327,7 +327,7 @@ const COMPARED_FIELDS = makeFields(4);
 
 /**
  * A result compared with the one it replaced: a rule opens each row that differs, in the colour of its change;
- * a changed cell is framed, the value it held struck through before the one it holds; a removed row is struck through and read-only.
+ * a changed cell is framed, the value it held struck through before the one it holds; a removed row is struck through.
  */
 export const Compared: Story = {
   args: {
@@ -348,7 +348,7 @@ export const Compared: Story = {
       { change: RowChange.Changed, was: new Map([[1, null]]) },
     ],
   },
-  play: async ({ canvasElement, userEvent }) => {
+  play: async ({ canvasElement }) => {
     const row = (id: string) =>
       canvasElement.querySelector<HTMLElement>(`tr[data-row-id="${id}"]`);
     const cell = (id: string, column: number) =>
@@ -371,15 +371,6 @@ export const Compared: Story = {
     expect(
       getComputedStyle(cell('3', 1)!.firstElementChild!).textDecorationLine
     ).toBe('line-through');
-
-    await userEvent.dblClick(cell('3', 1)!);
-
-    const reason = await within(document.body).findByText(
-      'Read-only: this row is no longer in the result, shown to compare with the one kept.'
-    );
-
-    // the modal fades in
-    await waitFor(() => expect(reason).toBeVisible());
   },
 };
 
