@@ -76,12 +76,46 @@ function renderSwitch(
 
 const DATETIME = tableField('db', 't', 'at', FieldKind.DateTime);
 
-describe('DateDisplaySwitch', () => {
-  test('names each zone, the IANA name as is', () => {
-    const html = renderSwitch([SERVER, LOCAL], [DATETIME]);
+let unmount: () => void = () => {};
 
-    expect(html).toContain('Europe/Paris');
-    expect(html).toContain(' · UTC');
+afterEach(() => {
+  act(() => unmount());
+  document.body.innerHTML = '';
+});
+
+/** the switch rendered with its list of zones open, the zones listed by their text */
+async function openSwitch(
+  segments = [SERVER, UTC, LOCAL],
+  serverZone = UTC_SERVER
+): Promise<Array<HTMLElement>> {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  unmount = () => root.unmount();
+
+  act(() => root.render(switchOf(segments, [DATETIME], serverZone)));
+  await act(async () => {
+    container
+      .querySelector('[role="combobox"]')
+      ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  });
+
+  return [
+    ...document.querySelectorAll<HTMLElement>(
+      '.ant-select-item-option-content > span'
+    ),
+  ];
+}
+
+describe('DateDisplaySwitch', () => {
+  test('shows the zone in use', () => {
+    expect(renderSwitch([SERVER, LOCAL], [DATETIME])).toContain(' · UTC');
+  });
+
+  test('lists each zone, the IANA name as is', async () => {
+    expect(
+      (await openSwitch([SERVER, LOCAL])).map(({ textContent }) => textContent)
+    ).toEqual(['Server · UTC', 'Local · Europe/Paris']);
   });
 
   // a `DATE` is not converted, so it has nothing to switch
@@ -96,30 +130,18 @@ describe('DateDisplaySwitch', () => {
   });
 });
 
-describe('the tooltip of a segment', () => {
-  let unmount: () => void = () => {};
-
-  afterEach(() => {
-    act(() => unmount());
-    document.body.innerHTML = '';
-  });
-
+describe('the tooltip of a zone', () => {
   // antd opens a tooltip on hover, after its delay
   async function hover(
     label: string,
     segments = [SERVER, UTC, LOCAL],
     serverZone = UTC_SERVER
   ): Promise<string | undefined> {
-    const container = document.createElement('div');
-    document.body.append(container);
-    const root = createRoot(container);
-    unmount = () => root.unmount();
-
-    act(() => root.render(switchOf(segments, [DATETIME], serverZone)));
+    const zones = await openSwitch(segments, serverZone);
 
     await act(async () => {
-      [...container.querySelectorAll('.ant-segmented-item')]
-        .find((item) => item.textContent?.startsWith(label))
+      zones
+        .find((zone) => zone.textContent?.startsWith(label))
         ?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
       await new Promise((resolve) => setTimeout(resolve, 300));
     });
@@ -139,7 +161,7 @@ describe('the tooltip of a segment', () => {
   });
 
   // a MariaDB whose machine runs in New York names its zone `EDT`
-  test("a greyed segment says why the server's zone converts nothing", async () => {
+  test("a greyed zone says why the server's zone converts nothing", async () => {
     const greyed = (segment: Segment) => ({ ...segment, disabled: true });
 
     expect(

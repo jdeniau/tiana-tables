@@ -1,4 +1,5 @@
 import { type ReactElement } from 'react';
+import { Select, Tooltip } from 'antd';
 import { styled } from 'styled-components';
 import { DateDisplay } from '../../configuration/dateDisplay';
 import { useDateDisplay } from '../../contexts/DateDisplayContext';
@@ -6,7 +7,6 @@ import { useTranslation } from '../../i18n';
 import { FieldKind, type ResultField } from '../../sql/resultField';
 import { fontSize, mutedForeground, space } from '../theme';
 import type { DateDisplaySegment } from '../utils/dateZones';
-import { RegionSegmented } from './Style/RegionSegmented';
 
 const Switch = styled.div`
   display: flex;
@@ -22,6 +22,12 @@ const Label = styled.span`
   letter-spacing: 0.08em;
 `;
 
+/** a zone in the caps of the header's switches */
+const Option = styled.span`
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+`;
+
 // an IANA name keeps its case in the switch's caps: `Europe/Paris`
 const ZoneName = styled.span`
   text-transform: none;
@@ -29,7 +35,8 @@ const ZoneName = styled.span`
 `;
 
 /**
- * The zone a result's date-times are shown in, at the left of the view switch.
+ * The zone a result's date-times are shown in, at the left of the view switch:
+ * a select showing the zone in use, the narrowest control that names it.
  * Nothing when no column holds a date-time, or when every zone is the same one.
  */
 export default function DateDisplaySwitch({
@@ -61,21 +68,26 @@ export default function DateDisplaySwitch({
   return (
     <Switch>
       <Label>{t('dateDisplay.label')}</Label>
-      <RegionSegmented<DateDisplay>
+      <Select<DateDisplay>
+        size="small"
+        popupMatchSelectWidth={false}
+        aria-label={t('dateDisplay.label')}
         value={display}
         onChange={setDisplay}
         options={segments.map((segment) => ({
           value: segment.display,
+          // the zone shown says it too, the select closed
           label: (
-            <>
-              {t('dateDisplay.option', { display: segment.display })}
-              {segment.zoneLabel !== null && (
-                <ZoneName> · {segment.zoneLabel}</ZoneName>
-              )}
-            </>
+            <Tooltip title={tooltipOf(segment)} placement="left">
+              <Option>
+                {t('dateDisplay.option', { display: segment.display })}
+                {segment.zoneLabel !== null && (
+                  <ZoneName> · {segment.zoneLabel}</ZoneName>
+                )}
+              </Option>
+            </Tooltip>
           ),
           disabled: segment.disabled,
-          tooltip: tooltipOf(segment),
         }))}
       />
     </Switch>
