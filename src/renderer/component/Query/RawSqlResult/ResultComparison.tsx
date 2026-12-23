@@ -111,7 +111,7 @@ function useRunTime(): (instant: Temporal.Instant) => string {
       .toLocaleString(i18n.language, { timeStyle: 'medium' });
 }
 
-/** The button that compares a result with an answer it kept, its caret listing every answer kept. */
+/** The toggle comparing a result with an answer it kept, its caret listing every answer kept. */
 export function CompareButton({
   kept,
   comparison,
@@ -123,7 +123,7 @@ export function CompareButton({
   comparison: Comparison | null;
   /** when the answer compared with ran, none outside a comparison */
   comparedAt: Temporal.Instant | undefined;
-  onChange: (comparison: Comparison) => void;
+  onChange: (comparison: Comparison | null) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const runTime = useRunTime();
@@ -145,11 +145,8 @@ export function CompareButton({
       aria-pressed={comparison !== null}
       title={label}
       aria-label={label}
-      // the date compared is the one shown: another one is picked in the menu
-      onClick={
-        comparison
-          ? undefined
-          : () => onChange({ onlyChanges: false, keptAt: shownAt })
+      onClick={() =>
+        onChange(comparison ? null : { onlyChanges: false, keptAt: shownAt })
       }
     >
       {time}

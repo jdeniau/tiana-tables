@@ -796,6 +796,7 @@ export const ComparedByKey: Story = {
 /**
  * Each run keeps what the statement answered: the button compares with the latest result kept,
  * its caret lists them all and compares with the one picked, the square marking it.
+ * Pressed, the button stops the comparison.
  */
 export const ComparedWithAnEarlierDate: Story = {
   args: {
@@ -828,9 +829,16 @@ export const ComparedWithAnEarlierDate: Story = {
       'same',
       'added',
     ]);
+    const compared = canvas.getByRole('button', {
+      name: /^Compared with \d{1,2}:52:05/,
+    });
+    expect(compared).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(compared);
+    expect(changesShown(canvasElement)).toEqual(['same', 'same', 'same']);
     expect(
-      canvas.getByRole('button', { name: /^Compared with \d{1,2}:52:05/ })
-    ).toHaveAttribute('aria-pressed', 'true');
+      canvas.getByRole('button', { name: /^Compare with \d{1,2}:52:35/ })
+    ).toHaveAttribute('aria-pressed', 'false');
   },
 };
 
