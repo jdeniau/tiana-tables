@@ -209,9 +209,14 @@ const Pane = styled.div<{ $active: boolean }>`
   flex-direction: column;
 `;
 
-/** the hard right gutter: the run can never touch the row count */
+/** the hard right gutter, the group's gap included: the run can never touch the row count */
 const StatementTabStrip = styled(TabStrip)`
-  margin-inline-end: ${space.xl};
+  margin-inline-end: calc(${space.xl} - ${space.sm});
+`;
+
+/** the statements' tabs shrink first: a control squeezed would overflow the header */
+const ResultTools = styled(RegionTools)`
+  flex: none;
 `;
 
 const Written = styled.div`
@@ -538,16 +543,18 @@ export default function RawSqlResult({
                 ))}
               </StatementTabStrip>
             )}
+            {outcome &&
+              !outcome.error &&
+              meta &&
+              (selectedCount > 0 || lastCopy ? (
+                <SelectionRegionMeta>{meta}</SelectionRegionMeta>
+              ) : (
+                <RegionMeta>{meta}</RegionMeta>
+              ))}
           </RegionGroup>
 
           {outcome && !outcome.error && (
-            <RegionTools>
-              {meta &&
-                (selectedCount > 0 || lastCopy ? (
-                  <SelectionRegionMeta>{meta}</SelectionRegionMeta>
-                ) : (
-                  <RegionMeta>{meta}</RegionMeta>
-                ))}
+            <ResultTools>
               {shownView === View.Data && shown?.diff && keptAt && (
                 <ComparisonCounts diff={shown.diff} keptAt={keptAt} />
               )}
@@ -579,7 +586,7 @@ export default function RawSqlResult({
                   ]}
                 />
               )}
-            </RegionTools>
+            </ResultTools>
           )}
         </RegionHeader>
 
