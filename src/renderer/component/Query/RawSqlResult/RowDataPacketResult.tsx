@@ -43,11 +43,7 @@ import {
 import { type GridCopied, copiedText } from '../../useGridCopy';
 import { useLastCopy } from '../../useLastCopy';
 import SqlErrorComponent from '../SqlErrorComponent';
-import {
-  ComparisonCounts,
-  ComparisonFoot,
-  ComparisonTools,
-} from './ResultComparison';
+import { CompareButton, ComparisonBand } from './ResultComparison';
 import {
   type Comparison,
   type ShownResult,
@@ -390,7 +386,6 @@ export default function RawSqlResult({
   );
   const shown = shownResults.at(active) ?? null;
   const comparison = (outcome && comparisons[outcome.statement]) ?? null;
-  const keptAt = shown?.comparedAt ?? outcome?.kept[0]?.ranAt;
 
   const compare = (next: Comparison | null) => {
     if (!outcome) {
@@ -555,13 +550,11 @@ export default function RawSqlResult({
 
           {outcome && !outcome.error && (
             <ResultTools>
-              {shownView === View.Data && shown?.diff && keptAt && (
-                <ComparisonCounts diff={shown.diff} keptAt={keptAt} />
-              )}
               {shownView === View.Data && rows && (
-                <ComparisonTools
+                <CompareButton
+                  kept={outcome.kept}
                   comparison={comparison}
-                  keptAt={keptAt}
+                  comparedAt={shown?.comparedAt}
                   onChange={compare}
                 />
               )}
@@ -589,21 +582,22 @@ export default function RawSqlResult({
             </ResultTools>
           )}
         </RegionHeader>
-
-        <RegionBody>{body}</RegionBody>
         {!submitting &&
           shownView === View.Data &&
           comparison &&
-          shown &&
-          keptAt &&
+          shown?.comparedAt &&
           shown.diff !== undefined && (
-            <ComparisonFoot
+            <ComparisonBand
               diff={shown.diff}
-              keptAt={keptAt}
+              comparison={comparison}
+              comparedAt={shown.comparedAt}
               hasLimit={outcome?.hasLimit ?? false}
               shownCount={shown.rows.length}
+              onChange={compare}
             />
           )}
+
+        <RegionBody>{body}</RegionBody>
       </Region>
     </WithRowDetailPanel>
   );

@@ -297,6 +297,7 @@ const fr: Translation = {
   'rawSql.result.affectedRows': 'Lignes affectées :',
   'rawSql.result.compare.columnsChanged':
     'Les colonnes ont changé depuis {time} : rien à comparer.',
+  'rawSql.result.compare.comparedWith': 'Comparé avec {time}',
   'rawSql.result.compare.count':
     '{change, select, added {+{count, number}} removed {−{count, number}} other {~{count, number}}}',
   'rawSql.result.compare.count.title':
@@ -304,8 +305,11 @@ const fr: Translation = {
     ' added {{count, plural, one {# ligne ajoutée} other {# lignes ajoutées}}}' +
     ' removed {{count, plural, one {# ligne supprimée} other {# lignes supprimées}}}' +
     ' other {{count, plural, one {# ligne modifiée} other {# lignes modifiées}}}}',
+  'rawSql.result.compare.dates': 'Autres dates',
   'rawSql.result.compare.hidden':
     '{count, plural, one {# ligne inchangée masquée} other {# lignes inchangées masquées}}',
+  'rawSql.result.compare.kept':
+    '{time} · {count, plural, one {# ligne} other {# lignes}}',
   'rawSql.result.compare.limit':
     'La requête a un LIMIT : une ligne qui sort de sa fenêtre paraît supprimée, alors qu’elle existe encore.',
   'rawSql.result.compare.matching':
@@ -316,7 +320,6 @@ const fr: Translation = {
   'rawSql.result.compare.rows':
     '{rows, select, changes {Changements} other {Toutes les lignes}}',
   'rawSql.result.compare.stop': 'Arrêter la comparaison',
-  'rawSql.result.compare.versus': 'vs {time}',
   'rawSql.result.compare.with': 'Comparer avec {time}',
   'rawSql.result.insertId': 'ID inséré :',
   'rawSql.result.meta.duration': '{ms, number} ms',

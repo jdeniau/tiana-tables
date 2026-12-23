@@ -788,12 +788,55 @@ export const ComparedByKey: Story = {
     expect(changesShown(canvasElement)).toEqual(['same', 'same', 'same']);
     expect(canvasElement.querySelector('[data-selected]')).toBeNull();
     expect(canvas.queryByTitle('1 row added')).toBeNull();
+    // one result kept: no other date to pick
+    expect(canvas.queryByRole('button', { name: 'Other dates' })).toBeNull();
+  },
+};
+
+/**
+ * Each run keeps what the statement answered: the button compares with the latest result kept,
+ * its caret lists them all and compares with the one picked, the square marking it.
+ */
+export const ComparedWithAnEarlierDate: Story = {
+  args: {
+    data: rerunOf(ARTICLES_LATER, [
+      { ...ARTICLES_LATER, ranAt: RAN_AT.add({ seconds: 30 }) },
+      ARTICLES,
+    ]),
+    submitting: false,
+    rowsAsArray: true,
+  },
+  decorators: IN_DATABASE,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Compare with \d{1,2}:52:35/ })
+    );
+    expect(
+      canvas.getByText(/^Nothing changed since \d{1,2}:52:35/)
+    ).toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Other dates' }));
+    await userEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /\d{1,2}:52:05\b.* · 3 rows$/,
+      })
+    );
+
+    expect(changesShown(canvasElement)).toEqual([
+      'changed',
+      'removed',
+      'same',
+      'added',
+    ]);
+    expect(
+      canvas.getByRole('button', { name: /^Compared with \d{1,2}:52:05/ })
+    ).toHaveAttribute('aria-pressed', 'true');
   },
 };
 
 /**
  * Without a key in the result, rows are matched on all their values: the changed price reads as a row removed and one added.
- * The `LIMIT` is named in the foot, since a row leaving its window reads as removed.
+ * The `LIMIT` is named in the band, since a row leaving its window reads as removed.
  */
 export const ComparedByContent: Story = {
   args: {
@@ -827,7 +870,7 @@ export const ComparedByContent: Story = {
   },
 };
 
-/** the same rows as before: the foot says so */
+/** the same rows as before: the band says so */
 export const NothingChanged: Story = {
   args: { data: rerunOf(ARTICLES), submitting: false, rowsAsArray: true },
   decorators: IN_DATABASE,

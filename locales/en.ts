@@ -301,6 +301,7 @@ export default {
   'rawSql.result.affectedRows': 'Affected rows:',
   'rawSql.result.compare.columnsChanged':
     'The columns changed since {time}: nothing to compare.',
+  'rawSql.result.compare.comparedWith': 'Compared with {time}',
   'rawSql.result.compare.count':
     '{change, select, added {+{count, number}} removed {−{count, number}} other {~{count, number}}}',
   'rawSql.result.compare.count.title':
@@ -308,8 +309,11 @@ export default {
     ' added {{count, plural, one {# row added} other {# rows added}}}' +
     ' removed {{count, plural, one {# row removed} other {# rows removed}}}' +
     ' other {{count, plural, one {# row changed} other {# rows changed}}}}',
+  'rawSql.result.compare.dates': 'Other dates',
   'rawSql.result.compare.hidden':
     '{count, plural, one {# unchanged row hidden} other {# unchanged rows hidden}}',
+  'rawSql.result.compare.kept':
+    '{time} · {count, plural, one {# row} other {# rows}}',
   'rawSql.result.compare.limit':
     'The query has a LIMIT: a row that leaves its window reads as removed, though it still exists.',
   'rawSql.result.compare.matching':
@@ -320,7 +324,6 @@ export default {
   'rawSql.result.compare.rows':
     '{rows, select, changes {Changes} other {All rows}}',
   'rawSql.result.compare.stop': 'Stop comparing',
-  'rawSql.result.compare.versus': 'vs {time}',
   'rawSql.result.compare.with': 'Compare with {time}',
   'rawSql.result.insertId': 'Insert ID:',
   'rawSql.result.meta.duration': '{ms, number} ms',
