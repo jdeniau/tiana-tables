@@ -106,6 +106,7 @@ function runOf(
       ...outcome,
       statement: statementOf(outcome),
       runId: `${runId}/${index}`,
+      kept: [],
     })),
     failedStatement: failed && statementOf(failed),
     runId,
@@ -707,16 +708,16 @@ const ARTICLES_LATER: AnsweredOutcome = {
   ranAt: RAN_AT.add({ minutes: 1 }),
 };
 
-/** the statement run again: what it answers now, and what it answered before */
+/** the statement run again: what it answers now, and what it answered before, latest first */
 function rerunOf(
   current: AnsweredOutcome,
-  previous: AnsweredOutcome | undefined = ARTICLES
+  kept: ReadonlyArray<AnsweredOutcome> = [ARTICLES]
 ): SqlActionReturnTypes {
   const run = runOf([current], 'again');
 
   return {
     ...run,
-    outcomes: run.outcomes.map((outcome) => ({ ...outcome, previous })),
+    outcomes: run.outcomes.map((outcome) => ({ ...outcome, kept })),
   };
 }
 
@@ -798,7 +799,7 @@ export const ComparedByContent: Story = {
   args: {
     data: rerunOf(
       { ...ARTICLES_LATER, hasLimit: true, tableKeys: NO_TABLE_KEYS },
-      { ...ARTICLES, tableKeys: NO_TABLE_KEYS }
+      [{ ...ARTICLES, tableKeys: NO_TABLE_KEYS }]
     ),
     submitting: false,
     rowsAsArray: true,
@@ -845,10 +846,12 @@ export const NothingChanged: Story = {
 /** a column added since the run before: the rows are shown as they ran */
 export const ColumnsChanged: Story = {
   args: {
-    data: rerunOf(ARTICLES_LATER, {
-      ...ARTICLES,
-      result: [ARTICLES.result[0], ARTICLES.result[1].slice(0, 2)],
-    }),
+    data: rerunOf(ARTICLES_LATER, [
+      {
+        ...ARTICLES,
+        result: [ARTICLES.result[0], ARTICLES.result[1].slice(0, 2)],
+      },
+    ]),
     submitting: false,
     rowsAsArray: true,
   },

@@ -55,15 +55,15 @@ export function shownResult(
     staleFields: run.staleFields,
     tableKeys: run.tableKeys,
   };
-  const { previous } = run;
-  const keptRows = previous && rowsOf(previous);
+  const [kept] = run.kept;
+  const keptRows = kept && rowsOf(kept);
 
   if (!comparison || !keptRows) {
     return plain;
   }
 
   const diff = diffResults(
-    { rows: keptRows, fields: previous.result[1] },
+    { rows: keptRows, fields: kept.result[1] },
     { rows, fields: run.result[1] },
     rowsAsArray,
     run.tableKeys,

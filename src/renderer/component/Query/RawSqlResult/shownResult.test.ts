@@ -48,11 +48,13 @@ const RUN: StatementRun = {
   staleFields: { 1: STALE },
   statement: 'article',
   runId: 'run',
-  previous: answered([
-    [1, 12],
-    [2, 8],
-    [3, 5],
-  ]),
+  kept: [
+    answered([
+      [1, 12],
+      [2, 8],
+      [3, 5],
+    ]),
+  ],
 };
 
 const changesOf = (shown: ReturnType<typeof shownResult>) =>
@@ -133,7 +135,7 @@ describe('shownResult', () => {
     const shown = shownResult(
       {
         ...RUN,
-        previous: answered([[1]], FIELDS.slice(0, 1)),
+        kept: [answered([[1]], FIELDS.slice(0, 1))],
       },
       { onlyChanges: false },
       true,
@@ -146,20 +148,16 @@ describe('shownResult', () => {
     expect(shown?.diff).toBeNull();
   });
 
-  test('compares with nothing when nothing tabular was kept', () => {
-    const write: AnsweredOutcome = { ...answered([]), result: WRITTEN };
+  test('compares with nothing when nothing was kept', () => {
+    const shown = shownResult(
+      { ...RUN, kept: [] },
+      { onlyChanges: false },
+      true,
+      'shop'
+    );
 
-    for (const previous of [undefined, write]) {
-      const shown = shownResult(
-        { ...RUN, previous },
-        { onlyChanges: false },
-        true,
-        'shop'
-      );
-
-      expect(shown?.rows).toHaveLength(3);
-      expect(shown?.diff).toBeUndefined();
-    }
+    expect(shown?.rows).toHaveLength(3);
+    expect(shown?.diff).toBeUndefined();
   });
 
   test('shows nothing for a write', () => {

@@ -42,6 +42,7 @@ import RawSqlResult, {
   StatementOutcome,
   StatementRun,
 } from '../component/Query/RawSqlResult/RowDataPacketResult';
+import { keptAnswers } from '../component/Query/RawSqlResult/keptAnswers';
 import { patchRun } from '../component/Query/RawSqlResult/patchRun';
 import { RunQueryButton } from '../component/Query/RunQueryButton';
 import {
@@ -281,12 +282,12 @@ function keptOutcomes(
   );
 }
 
-/** the outcome as it ran, its own kept outcome left out: one is kept in memory, not a chain of them */
+/** the outcome as it ran, the answers it keeps left out: they are kept beside it, not nested */
 function answered(run: StatementRun & { error?: undefined }): AnsweredOutcome {
   const {
     statement: _statement,
     runId: _runId,
-    previous: _previous,
+    kept: _kept,
     ...outcome
   } = run;
 
@@ -336,7 +337,11 @@ async function runEditor(
       ...outcome,
       statement: identity,
       runId: crypto.randomUUID(),
-      previous: before && (before.error ? before.previous : answered(before)),
+      kept: before
+        ? before.error
+          ? before.kept
+          : keptAnswers(answered(before), before.kept)
+        : [],
     });
   };
 
