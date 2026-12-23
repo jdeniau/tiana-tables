@@ -35,8 +35,7 @@ const ZoneName = styled.span`
 `;
 
 /**
- * The zone a result's date-times are shown in, at the left of the view switch:
- * a select showing the zone in use, the narrowest control that names it.
+ * The zone a result's date-times are shown in, picked in a select at the left of the view switch.
  * Nothing when no column holds a date-time, or when every zone is the same one.
  */
 export default function DateDisplaySwitch({
