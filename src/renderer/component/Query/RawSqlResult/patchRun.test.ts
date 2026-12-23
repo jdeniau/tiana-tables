@@ -23,6 +23,7 @@ function selected(
     sql: 'SELECT …',
     statement: 'SELECT …',
     runId: 'statement-run',
+    kept: [],
     result: [rows as Array<unknown> as Array<ResultRow>, fields],
     hasLimit: false,
     durationMs: 1,

@@ -19,6 +19,7 @@ import { RunMode } from '../../sql/runMode';
 import type { SqlError } from '../../sql/sqlError';
 import type { ResultRow } from '../../sql/types';
 import type { CellDetail } from '../component/CellDetailModal';
+import type { SqlActionReturnTypes } from '../component/Query/RawSqlResult/RowDataPacketResult';
 import { createQueryClient } from '../queryClient';
 import { queryKeys } from '../queryKeys';
 import SqlPage, { action, loader } from './sql.$connectionSlug';
@@ -251,6 +252,7 @@ describe('action', () => {
       error,
       statement: '0:SELECT 2',
       runId: expect.any(String),
+      kept: [],
     });
   });
 
@@ -476,6 +478,7 @@ describe('action', () => {
           error,
           statement: '0:SELECT * FROM book',
           runId: expect.any(String),
+          kept: [],
         },
       ]);
     });
@@ -503,24 +506,28 @@ describe('action', () => {
       });
     };
 
-    test('is kept with the outcome that replaced it, when it ran, and nothing older', async () => {
+    /** the rows each answer kept by the statement first in the editor holds */
+    const keptRows = ({ outcomes }: SqlActionReturnTypes) =>
+      outcomes[0].kept.map(({ result }) => result[0]);
+
+    test('is kept with the outcome that replaced it, latest first, with when it ran', async () => {
       answerInTurn();
       const queryClient = createQueryClient();
 
-      const first = await runAction('shop', EDITOR, { queryClient });
-
-      expect(first.outcomes[0].previous).toBeUndefined();
+      expect(
+        keptRows(await runAction('shop', EDITOR, { queryClient }))
+      ).toEqual([]);
 
       await runAction('shop', EDITOR, { queryClient });
       const third = await runAction('shop', EDITOR, { queryClient });
-      const { previous } = third.outcomes[0];
+      const [latest] = third.outcomes[0].kept;
 
       // each run answers its USE first
       expect(third.outcomes[0].result?.[0]).toEqual([[6]]);
-      expect(previous?.result[0]).toEqual([[4]]);
-      expect(previous?.ranAt).toBeInstanceOf(Temporal.Instant);
-      expect(previous).not.toHaveProperty('previous');
-      expect(previous).not.toHaveProperty('runId');
+      expect(keptRows(third)).toEqual([[[4]], [[2]]]);
+      expect(latest.ranAt).toBeInstanceOf(Temporal.Instant);
+      expect(latest).not.toHaveProperty('kept');
+      expect(latest).not.toHaveProperty('runId');
     });
 
     test('is the last answer, past the runs that failed', async () => {
@@ -529,9 +536,8 @@ describe('action', () => {
 
       await runAction('shop', 'SELECT * FROM nope', { queryClient });
       expect(
-        (await runAction('shop', 'SELECT * FROM nope', { queryClient }))
-          .outcomes[0].previous
-      ).toBeUndefined();
+        keptRows(await runAction('shop', 'SELECT * FROM nope', { queryClient }))
+      ).toEqual([]);
 
       await runAction('shop', EDITOR, { queryClient });
       vi.mocked(window.sql.executeQuery).mockImplementation((query) =>
@@ -544,7 +550,7 @@ describe('action', () => {
 
       const after = await runAction('shop', EDITOR, { queryClient });
 
-      expect(after.outcomes[0].previous?.result[0]).toEqual([[4]]);
+      expect(keptRows(after)).toEqual([[[4]]]);
     });
 
     test('is not that of another statement', async () => {
@@ -558,10 +564,7 @@ describe('action', () => {
         queryClient,
       });
 
-      expect(book.outcomes.map(({ previous }) => previous)).toEqual([
-        undefined,
-        undefined,
-      ]);
+      expect(book.outcomes.map(({ kept }) => kept)).toEqual([[], []]);
     });
   });
 

@@ -43,11 +43,7 @@ import {
 import { type GridCopied, copiedText } from '../../useGridCopy';
 import { useLastCopy } from '../../useLastCopy';
 import SqlErrorComponent from '../SqlErrorComponent';
-import {
-  ComparisonCounts,
-  ComparisonFoot,
-  ComparisonTools,
-} from './ResultComparison';
+import { CompareButton, ComparisonBand } from './ResultComparison';
 import {
   type Comparison,
   type ShownResult,
@@ -99,8 +95,8 @@ export type StatementRun = StatementOutcome & {
   statement: string;
   /** a new id each time the statement runs: a cell written patches its rows, which stay the same run */
   runId: string;
-  /** what the statement last answered before this run, kept in memory to compare with */
-  previous?: AnsweredOutcome;
+  /** what the statement answered before this run, latest first, kept in memory to compare with */
+  kept: ReadonlyArray<AnsweredOutcome>;
 };
 
 /** An outcome the server answered without an error. */
@@ -209,9 +205,14 @@ const Pane = styled.div<{ $active: boolean }>`
   flex-direction: column;
 `;
 
-/** the hard right gutter: the run can never touch the row count */
+/** the hard right gutter, the group's gap included: the run can never touch the row count */
 const StatementTabStrip = styled(TabStrip)`
-  margin-inline-end: ${space.xl};
+  margin-inline-end: calc(${space.xl} - ${space.sm});
+`;
+
+/** the statements' tabs shrink first: a control squeezed would overflow the header */
+const ResultTools = styled(RegionTools)`
+  flex: none;
 `;
 
 const Written = styled.div`
@@ -385,10 +386,6 @@ export default function RawSqlResult({
   );
   const shown = shownResults.at(active) ?? null;
   const comparison = (outcome && comparisons[outcome.statement]) ?? null;
-  const keptAt =
-    outcome?.previous && rowsOf(outcome.previous)
-      ? outcome.previous.ranAt
-      : undefined;
 
   const compare = (next: Comparison | null) => {
     if (!outcome) {
@@ -541,23 +538,23 @@ export default function RawSqlResult({
                 ))}
               </StatementTabStrip>
             )}
+            {outcome &&
+              !outcome.error &&
+              meta &&
+              (selectedCount > 0 || lastCopy ? (
+                <SelectionRegionMeta>{meta}</SelectionRegionMeta>
+              ) : (
+                <RegionMeta>{meta}</RegionMeta>
+              ))}
           </RegionGroup>
 
           {outcome && !outcome.error && (
-            <RegionTools>
-              {meta &&
-                (selectedCount > 0 || lastCopy ? (
-                  <SelectionRegionMeta>{meta}</SelectionRegionMeta>
-                ) : (
-                  <RegionMeta>{meta}</RegionMeta>
-                ))}
-              {shownView === View.Data && shown?.diff && keptAt && (
-                <ComparisonCounts diff={shown.diff} keptAt={keptAt} />
-              )}
+            <ResultTools>
               {shownView === View.Data && rows && (
-                <ComparisonTools
+                <CompareButton
+                  kept={outcome.kept}
                   comparison={comparison}
-                  keptAt={keptAt}
+                  comparedAt={shown?.comparedAt}
                   onChange={compare}
                 />
               )}
@@ -582,24 +579,25 @@ export default function RawSqlResult({
                   ]}
                 />
               )}
-            </RegionTools>
+            </ResultTools>
           )}
         </RegionHeader>
-
-        <RegionBody>{body}</RegionBody>
         {!submitting &&
           shownView === View.Data &&
           comparison &&
-          shown &&
-          keptAt &&
+          shown?.comparedAt &&
           shown.diff !== undefined && (
-            <ComparisonFoot
+            <ComparisonBand
               diff={shown.diff}
-              keptAt={keptAt}
+              comparison={comparison}
+              comparedAt={shown.comparedAt}
               hasLimit={outcome?.hasLimit ?? false}
               shownCount={shown.rows.length}
+              onChange={compare}
             />
           )}
+
+        <RegionBody>{body}</RegionBody>
       </Region>
     </WithRowDetailPanel>
   );

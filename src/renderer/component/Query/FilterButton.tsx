@@ -4,11 +4,8 @@ import { Dropdown, Space } from 'antd';
 import { Link } from 'react-router-dom';
 import { styled } from 'styled-components';
 import { useTranslation } from '../../../i18n';
-import { accent, fontSize, foreground, size, space } from '../../theme';
 import { ActionButton } from '../Style/ActionButton';
-
-/** the square before an active item — the one selection motif of the frame */
-const PIP = '6px';
+import { Pip, menuEntry } from '../Style/menuEntry';
 
 /**
  * A filter is stored on as many lines as it was typed, and a menu row is one
@@ -18,28 +15,9 @@ function singleLine(filter: string): string {
   return filter.trim().replace(/\s+/g, ' ');
 }
 
-// the menu item has no padding of its own (see the `Menu` tokens): the row
-// owns it, so that the whole width of it is the link
 const Entry = styled(Link)`
-  display: flex;
-  align-items: center;
-  gap: ${PIP};
-  height: ${size.control};
+  ${menuEntry}
   max-width: 48ch;
-  padding: 0 ${space.sm};
-  font-size: ${fontSize.sm};
-  color: ${foreground};
-
-  &:hover {
-    color: ${foreground};
-  }
-`;
-
-const Pip = styled.span`
-  flex: none;
-  width: ${PIP};
-  height: ${PIP};
-  background: ${accent};
 `;
 
 const Label = styled.span`
