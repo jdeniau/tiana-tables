@@ -9,8 +9,7 @@ export default function LangSelector() {
 
   return (
     <Select
-      // the word goes inside the control, there is no caption next to it
-      prefix={t('language.switch.label')}
+      aria-label={t('language.switch.label')}
       style={{ width: '100%' }}
       popupMatchSelectWidth={false}
       onChange={(lang) => {

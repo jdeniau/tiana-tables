@@ -39,9 +39,7 @@ export const Cleared: Story = {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Clear query history…' })
-    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear…' }));
     const dialog = await body.findByRole('dialog');
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Clear' })
@@ -49,7 +47,7 @@ export const Cleared: Story = {
 
     expect(clear).toHaveBeenCalledOnce();
     const cleared = await canvas.findByRole('button', {
-      name: 'Query history cleared',
+      name: 'Cleared',
     });
     expect(cleared).toBeDisabled();
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
@@ -62,16 +60,12 @@ export const Cancelled: Story = {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Clear query history…' })
-    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear…' }));
     await body.findByRole('dialog');
     await userEvent.keyboard('{Escape}');
 
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
     expect(clear).not.toHaveBeenCalled();
-    expect(
-      canvas.getByRole('button', { name: 'Clear query history…' })
-    ).toBeEnabled();
+    expect(canvas.getByRole('button', { name: 'Clear…' })).toBeEnabled();
   },
 };

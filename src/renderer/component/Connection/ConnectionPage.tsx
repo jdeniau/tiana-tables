@@ -7,17 +7,10 @@ import { EncryptedConnectionObject } from '../../../configuration/type';
 import { useConfiguration } from '../../../contexts/ConfigurationContext';
 import { useTranslation } from '../../../i18n';
 import { opensFile } from '../../../sql/engine';
-import {
-  background,
-  brand,
-  emphasisForeground,
-  fontSize,
-  selection,
-  space,
-} from '../../theme';
+import { space } from '../../theme';
 import ButtonLink from '../ButtonLink';
+import { Page, PageColumn, PageTitle } from '../Style/Page';
 import { RegionGroup, RegionMeta, RegionName } from '../Style/Region';
-import { fill } from '../Style/fill';
 import ConnectionCard, { CardSize } from './ConnectionCard';
 import PastedUrlCard from './PastedUrlCard';
 import Welcome from './Welcome';
@@ -32,31 +25,6 @@ import { useSampleDatabase } from './useSampleDatabase';
 
 /** Past this many connections, the cards drop what they tell about the last session. */
 const LARGE_CARDS_UP_TO = 4;
-
-const Scroller = styled.div`
-  ${fill}
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: ${selection} ${background};
-`;
-
-const Column = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${space.lg};
-  max-width: 920px;
-  margin: 0 auto;
-  padding: ${space.xl};
-`;
-
-const Title = styled.h1`
-  margin: 0;
-  font-family: ${brand};
-  font-size: ${fontSize.xxl};
-  font-weight: normal;
-  line-height: 1;
-  color: ${emphasisForeground};
-`;
 
 const Grid = styled.div<{ $size: CardSize }>`
   display: grid;
@@ -143,10 +111,10 @@ function ConnectionPage(): JSX.Element {
   );
 
   return (
-    <Scroller ref={page}>
-      <Column>
+    <Page ref={page}>
+      <PageColumn>
         <RegionGroup>
-          <Title>{t('connection.list.title')}</Title>
+          <PageTitle>{t('connection.list.title')}</PageTitle>
           <RegionMeta>
             {t('connection.list.count', { count: connections.length })}
           </RegionMeta>
@@ -233,8 +201,8 @@ function ConnectionPage(): JSX.Element {
           </Flex>
           <RegionMeta>{t('connection.list.keys')}</RegionMeta>
         </Flex>
-      </Column>
-    </Scroller>
+      </PageColumn>
+    </Page>
   );
 }
 
