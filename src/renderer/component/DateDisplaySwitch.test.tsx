@@ -5,7 +5,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ThemeProvider } from 'styled-components';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { DateDisplay } from '../../configuration/dateDisplay';
 import { DEFAULT_THEME } from '../../configuration/themes';
 import { testables } from '../../contexts/DateDisplayContext';
@@ -48,7 +48,8 @@ const UTC_SERVER: ServerZone = { label: 'UTC', zone: 'UTC' };
 function switchOf(
   segments: Array<Segment>,
   fields: Array<ResultField>,
-  serverZone = UTC_SERVER
+  serverZone = UTC_SERVER,
+  setDisplay: (display: DateDisplay) => void = () => {}
 ) {
   return (
     <ThemeProvider theme={DEFAULT_THEME}>
@@ -58,7 +59,7 @@ function switchOf(
           segments,
           shift: null,
           serverZone,
-          setDisplay: () => {},
+          setDisplay,
         }}
       >
         <DateDisplaySwitch fields={fields} />
@@ -86,14 +87,17 @@ afterEach(() => {
 /** the switch rendered with its list of zones open, the zones listed by their text */
 async function openSwitch(
   segments = [SERVER, UTC, LOCAL],
-  serverZone = UTC_SERVER
+  serverZone = UTC_SERVER,
+  setDisplay?: (display: DateDisplay) => void
 ): Promise<Array<HTMLElement>> {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
   unmount = () => root.unmount();
 
-  act(() => root.render(switchOf(segments, [DATETIME], serverZone)));
+  act(() =>
+    root.render(switchOf(segments, [DATETIME], serverZone, setDisplay))
+  );
   await act(async () => {
     container
       .querySelector('[role="combobox"]')
@@ -116,6 +120,24 @@ describe('DateDisplaySwitch', () => {
     expect(
       (await openSwitch([SERVER, LOCAL])).map(({ textContent }) => textContent)
     ).toEqual(['Server · UTC', 'Local · Europe/Paris']);
+  });
+
+  // the setter writes the configuration through IPC, which clones its arguments
+  test('hands the setter the zone picked alone', async () => {
+    const setDisplay = vi.fn();
+    const zones = await openSwitch(
+      [SERVER, UTC, LOCAL],
+      UTC_SERVER,
+      setDisplay
+    );
+
+    act(() => {
+      zones
+        .find(({ textContent }) => textContent === 'UTC')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(setDisplay.mock.calls).toEqual([[DateDisplay.Utc]]);
   });
 
   // a `DATE` is not converted, so it has nothing to switch

@@ -72,7 +72,8 @@ export default function DateDisplaySwitch({
         popupMatchSelectWidth={false}
         aria-label={t('dateDisplay.label')}
         value={display}
-        onChange={setDisplay}
+        // the setter crosses IPC: the option holds a React element, which cannot be cloned
+        onChange={(picked) => setDisplay(picked)}
         options={segments.map((segment) => ({
           value: segment.display,
           // the zone shown says it too, the select closed
