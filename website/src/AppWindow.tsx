@@ -258,11 +258,11 @@ export function AppWindow(): ReactElement {
                 <span className="segmented-label hide-sm">
                   {app('dateDisplay.label')}
                 </span>
-                <span className="segmented hide-sm">
-                  <span>
-                    {app('dateDisplay.option', { display: 'server' })} · UTC
-                  </span>
-                  <span className="active">{local} · Europe/Paris</span>
+                <span className="drawn-select hide-sm">
+                  {local} · <span className="zone">Europe/Paris</span>
+                  <svg viewBox="0 0 10 10" aria-hidden="true">
+                    <path d="M2 3.5 5 6.5 8 3.5" />
+                  </svg>
                 </span>
                 <span className="segmented">
                   <span className="active">{app('table.tab.data')}</span>

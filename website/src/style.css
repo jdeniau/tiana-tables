@@ -773,6 +773,30 @@ h1 .title-dot {
   text-transform: uppercase;
   color: var(--rule);
 }
+.drawn-select {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  height: 20px;
+  padding-inline: var(--s2);
+  border: 1px solid var(--rule);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* an IANA name keeps its case, as in the app */
+.drawn-select .zone {
+  letter-spacing: normal;
+  text-transform: none;
+}
+.drawn-select svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
 .filters {
   border-bottom: 1px solid var(--rule);
 }
